@@ -175,6 +175,111 @@ function drawLoopTab(
 }
 
 /**
+ * Aba lateral nas tags (osso/peixinho): o bico pode ser pontudo e o disco ficaria só
+ * encostado. Além do disco, preenche um pescoço de material (largura do furo) até o
+ * corpo ser contínuo, garantindo ligação sólida na impressão.
+ */
+function drawTagSideLoopTab(
+  ctx: CanvasRenderingContext2D,
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  config: KeychainConfig,
+  side: 'left' | 'right'
+): boolean {
+  const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
+  const wallPx = config.loopWallThickness * pxPerMm;
+  const outerRadiusPx = holeRadiusPx + wallPx;
+  const fromLeft = side === 'left';
+  const inward = fromLeft ? 1 : -1;
+
+  let minY = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+        if (minY === -1) minY = y;
+        maxY = y;
+        break;
+      }
+    }
+  }
+  if (minY === -1) return false;
+
+  // Primeira linha, a partir do meio, que tem tinta na lateral escolhida.
+  const centerRow = Math.round((minY + maxY) / 2);
+  const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
+  let edgeX = -1;
+  let cy = -1;
+  for (let distance = 0; distance <= maxDistance && edgeX === -1; distance++) {
+    const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
+    for (const y of rows) {
+      if (y < 0 || y >= height) continue;
+      const rowOffset = y * width * 4;
+      for (let x = fromLeft ? 0 : width - 1; x >= 0 && x < width; x += inward) {
+        if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+          edgeX = x;
+          cy = y;
+          break;
+        }
+      }
+      if (edgeX !== -1) break;
+    }
+  }
+  if (edgeX === -1) return false;
+
+  // Centro do furo: mesma folga dos lados (negativa = um pouco para fora da ponta).
+  const insetPx = loopCenterInsetMm(config) * pxPerMm;
+  const cx = edgeX + (fromLeft ? insetPx : -insetPx);
+
+  // Pescoço: avança para dentro até a coluna em que o corpo é contínuo na largura do furo.
+  const stemHalfPx = holeRadiusPx;
+  let mergeX = edgeX;
+  for (let x = edgeX; x >= 0 && x < width; x += inward) {
+    let continuous = true;
+    for (let sy = Math.round(cy - stemHalfPx); sy <= Math.round(cy + stemHalfPx); sy++) {
+      if (sy < 0 || sy >= height || pixels[(sy * width + x) * 4 + 3] <= CANVAS_ALPHA_THRESHOLD) {
+        continuous = false;
+        break;
+      }
+    }
+    mergeX = x;
+    if (continuous) break;
+  }
+
+  if (
+    cx - outerRadiusPx < 0 ||
+    cx + outerRadiusPx > width - 1 ||
+    cy - outerRadiusPx < 0 ||
+    cy + outerRadiusPx > height - 1 ||
+    cy - stemHalfPx < 0 ||
+    cy + stemHalfPx > height - 1
+  ) {
+    return false;
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(
+    Math.min(cx, mergeX),
+    cy - stemHalfPx,
+    Math.abs(mergeX - cx),
+    stemHalfPx * 2
+  );
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  return true;
+}
+
+/**
  * Aba de argola centralizada no topo ou na base do chaveiro: mesma conta de folga
  * dos lados, só que medida na coluna central e para fora da borda superior/inferior.
  */
@@ -671,7 +776,7 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     if (tagLayout) {
       // Na tag a argola segue a mesma posição escolhida: lados, topo ou base.
       if (config.loopSide === 'left' || config.loopSide === 'right') {
-        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+        drawTagSideLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
       } else {
         drawTagLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
       }
