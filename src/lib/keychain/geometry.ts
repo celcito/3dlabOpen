@@ -321,36 +321,44 @@ function measureTextInk(
   return { minX, maxX, ascent: baseline - minY, descent: maxY - baseline };
 }
 
-/** Aba de argola no topo central (tags em formato de osso/peixinho). */
-function drawTopLoopTab(
+/** Aba de argola no topo ou na base central (tags em formato de osso/peixinho). */
+function drawTagLoopTab(
   ctx: CanvasRenderingContext2D,
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
-  config: KeychainConfig
+  config: KeychainConfig,
+  side: 'top' | 'bottom'
 ): boolean {
   const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
   const wallPx = config.loopWallThickness * pxPerMm;
   const outerRadiusPx = holeRadiusPx + wallPx;
   const centerX = Math.round(width / 2);
 
-  let topY = -1;
-  for (let y = 0; y < height && topY === -1; y++) {
+  const fromTop = side === 'top';
+  let edgeY = -1;
+  const step = fromTop ? 1 : -1;
+  for (let y = fromTop ? 0 : height - 1; y >= 0 && y < height && edgeY === -1; y += step) {
     const rowOffset = y * width * 4;
     for (let dx = -2; dx <= 2; dx++) {
       const x = centerX + dx;
       if (x >= 0 && x < width && pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        topY = y;
+        edgeY = y;
         break;
       }
     }
   }
-  if (topY === -1) return false;
+  if (edgeY === -1) return false;
 
   const cx = centerX;
-  // Furo inteiro acima da borda, com a parede da aba em volta.
-  const cy = topY - holeRadiusPx;
-  if (cy - outerRadiusPx < 0 || cx - outerRadiusPx < 0 || cx + outerRadiusPx > width - 1) {
+  // Furo inteiro acima (ou abaixo) da borda, com a parede da aba em volta.
+  const cy = fromTop ? edgeY - holeRadiusPx : edgeY + holeRadiusPx;
+  if (
+    cy - outerRadiusPx < 0 ||
+    cy + outerRadiusPx > height - 1 ||
+    cx - outerRadiusPx < 0 ||
+    cx + outerRadiusPx > width - 1
+  ) {
     return false;
   }
 
@@ -661,7 +669,12 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   // 3) Argola opcional (sem CSG): disco grudado ao corpo + furo passante.
   if (config.loopEnabled) {
     if (tagLayout) {
-      drawTopLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config);
+      // Na tag a argola segue a mesma posição escolhida: lados, topo ou base.
+      if (config.loopSide === 'left' || config.loopSide === 'right') {
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+      } else {
+        drawTagLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+      }
     } else if (config.loopSide === 'top' || config.loopSide === 'bottom') {
       // Topo/base central: separado, cada peça (ícone e nome) recebe a sua argola.
       if (symbolSeparated) {
