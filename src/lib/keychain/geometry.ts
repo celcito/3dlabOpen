@@ -87,7 +87,7 @@ function drawLoopTab(
   width: number,
   height: number,
   config: KeychainConfig,
-  side: KeychainConfig['loopSide'],
+  side: 'left' | 'right',
   rangeMinX = 0,
   rangeMaxX = width - 1
 ): boolean {
@@ -162,6 +162,106 @@ function drawLoopTab(
       ctx.beginPath();
       ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Aba de argola centralizada no topo ou na base do chaveiro: mesma conta de folga
+ * dos lados, só que medida na coluna central e para fora da borda superior/inferior.
+ */
+function drawVerticalLoopTab(
+  ctx: CanvasRenderingContext2D,
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  config: KeychainConfig,
+  side: 'top' | 'bottom',
+  centerX: number
+): boolean {
+  const holeRadiusMm = config.loopHoleDiameter / 2;
+  const outerRadiusMm = holeRadiusMm + config.loopWallThickness;
+  const outerRadiusPx = outerRadiusMm * pxPerMm;
+  const holeRadiusPx = holeRadiusMm * pxPerMm;
+  // Mesmo deslocamento dos lados: negativo = furo para fora do corpo.
+  const insetPx = loopCenterInsetMm(config) * pxPerMm;
+  const fromTop = side === 'top';
+  const startColumn = Math.round(centerX);
+  // A aba não pode sair do meio: procura tinta só até um raio externo do centro.
+  const maxDistance = Math.round(outerRadiusPx);
+
+  for (let distance = 0; distance <= maxDistance; distance++) {
+    const columns =
+      distance === 0 ? [startColumn] : [startColumn - distance, startColumn + distance];
+    for (const x of columns) {
+      if (x < 0 || x >= width) continue;
+
+      let edgeY = -1;
+      if (fromTop) {
+        for (let y = 0; y < height; y++) {
+          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+            edgeY = y;
+            break;
+          }
+        }
+      } else {
+        for (let y = height - 1; y >= 0; y--) {
+          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+            edgeY = y;
+            break;
+          }
+        }
+      }
+      if (edgeY === -1) continue;
+
+      const cx = x;
+      const cy = edgeY + (fromTop ? insetPx : -insetPx);
+      if (
+        cx - outerRadiusPx < 0 ||
+        cx + outerRadiusPx > width - 1 ||
+        cy - outerRadiusPx < 0 ||
+        cy + outerRadiusPx > height - 1
+      ) {
+        continue;
+      }
+
+      // Vão entre duas letras sob a aba: o disco fecharia a abertura e criaria um
+      // furo extra no corpo. Preenche a fresta até onde o corpo é contínuo.
+      const stemHalfPx = holeRadiusPx;
+      let mergeY = edgeY;
+      const step = fromTop ? 1 : -1;
+      for (let y = edgeY; y >= 0 && y < height; y += step) {
+        let continuous = true;
+        for (let sx = Math.round(cx - stemHalfPx); sx <= Math.round(cx + stemHalfPx); sx++) {
+          if (sx < 0 || sx >= width || pixels[(y * width + sx) * 4 + 3] <= CANVAS_ALPHA_THRESHOLD) {
+            continuous = false;
+            break;
+          }
+        }
+        mergeY = y;
+        if (continuous) break;
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(
+        cx - stemHalfPx,
+        Math.min(cy, mergeY),
+        stemHalfPx * 2,
+        Math.abs(mergeY - cy)
+      );
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
@@ -562,6 +662,14 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   if (config.loopEnabled) {
     if (tagLayout) {
       drawTopLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config);
+    } else if (config.loopSide === 'top' || config.loopSide === 'bottom') {
+      // Topo/base central: separado, cada peça (ícone e nome) recebe a sua argola.
+      if (symbolSeparated) {
+        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, iconLeftCenterX);
+        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, textStartXPx + textWidthPx / 2);
+      } else {
+        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, centerX);
+      }
     } else if (symbolSeparated) {
       // Ícone: argola na ponta esquerda. Nome: argola no começo e no fim.
       drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'left', 0, pieceSplitXPx);

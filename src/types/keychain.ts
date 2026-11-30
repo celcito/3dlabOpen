@@ -23,7 +23,8 @@ export interface KeychainConfig {
   reliefColor: string;
 
   loopEnabled: boolean;
-  loopSide: 'left' | 'right';
+  /** Posição da argola: lados, topo central ou base central. */
+  loopSide: 'left' | 'right' | 'top' | 'bottom';
   loopHoleDiameter: number;
   loopWallThickness: number;
   /** Folga (mm) entre a borda do furo da argola e a letra mais próxima. */

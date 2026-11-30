@@ -20,7 +20,7 @@ function clamp(value: number, min: number, max: number, fallback: number): numbe
 }
 
 function readLoopSide(value: unknown): KeychainConfig['loopSide'] {
-  return value === 'right' ? 'right' : 'left';
+  return value === 'right' || value === 'top' || value === 'bottom' ? value : 'left';
 }
 
 function readSymbolPosition(value: unknown): KeychainConfig['symbolPosition'] {

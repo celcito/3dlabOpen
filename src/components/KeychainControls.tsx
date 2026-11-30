@@ -407,31 +407,28 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           <>
             <div className="space-y-1.5">
               <label className="text-[9px] uppercase font-bold text-zinc-600 block">
-                Lado da Argola
+                Posição da Argola
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'left' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'left'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  ◀ Esquerda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'right' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'right'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  Direita ▶
-                </button>
+                {([
+                  ['left', '◀ Esquerda'],
+                  ['right', 'Direita ▶'],
+                  ['top', '▲ Topo'],
+                  ['bottom', '▼ Base'],
+                ] as const).map(([side, label]) => (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => onChange({ ...config, loopSide: side })}
+                    className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                      config.loopSide === side
+                        ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                        : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
