@@ -8,6 +8,12 @@ export const LOOP_WALL_MIN = 1.2;
 export const LOOP_WALL_MAX = 4;
 export const LOOP_GAP_MIN = 0;
 export const LOOP_GAP_MAX = 4;
+export const NAME_LAYER_MIN = 1;
+export const NAME_LAYER_MAX = 3;
+export const NAME_LAYER_STEP_MIN = 0.2;
+export const NAME_LAYER_STEP_MAX = 1.5;
+export const NAME_LINE_SPACING_MIN = 0;
+export const NAME_LINE_SPACING_MAX = 12;
 /** Reforço opcional em volta do furo: raio extra do disco, em mm. */
 export const LOOP_BOSS_EXTRA_MM = 1.2;
 

@@ -474,19 +474,35 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const TAG_TOP = { bone: 0.35, fish: 0.32 } as const;
   const tagMarginPx = Math.max(2 * pxPerMm, outlinePx);
   // Na tag o nome é dimensionado pela tinta real das letras, não pelo avanço da fonte.
-  const tagInk = tagShape
-    ? measureTextInk(
-        fontStyle,
-        text,
-        charOffsets,
-        textWidthPx + textHeightPx * 2,
-        textHeightPx * 2,
-        textHeightPx
-      )
-    : null;
+  // O nome pode ter até 3 linhas: a maior define a largura e o empilhamento entra na altura.
+  const tagLineInks = tagShape
+    ? textLinesLayout
+        .map((line) =>
+          measureTextInk(
+            fontStyle,
+            line.text,
+            line.charOffsets,
+            textWidthPx + textHeightPx * 2,
+            textHeightPx * 2,
+            textHeightPx
+          )
+        )
+        .filter((ink) => ink !== null)
+    : [];
+  const tagInk =
+    tagLineInks.length > 0
+      ? {
+          minX: Math.min(...tagLineInks.map((ink) => ink.minX)),
+          maxX: Math.max(...tagLineInks.map((ink) => ink.maxX)),
+          ascent: Math.max(...tagLineInks.map((ink) => ink.ascent)),
+          descent: Math.max(...tagLineInks.map((ink) => ink.descent)),
+        }
+      : null;
   const tagInkLeftPx = tagInk ? tagInk.minX - 2 : 0;
   const tagInkWidthPx = tagInk ? tagInk.maxX - tagInk.minX : textWidthPx;
-  const tagInkHeightPx = tagInk ? tagInk.ascent + tagInk.descent : textHeightPx * 0.74;
+  const tagInkHeightPx = tagInk
+    ? tagInk.ascent + tagInk.descent + (textLinesLayout.length - 1) * linePitchPx
+    : textHeightPx * 0.74;
   const tagInkCenterOffsetPx = tagInk ? (tagInk.ascent - tagInk.descent) / 2 : 0;
   const tagInnerWidthPx = tagInkWidthPx + tagMarginPx * 2;
   const tagInnerHeightPx = tagInkHeightPx + tagMarginPx * 2;
