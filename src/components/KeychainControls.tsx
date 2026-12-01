@@ -5,6 +5,7 @@ import {
   LOOP_BOSS_EXTRA_MM,
   LOOP_GAP_MAX,
   LOOP_WALL_MIN,
+  TAG_SHAPE_OPTIONS,
 } from '../lib/keychain/presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from '../lib/keychain/storage';
 import { resolveLoopGapMm } from '../lib/keychain/loop';
@@ -372,6 +373,43 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
         <SectionTitle icon={<Box className="w-3.5 h-3.5 text-[#632CE5]" />}>
           03. Corpo & Relevo
         </SectionTitle>
+
+        <div className="space-y-1.5">
+          <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+            Formato da Tag
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onChange({ ...config, tagShape: undefined })}
+              className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                !config.tagShape
+                  ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                  : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+              }`}
+            >
+              Nome
+            </button>
+            {TAG_SHAPE_OPTIONS.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => onChange({ ...config, tagShape: tag.id })}
+                className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                  config.tagShape === tag.id
+                    ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                    : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                }`}
+              >
+                {tag.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] text-zinc-600 leading-snug">
+            Na tag a borda da peça é o desenho, com o nome em relevo dentro. O ícone não aparece
+            enquanto uma tag está escolhida.
+          </p>
+        </div>
 
         <RangeControl
           label="Borda / Contorno do Corpo"
