@@ -92,7 +92,9 @@ export function loadSavedKeychainConfig(): KeychainConfig {
       loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : def.loopEnabled,
       loopSide: readLoopSide(parsed.loopSide),
       loopHoleDiameter: clamp(parsed.loopHoleDiameter, LOOP_HOLE_MIN, LOOP_HOLE_MAX, def.loopHoleDiameter),
-      loopWallThickness: clamp(parsed.loopWallThickness, LOOP_WALL_MIN, LOOP_WALL_MAX, def.loopWallThickness),      loopLetterGap: clamp(
+      loopWallThickness: clamp(parsed.loopWallThickness, LOOP_WALL_MIN, LOOP_WALL_MAX, def.loopWallThickness),
+      loopBoss: typeof parsed.loopBoss === 'boolean' ? parsed.loopBoss : def.loopBoss,
+      loopLetterGap: clamp(
         parsed.loopLetterGap,
         LOOP_GAP_MIN,
         LOOP_GAP_MAX,

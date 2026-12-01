@@ -11,6 +11,7 @@ import { drawSymbol, drawSymbolSized } from '../pencilTopper/symbols';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from './bevel';
 import { loopCenterInsetMm, resolveLoopGapMm } from './loop';
+import { LOOP_BOSS_EXTRA_MM } from './presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from './storage';
 
 const pxPerMm = 20;
@@ -80,299 +81,203 @@ function countSolidPixels(data: Uint8ClampedArray): number {
   return count;
 }
 
-/** Aba de argola impressa: disco sólido grudado ao corpo + furo removido no canvas 2D. */
+/** Como a aba da argola se liga ao corpo. */
+interface LoopTabOptions {
+  side: 'left' | 'right' | 'top' | 'bottom';
+  /** Furo inteiro fora da borda (tag no topo/base) em vez do deslocamento de folga. */
+  holeOutside?: boolean;
+  /** Preenche um pescoço de material até o corpo ser contínuo na largura do furo. */
+  stem?: boolean;
+  /** Limite horizontal da busca (no modo separado, ícone e nome dividem o canvas). */
+  rangeMinX?: number;
+  rangeMaxX?: number;
+  /** Coluna de partida no topo/base (padrão: meio do canvas). */
+  centerX?: number;
+  /** Quantas colunas ao lado do centro podem ser testadas no topo/base. */
+  centerSpreadPx?: number;
+}
+
+/**
+ * Aba de argola: disco de material grudado ao corpo + furo passante no canvas 2D.
+ * Nome e tags (osso/peixinho) usam esta mesma rotina; muda só onde a aba nasce
+ * (lado, topo ou base) e se ela precisa de pescoço até o corpo.
+ */
 function drawLoopTab(
   ctx: CanvasRenderingContext2D,
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
   config: KeychainConfig,
-  side: 'left' | 'right',
-  rangeMinX = 0,
-  rangeMaxX = width - 1
+  options: LoopTabOptions
 ): boolean {
-  const holeRadiusMm = config.loopHoleDiameter / 2;
-  const outerRadiusMm = holeRadiusMm + config.loopWallThickness;
-  const outerRadiusPx = outerRadiusMm * pxPerMm;
-  const holeRadiusPx = holeRadiusMm * pxPerMm;
-
-  let minY = -1;
-  let maxY = -1;
-  for (let y = 0; y < height; y++) {
-    const rowOffset = y * width * 4;
-    for (let x = 0; x < width; x++) {
-      if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        if (minY === -1) minY = y;
-        maxY = y;
-        break;
-      }
-    }
-  }
-  if (minY === -1) return false;
-
-  const centerRow = Math.round((minY + maxY) / 2);
-  const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
-  const fromLeft = side === 'left';
-  // Limita a busca a uma peça (no modo separado, ícone e nome dividem o canvas).
-  const searchMinX = Math.max(0, Math.floor(rangeMinX));
-  const searchMaxX = Math.min(width - 1, Math.ceil(rangeMaxX));
-
-  for (let distance = 0; distance <= maxDistance; distance++) {
-    const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
-    for (const y of rows) {
-      if (y < 0 || y >= height) continue;
-
-      let solidX = -1;
-      const rowOffset = y * width * 4;
-      if (fromLeft) {
-        for (let x = searchMinX; x <= searchMaxX; x++) {
-          if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            solidX = x;
-            break;
-          }
-        }
-      } else {
-        for (let x = searchMaxX; x >= searchMinX; x--) {
-          if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            solidX = x;
-            break;
-          }
-        }
-      }
-      if (solidX === -1) continue;
-
-      // Centro do furo: a `loopLetterGap` mm da letra (antes era fixo em 0,45·raio, o que
-      // deixava o furo colado — ou até invadindo — a inicial).
-      const insetPx = loopCenterInsetMm(config) * pxPerMm;
-      const offsetX = fromLeft ? insetPx : -insetPx;
-      const cx = solidX + offsetX;
-      const cy = y;
-      if (
-        cx - outerRadiusPx < 0 ||
-        cx + outerRadiusPx > width - 1 ||
-        cy - outerRadiusPx < 0 ||
-        cy + outerRadiusPx > height - 1
-      ) {
-        continue;
-      }
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Aba lateral nas tags (osso/peixinho): o bico pode ser pontudo e o disco ficaria só
- * encostado. Além do disco, preenche um pescoço de material (largura do furo) até o
- * corpo ser contínuo, garantindo ligação sólida na impressão.
- */
-function drawTagSideLoopTab(
-  ctx: CanvasRenderingContext2D,
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  config: KeychainConfig,
-  side: 'left' | 'right'
-): boolean {
+  const vertical = options.side === 'top' || options.side === 'bottom';
+  const towardsStart = options.side === 'left' || options.side === 'top';
+  // Sentido do corpo para dentro: +1 vindo da esquerda/topo, -1 da direita/base.
+  const inward = towardsStart ? 1 : -1;
   const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
-  const wallPx = config.loopWallThickness * pxPerMm;
-  const outerRadiusPx = holeRadiusPx + wallPx;
-  const fromLeft = side === 'left';
-  const inward = fromLeft ? 1 : -1;
+  const stemHalfPx = holeRadiusPx;
+  const discRadiusPx =
+    holeRadiusPx +
+    config.loopWallThickness * pxPerMm +
+    (config.loopBoss ? LOOP_BOSS_EXTRA_MM * pxPerMm : 0);
+  // Mesmo deslocamento dos lados: negativo = furo para fora do corpo.
+  const insetPx = loopCenterInsetMm(config) * pxPerMm;
+  const alongLimit = vertical ? height : width;
 
-  let minY = -1;
-  let maxY = -1;
-  for (let y = 0; y < height; y++) {
-    const rowOffset = y * width * 4;
-    for (let x = 0; x < width; x++) {
-      if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        if (minY === -1) minY = y;
-        maxY = y;
-        break;
-      }
-    }
-  }
-  if (minY === -1) return false;
+  const solid = (x: number, y: number) =>
+    x >= 0 &&
+    x < width &&
+    y >= 0 &&
+    y < height &&
+    pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD;
 
-  // Primeira linha, a partir do meio, que tem tinta na lateral escolhida.
-  const centerRow = Math.round((minY + maxY) / 2);
-  const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
-  let edgeX = -1;
-  let cy = -1;
-  for (let distance = 0; distance <= maxDistance && edgeX === -1; distance++) {
-    const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
-    for (const y of rows) {
-      if (y < 0 || y >= height) continue;
-      const rowOffset = y * width * 4;
-      for (let x = fromLeft ? 0 : width - 1; x >= 0 && x < width; x += inward) {
-        if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-          edgeX = x;
-          cy = y;
+  /**
+   * Anda da borda para dentro até a seção perpendicular ficar contínua na largura do
+   * furo: é onde o pescoço encontra corpo cheio (vão entre letras, bico fino da tag).
+   */
+  const findMerge = (edge: number, crossCenter: number): number => {
+    let merge = edge;
+    for (let along = edge; along >= 0 && along < alongLimit; along += inward) {
+      let continuous = true;
+      for (
+        let cross = Math.round(crossCenter - stemHalfPx);
+        cross <= Math.round(crossCenter + stemHalfPx);
+        cross++
+      ) {
+        if (!(vertical ? solid(cross, along) : solid(along, cross))) {
+          continuous = false;
           break;
         }
       }
-      if (edgeX !== -1) break;
+      merge = along;
+      if (continuous) break;
     }
-  }
-  if (edgeX === -1) return false;
+    return merge;
+  };
 
-  // Centro do furo: mesma folga dos lados (negativa = um pouco para fora da ponta).
-  const insetPx = loopCenterInsetMm(config) * pxPerMm;
-  const cx = edgeX + (fromLeft ? insetPx : -insetPx);
-
-  // Pescoço: avança para dentro até a coluna em que o corpo é contínuo na largura do furo.
-  const stemHalfPx = holeRadiusPx;
-  let mergeX = edgeX;
-  for (let x = edgeX; x >= 0 && x < width; x += inward) {
-    let continuous = true;
-    for (let sy = Math.round(cy - stemHalfPx); sy <= Math.round(cy + stemHalfPx); sy++) {
-      if (sy < 0 || sy >= height || pixels[(sy * width + x) * 4 + 3] <= CANVAS_ALPHA_THRESHOLD) {
-        continuous = false;
-        break;
+  const paint = (cx: number, cy: number, merge: number | null): boolean => {
+    if (
+      cx - discRadiusPx < 0 ||
+      cx + discRadiusPx > width - 1 ||
+      cy - discRadiusPx < 0 ||
+      cy + discRadiusPx > height - 1
+    ) {
+      return false;
+    }
+    if (merge !== null) {
+      if (
+        vertical
+          ? cx - stemHalfPx < 0 || cx + stemHalfPx > width - 1
+          : cy - stemHalfPx < 0 || cy + stemHalfPx > height - 1
+      ) {
+        return false;
       }
     }
-    mergeX = x;
-    if (continuous) break;
-  }
 
-  if (
-    cx - outerRadiusPx < 0 ||
-    cx + outerRadiusPx > width - 1 ||
-    cy - outerRadiusPx < 0 ||
-    cy + outerRadiusPx > height - 1 ||
-    cy - stemHalfPx < 0 ||
-    cy + stemHalfPx > height - 1
-  ) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(cx, cy, discRadiusPx, 0, Math.PI * 2);
+    ctx.fill();
+    if (merge !== null) {
+      // Pescoço com a largura do furo, mais as quinas arredondadas onde entra no corpo.
+      ctx.fillRect(
+        vertical ? cx - stemHalfPx : Math.min(cx, merge),
+        vertical ? Math.min(cy, merge) : cy - stemHalfPx,
+        vertical ? stemHalfPx * 2 : Math.abs(merge - cx),
+        vertical ? Math.abs(merge - cy) : stemHalfPx * 2
+      );
+      const filletPx = Math.min(stemHalfPx * 0.55, config.loopWallThickness * pxPerMm * 0.9);
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(
+          vertical ? cx + sign * stemHalfPx : merge,
+          vertical ? merge : cy + sign * stemHalfPx,
+          filletPx,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  };
+
+  if (!vertical) {
+    let minY = -1;
+    let maxY = -1;
+    for (let y = 0; y < height; y++) {
+      const rowOffset = y * width * 4;
+      for (let x = 0; x < width; x++) {
+        if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+          if (minY === -1) minY = y;
+          maxY = y;
+          break;
+        }
+      }
+    }
+    if (minY === -1) return false;
+
+    const searchMinX = Math.max(0, Math.floor(options.rangeMinX ?? 0));
+    const searchMaxX = Math.min(width - 1, Math.ceil(options.rangeMaxX ?? width - 1));
+    // A aba nasce na altura do meio do corpo e só sai dela se não achar tinta.
+    const centerRow = Math.round((minY + maxY) / 2);
+    const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
+
+    for (let distance = 0; distance <= maxDistance; distance++) {
+      const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
+      for (const y of rows) {
+        if (y < 0 || y >= height) continue;
+        let edgeX = -1;
+        for (
+          let x = towardsStart ? searchMinX : searchMaxX;
+          x >= searchMinX && x <= searchMaxX;
+          x += inward
+        ) {
+          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+            edgeX = x;
+            break;
+          }
+        }
+        if (edgeX === -1) continue;
+        // Centro do furo: a `loopLetterGap` mm da letra (antes era fixo em 0,45·raio, o que
+        // deixava o furo colado — ou até invadindo — a inicial).
+        const merge = options.stem ? findMerge(edgeX, y) : null;
+        if (paint(edgeX + inward * insetPx, y, merge)) return true;
+      }
+    }
     return false;
   }
 
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(
-    Math.min(cx, mergeX),
-    cy - stemHalfPx,
-    Math.abs(mergeX - cx),
-    stemHalfPx * 2
-  );
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.beginPath();
-  ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  return true;
-}
-
-/**
- * Aba de argola centralizada no topo ou na base do chaveiro: mesma conta de folga
- * dos lados, só que medida na coluna central e para fora da borda superior/inferior.
- */
-function drawVerticalLoopTab(
-  ctx: CanvasRenderingContext2D,
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  config: KeychainConfig,
-  side: 'top' | 'bottom',
-  centerX: number
-): boolean {
-  const holeRadiusMm = config.loopHoleDiameter / 2;
-  const outerRadiusMm = holeRadiusMm + config.loopWallThickness;
-  const outerRadiusPx = outerRadiusMm * pxPerMm;
-  const holeRadiusPx = holeRadiusMm * pxPerMm;
-  // Mesmo deslocamento dos lados: negativo = furo para fora do corpo.
-  const insetPx = loopCenterInsetMm(config) * pxPerMm;
-  const fromTop = side === 'top';
-  const startColumn = Math.round(centerX);
-  // A aba não pode sair do meio: procura tinta só até um raio externo do centro.
-  const maxDistance = Math.round(outerRadiusPx);
-
-  for (let distance = 0; distance <= maxDistance; distance++) {
+  // Topo/base: a aba não pode sair do meio, então a busca fica perto da coluna central.
+  const startColumn = Math.round(options.centerX ?? width / 2);
+  const spread = Math.round(options.centerSpreadPx ?? discRadiusPx);
+  for (let distance = 0; distance <= spread; distance++) {
     const columns =
       distance === 0 ? [startColumn] : [startColumn - distance, startColumn + distance];
     for (const x of columns) {
       if (x < 0 || x >= width) continue;
 
       let edgeY = -1;
-      if (fromTop) {
-        for (let y = 0; y < height; y++) {
-          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            edgeY = y;
-            break;
-          }
-        }
-      } else {
-        for (let y = height - 1; y >= 0; y--) {
-          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            edgeY = y;
-            break;
-          }
+      for (let y = towardsStart ? 0 : height - 1; y >= 0 && y < height; y += inward) {
+        if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+          edgeY = y;
+          break;
         }
       }
       if (edgeY === -1) continue;
 
-      const cx = x;
-      const cy = edgeY + (fromTop ? insetPx : -insetPx);
-      if (
-        cx - outerRadiusPx < 0 ||
-        cx + outerRadiusPx > width - 1 ||
-        cy - outerRadiusPx < 0 ||
-        cy + outerRadiusPx > height - 1
-      ) {
-        continue;
-      }
-
-      // Vão entre duas letras sob a aba: o disco fecharia a abertura e criaria um
-      // furo extra no corpo. Preenche a fresta até onde o corpo é contínuo.
-      const stemHalfPx = holeRadiusPx;
-      let mergeY = edgeY;
-      const step = fromTop ? 1 : -1;
-      for (let y = edgeY; y >= 0 && y < height; y += step) {
-        let continuous = true;
-        for (let sx = Math.round(cx - stemHalfPx); sx <= Math.round(cx + stemHalfPx); sx++) {
-          if (sx < 0 || sx >= width || pixels[(y * width + sx) * 4 + 3] <= CANVAS_ALPHA_THRESHOLD) {
-            continuous = false;
-            break;
-          }
-        }
-        mergeY = y;
-        if (continuous) break;
-      }
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(
-        cx - stemHalfPx,
-        Math.min(cy, mergeY),
-        stemHalfPx * 2,
-        Math.abs(mergeY - cy)
-      );
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return true;
+      // Furo inteiro fora da borda (tag) ou deslocado pela folga (chaveiro com nome).
+      // Lembrete: a folga já traz o sinal (negativa = para fora).
+      const merge = options.stem ? findMerge(edgeY, x) : null;
+      const cy = edgeY + inward * (options.holeOutside ? -holeRadiusPx : insetPx);
+      if (paint(x, cy, merge)) return true;
     }
   }
 
@@ -424,61 +329,6 @@ function measureTextInk(
   }
   if (!isFinite(minX)) return null;
   return { minX, maxX, ascent: baseline - minY, descent: maxY - baseline };
-}
-
-/** Aba de argola no topo ou na base central (tags em formato de osso/peixinho). */
-function drawTagLoopTab(
-  ctx: CanvasRenderingContext2D,
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  config: KeychainConfig,
-  side: 'top' | 'bottom'
-): boolean {
-  const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
-  const wallPx = config.loopWallThickness * pxPerMm;
-  const outerRadiusPx = holeRadiusPx + wallPx;
-  const centerX = Math.round(width / 2);
-
-  const fromTop = side === 'top';
-  let edgeY = -1;
-  const step = fromTop ? 1 : -1;
-  for (let y = fromTop ? 0 : height - 1; y >= 0 && y < height && edgeY === -1; y += step) {
-    const rowOffset = y * width * 4;
-    for (let dx = -2; dx <= 2; dx++) {
-      const x = centerX + dx;
-      if (x >= 0 && x < width && pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        edgeY = y;
-        break;
-      }
-    }
-  }
-  if (edgeY === -1) return false;
-
-  const cx = centerX;
-  // Furo inteiro acima (ou abaixo) da borda, com a parede da aba em volta.
-  const cy = fromTop ? edgeY - holeRadiusPx : edgeY + holeRadiusPx;
-  if (
-    cy - outerRadiusPx < 0 ||
-    cy + outerRadiusPx > height - 1 ||
-    cx - outerRadiusPx < 0 ||
-    cx + outerRadiusPx > width - 1
-  ) {
-    return false;
-  }
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.beginPath();
-  ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  return true;
 }
 
 export async function generateKeychainModel(config: KeychainConfig): Promise<GeneratedKeychain> {
@@ -776,25 +626,57 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     if (tagLayout) {
       // Na tag a argola segue a mesma posição escolhida: lados, topo ou base.
       if (config.loopSide === 'left' || config.loopSide === 'right') {
-        drawTagSideLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+        // Pescoço até o corpo: nas pontas finas o disco sozinho ficaria só encostado.
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+        });
       } else {
-        drawTagLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+        // Topo/base: furo inteiro fora da borda, na coluna central.
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          holeOutside: true,
+          centerSpreadPx: 0,
+        });
       }
     } else if (config.loopSide === 'top' || config.loopSide === 'bottom') {
       // Topo/base central: separado, cada peça (ícone e nome) recebe a sua argola.
       if (symbolSeparated) {
-        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, iconLeftCenterX);
-        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, textStartXPx + textWidthPx / 2);
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX: iconLeftCenterX,
+        });
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX: textStartXPx + textWidthPx / 2,
+        });
       } else {
-        drawVerticalLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide, centerX);
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX,
+        });
       }
     } else if (symbolSeparated) {
       // Ícone: argola na ponta esquerda. Nome: argola no começo e no fim.
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'left', 0, pieceSplitXPx);
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'left', pieceSplitXPx, canvasWidth - 1);
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'right', pieceSplitXPx, canvasWidth - 1);
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'left',
+        rangeMaxX: pieceSplitXPx,
+      });
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'left',
+        rangeMinX: pieceSplitXPx,
+      });
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'right',
+        rangeMinX: pieceSplitXPx,
+      });
     } else {
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: config.loopSide,
+      });
     }
   }
   const baseAfterLoop = ctx.getImageData(0, 0, canvasWidth, canvasHeight);

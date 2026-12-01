@@ -8,6 +8,8 @@ export const LOOP_WALL_MIN = 1.2;
 export const LOOP_WALL_MAX = 4;
 export const LOOP_GAP_MIN = 0;
 export const LOOP_GAP_MAX = 4;
+/** Reforço opcional em volta do furo: raio extra do disco, em mm. */
+export const LOOP_BOSS_EXTRA_MM = 1.2;
 
 export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   text: 'Nome',
@@ -26,6 +28,7 @@ export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   loopSide: 'left',
   loopHoleDiameter: 5,
   loopWallThickness: 2,
+  loopBoss: false,
   loopLetterGap: 1.5,
   symbolGapFactor: 0.35,
   symbolSeparated: false,

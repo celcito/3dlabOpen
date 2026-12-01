@@ -411,6 +411,7 @@ export const KeychainCanvas: React.FC<KeychainCanvasProps> = ({
     config.loopSide,
     config.loopHoleDiameter,
     config.loopWallThickness,
+    config.loopBoss,
     config.loopLetterGap,
     config.symbolGapFactor,
     config.symbolSeparated,
