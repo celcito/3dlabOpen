@@ -135,8 +135,7 @@ function drawLoopTab(
    * Anda da borda para dentro até a seção perpendicular ficar contínua na largura do
    * furo: é onde o pescoço encontra corpo cheio (vão entre letras, bico fino da tag).
    */
-  const findMerge = (edge: number, crossCenter: number): number => {
-    let merge = edge;
+  const findMerge = (edge: number, crossCenter: number): number | null => {
     for (let along = edge; along >= 0 && along < alongLimit; along += inward) {
       let continuous = true;
       for (
@@ -149,10 +148,11 @@ function drawLoopTab(
           break;
         }
       }
-      merge = along;
-      if (continuous) break;
+      if (continuous) return along;
     }
-    return merge;
+    // Nenhuma seção contínua na largura do furo (glifo estreito, letra "i" com furo
+    // grande): sem pescoço, em vez de esticar uma barra até a borda do canvas.
+    return null;
   };
 
   const paint = (cx: number, cy: number, merge: number | null): boolean => {
