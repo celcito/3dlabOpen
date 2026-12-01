@@ -128,6 +128,7 @@ function sanitizeTopper(raw: unknown): TopperConfig {
     age: readString(t.age, def.age),
     subtitle: readString(t.subtitle, def.subtitle),
     theme: readString(t.theme, def.theme),
+    animalId: typeof t.animalId === "string" ? t.animalId : null,
   };
 }
 

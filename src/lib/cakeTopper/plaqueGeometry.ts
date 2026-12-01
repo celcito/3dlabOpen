@@ -14,6 +14,8 @@ import {
   type TopperConfig,
 } from "./cakeTopperGeometry";
 import type { Plaque, PlaquePart, PlaqueStyle } from "./plaque";
+import { buildBichoLayerParts, buildBichoLayout, scaleTextToPlate } from "./bicho";
+import { getBicho, loadBichoSvg } from "./bichoCatalog";
 
 /**
  * Tudo em **mm** (unidade do config e do export). O preview da página trabalha em
@@ -313,8 +315,56 @@ async function buildNomeParts(plaque: Plaque): Promise<PlaquePart[]> {
   return parts;
 }
 
+/**
+ * Estilo `bicho`: o desenho do bicho (uma peça por cor, já encaixadas) + o nome
+ * na placa que vem no próprio SVG. Sem placa/borda do app por baixo.
+ */
+export async function buildBichoPartsFromTopper(topper: TopperConfig): Promise<PlaquePart[]> {
+  const bicho = getBicho(topper.animalId);
+  if (!bicho) return [];
+  const svg = await loadBichoSvg(bicho.id);
+  if (!svg) return [];
+  const layout = buildBichoLayout(svg, topper.plateWidth);
+  if (!layout) return [];
+
+  const parts = buildBichoLayerParts(layout, topper.plateThickness);
+
+  if (topper.text.trim()) {
+    try {
+      const { geometry, width, height } = await createTextGeometry(
+        topper.text,
+        topper.fontFamily,
+        topper.fontSize,
+        topper.textThickness,
+        topper.letterSpacing
+      );
+      scaleTextToPlate(geometry, width, height, layout.plate);
+      geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
+      parts.push({ geoms: [geometry], name: "texto", color: topper.textColor });
+    } catch (err) {
+      console.warn("Falha ao gerar texto (fonte indisponível):", err);
+    }
+  }
+
+  // Hastes presas na base do desenho, sem passar da largura da placa.
+  const half = Math.max(0, layout.plate.widthMm / 2 - topper.stickWidth / 2);
+  const anchored: TopperConfig = {
+    ...topper,
+    sticks: topper.sticks.map((stick) => ({ ...stick, x: Math.min(half, Math.max(-half, stick.x)) })),
+  };
+  const stickGeoms = buildStickGeometries(anchored, -layout.heightMm / 2, null);
+  if (stickGeoms.length > 0) {
+    parts.push({ geoms: stickGeoms, name: "hastes", color: topper.stickColor });
+  }
+
+  return parts;
+}
+
 /** Gera as cascas fechadas (mm) de uma plaquinha, agrupadas por cor. */
 export async function buildPlaqueParts(plaque: Plaque): Promise<PlaquePart[]> {
+  if (plaque.style === "bicho") {
+    return buildBichoPartsFromTopper(plaque.topper);
+  }
   if (plaque.style === "placa") {
     return buildPlacaParts(plaque.topper);
   }
@@ -356,6 +406,29 @@ export function validatePlaqueForPrint(
   nameWidthMm?: number | null
 ): PrintIssue[] {
   if (style === "placa") return validateForPrint(topper);
+
+  if (style === "bicho") {
+    const issues: PrintIssue[] = [];
+    if (!getBicho(topper.animalId)) {
+      issues.push({ type: "error", message: "Escolha um bichinho" });
+    }
+    if (!topper.text.trim()) {
+      issues.push({ type: "error", message: "Adicione um nome" });
+    }
+    if (topper.plateThickness < 1.2) {
+      issues.push({
+        type: "warning",
+        message: `Peça muito fina (${topper.plateThickness}mm). Recomendado: mínimo 1.5mm`,
+      });
+    }
+    if (topper.stickThickness < 1.5) {
+      issues.push({ type: "warning", message: `Hastes muito finas (${topper.stickThickness}mm). Recomendado: mínimo 2mm` });
+    }
+    if (topper.stickWidth < 2) {
+      issues.push({ type: "warning", message: `Largura das hastes muito pequena (${topper.stickWidth}mm). Recomendado: mínimo 3mm` });
+    }
+    return issues;
+  }
 
   const issues: PrintIssue[] = [];
 

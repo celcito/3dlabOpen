@@ -88,6 +88,8 @@ export interface TopperConfig {
   age: string;
   subtitle: string;
   theme: string;
+  /** Estilo `bicho`: id do bicho escolhido (`BICHOS`); `null` = nenhum. */
+  animalId: string | null;
 }
 
 export function defaultSticks(
@@ -162,6 +164,7 @@ export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   age: "",
   subtitle: "",
   theme: "aniversario",
+  animalId: null,
 };
 
 export const THEMES: Record<string, { plateColor: string; textColor: string; borderColor: string; elements: Partial<TopperConfig> }> = {

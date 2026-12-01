@@ -11,6 +11,8 @@ import { useNamePlaqueGeometry, type NamePlaqueGeometryState } from "../hooks/us
 import { usePlaqueCollection } from "../hooks/usePlaqueCollection";
 import { defaultPlaqueNameConfig, derivePlaqueLabel, type Plaque, type PlaqueStyle } from "../lib/cakeTopper/plaque";
 import { buildStickGeometries } from "../lib/cakeTopper/plaqueGeometry";
+import { buildBichoLayerParts, buildBichoLayout, scaleTextToPlate, type BichoLayout } from "../lib/cakeTopper/bicho";
+import { BICHOS, loadBichoSvg } from "../lib/cakeTopper/bichoCatalog";
 import {
   downloadPlaqueStl,
   downloadPlaqueStlZip,
@@ -47,6 +49,93 @@ import {
 } from "lucide-react";
 
 // --- 3D SCENE COMPONENT ---
+/** Layout (mm) do bicho escolhido: busca o SVG em public/bichinhos e mede. */
+function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout | null {
+  const [layout, setLayout] = useState<BichoLayout | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!animalId) {
+      setLayout(null);
+      return;
+    }
+    loadBichoSvg(animalId).then((svg) => {
+      if (cancelled) return;
+      setLayout(svg ? buildBichoLayout(svg, widthMm) : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [animalId, widthMm]);
+  return layout;
+}
+
+/**
+ * Estilo "Bicho": desenho do bicho em camadas de cor + nome na placa que vem no
+ * próprio SVG. Monta as mesmas parts do export (mm) num grupo escala 0.1, então
+ * a prévia mostra exatamente o que sai no STL/3MF.
+ */
+function BichoScene({ config }: { config: TopperConfig }) {
+  const layout = useBichoLayout(config.animalId, config.plateWidth);
+  const layerParts = useMemo(
+    () => (layout ? buildBichoLayerParts(layout, config.plateThickness) : []),
+    [layout, config.plateThickness]
+  );
+  const stickParts = useMemo(() => {
+    if (!layout) return [] as THREE.BufferGeometry[];
+    const half = Math.max(0, layout.plate.widthMm / 2 - config.stickWidth / 2);
+    const anchored: TopperConfig = {
+      ...config,
+      sticks: config.sticks.map((stick) => ({ ...stick, x: Math.min(half, Math.max(-half, stick.x)) })),
+    };
+    return buildStickGeometries(anchored, -layout.heightMm / 2, null);
+  }, [layout, config]);
+
+  const [textGeom, setTextGeom] = useState<THREE.BufferGeometry | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!layout || !config.text.trim()) {
+      setTextGeom(null);
+      return;
+    }
+    createTextGeometry(config.text, config.fontFamily, config.fontSize, config.textThickness, config.letterSpacing)
+      .then(({ geometry, width, height }) => {
+        if (cancelled) return;
+        scaleTextToPlate(geometry, width, height, layout.plate);
+        setTextGeom(geometry);
+      })
+      .catch(() => {
+        if (!cancelled) setTextGeom(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [layout, config.text, config.fontFamily, config.fontSize, config.textThickness, config.letterSpacing]);
+
+  if (!layout) return null;
+
+  return (
+    <group scale={0.1}>
+      {layerParts.map((part) =>
+        part.geoms.map((geometry, index) => (
+          <mesh key={`${part.name}-${index}`} geometry={geometry}>
+            <meshStandardMaterial color={part.color} side={THREE.DoubleSide} roughness={0.5} metalness={0.05} />
+          </mesh>
+        ))
+      )}
+      {textGeom && (
+        <mesh geometry={textGeom} position={[0, layout.plate.centerYMm, config.plateThickness]}>
+          <meshStandardMaterial color={config.textColor} roughness={0.4} />
+        </mesh>
+      )}
+      {stickParts.map((geometry, index) => (
+        <mesh key={`stick-${index}`} geometry={geometry}>
+          <meshStandardMaterial color={config.stickColor} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimensions, plaqueStyle, nameConfig, nameGeometry }: {
   config: TopperConfig;
   modelColor: string;
@@ -58,8 +147,9 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
   nameGeometry: NamePlaqueGeometryState;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-  const isNameStyle = plaqueStyle !== "placa";
-  const showPlate = plaqueStyle !== "nome-silhueta";
+  const isNameStyle = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa";
+  const isBicho = plaqueStyle === "bicho";
+  const showPlate = plaqueStyle === "placa" || plaqueStyle === "nome-placa";
   const showPlateText = plaqueStyle === "placa";
 
   // Plate (forma da placa: retângulo/preset/SVG — unidade de cena = 10 mm)
@@ -271,8 +361,11 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
         ) : null
       )}
 
+      {/* Estilo bicho: camadas de cor + nome + hastes, iguais às do export */}
+      {isBicho && <BichoScene config={config} />}
+
       {/* Hastes — buildStickGeometries já embute +π/2 (penduram para baixo) */}
-      {stickGeoms.length > 0 && (
+      {!isBicho && stickGeoms.length > 0 && (
         <group scale={0.1}>
           {stickGeoms.map((geom, i) => (
             <mesh key={`stick-${i}`} geometry={geom}>
@@ -643,8 +736,10 @@ export default function CakeTopperCreator() {
   // Estilos de plaquinha (T5–T6): placa com texto · nome em silhueta · nome em relevo sobre placa.
   const [plaqueStyle, setPlaqueStyle] = useState<PlaqueStyle>("placa");
   const [nameConfig, setNameConfig] = useState<KeychainConfig>(() => defaultPlaqueNameConfig());
-  const nameGeometry = useNamePlaqueGeometry(nameConfig, plaqueStyle !== "placa");
-  const isNameStyle = plaqueStyle !== "placa";
+  const isNameStyle = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa";
+  const nameGeometry = useNamePlaqueGeometry(nameConfig, isNameStyle);
+  // Estilo bicho: medidas vêm do desenho (a altura depende da proporção de cada um).
+  const bichoLayout = useBichoLayout(config.animalId, config.plateWidth);
 
   /** Validação por estilo [V1, V2]: placa usa o caminho original; nome, o ramo do chaveiro + fit. */
   const handleValidate = useCallback(() => {
@@ -726,7 +821,7 @@ export default function CakeTopperCreator() {
     flushSync(() => setCurrentExporting(true));
     await yieldForPaint();
     try {
-      const text = plaqueStyle === "placa" ? config.text : nameConfig.text;
+      const text = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa" ? nameConfig.text : config.text;
       const fileName = `topper-${sanitizeFileName(text.toLowerCase().replace(/\s+/g, "-").slice(0, 30)) || "custom"}.stl`;
       await downloadPlaqueStl(currentPlaque, fileName);
     } catch (err) {
@@ -894,7 +989,9 @@ export default function CakeTopperCreator() {
                   <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                     Preview 2D disponível apenas no estilo Placa c/ Texto
                   </p>
-                  <p className="text-[9px] text-zinc-500">Use a visão 3D para o estilo {plaqueStyle === "nome-silhueta" ? "Nome (Silhueta)" : "Nome em Placa"}</p>
+                  <p className="text-[9px] text-zinc-500">Use a visão 3D para o estilo {
+                    plaqueStyle === "nome-silhueta" ? "Nome (Silhueta)" : plaqueStyle === "bicho" ? "Bicho" : "Nome em Placa"
+                  }</p>
                 </div>
               )}
             </div>
@@ -908,7 +1005,17 @@ export default function CakeTopperCreator() {
                   <Ruler className="w-3 h-3 text-[#632CE5]" />
                   <span className="text-[9px] font-bold uppercase tracking-wider text-[#632CE5]">Medidas</span>
                 </div>
-                {plaqueStyle === "placa" ? (
+                {plaqueStyle === "bicho" ? (
+                  <>
+                    <div className="text-[10px] font-mono text-zinc-600">Largura: {config.plateWidth} mm</div>
+                    <div className="text-[10px] font-mono text-zinc-600">
+                      Altura da peça: {bichoLayout ? bichoLayout.heightMm.toFixed(0) : "-"} mm
+                    </div>
+                    <div className="text-[10px] font-mono text-zinc-600">
+                      Placa do nome: {bichoLayout ? `${bichoLayout.plate.widthMm.toFixed(0)} mm` : "-"}
+                    </div>
+                  </>
+                ) : plaqueStyle === "placa" ? (
                   <>
                     <div className="text-[10px] font-mono text-zinc-600">Largura: {config.plateWidth} mm</div>
                     <div className="text-[10px] font-mono text-zinc-600">Altura da placa: {config.plateHeight} mm</div>
@@ -1051,11 +1158,12 @@ export default function CakeTopperCreator() {
           {/* Estilo da plaquinha */}
           <div className="p-3 border-b border-[var(--surface-container-high)]">
             <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Estilo da Plaquinha</label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {([
                 { id: "placa" as const, label: "Placa c/ Texto" },
                 { id: "nome-silhueta" as const, label: "Nome (Silhueta)" },
                 { id: "nome-placa" as const, label: "Nome em Placa" },
+                { id: "bicho" as const, label: "Bicho" },
               ]).map(({ id, label }) => (
                 <button
                   key={id}
@@ -1065,7 +1173,9 @@ export default function CakeTopperCreator() {
                       ? "Placa com texto e elementos decorativos"
                       : id === "nome-silhueta"
                         ? "Nome recortado em silhueta com hastes"
-                        : "Nome em relevo sobre a placa"
+                        : id === "nome-placa"
+                          ? "Nome em relevo sobre a placa"
+                          : "Bichinho com a placa do nome — uma peça por cor"
                   }
                   className={`py-2 rounded-lg text-[8px] font-black uppercase tracking-wider border transition-all ${
                     plaqueStyle === id
@@ -1112,6 +1222,8 @@ export default function CakeTopperCreator() {
             {/* ESTILOS DE NOME */}
             {isNameStyle ? (
               <NamePanel nameConfig={nameConfig} onChange={setNameConfig} nameGeometry={nameGeometry} />
+            ) : plaqueStyle === "bicho" ? (
+              <BichoPanel config={config} updateConfig={updateConfig} />
             ) : (
             <>
             {activeTab === "texto" && (
@@ -1786,6 +1898,7 @@ const STYLE_LABEL: Record<PlaqueStyle, string> = {
   placa: "Placa c/ Texto",
   "nome-silhueta": "Nome (Silhueta)",
   "nome-placa": "Nome em Placa",
+  bicho: "Bicho",
 };
 
 /** Aba Coleção (T7): lista da coleção + downloads em lote [C2, C5, X1, X2]. */
@@ -1876,6 +1989,101 @@ function CollectionPanel({ plaques, onLoad, onDuplicate, onRemove, onDownloadZip
           ZIP: 1 STL por plaquinha · 3MF: todas em grade, cores separadas
         </p>
       </div>
+    </div>
+  );
+}
+
+/** Painel do estilo "Bicho": escolher o desenho, nome, cores e espessuras. */
+function BichoPanel({ config, updateConfig }: {
+  config: TopperConfig;
+  updateConfig: (patch: Partial<TopperConfig>) => void;
+}) {
+  const slider = (
+    label: string,
+    value: string,
+    min: string,
+    max: string,
+    step: string,
+    field: "fontSize" | "textThickness" | "plateThickness" | "plateWidth"
+  ) => (
+    <PropRow label={label} value={value}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={config[field]}
+        onChange={(e) => updateConfig({ [field]: parseFloat(e.target.value) } as Partial<TopperConfig>)}
+        className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+      />
+    </PropRow>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Bichinho</label>
+        <div className="grid grid-cols-4 gap-1.5">
+          {BICHOS.map((bicho) => (
+            <button
+              key={bicho.id}
+              onClick={() => updateConfig({ animalId: bicho.id })}
+              title={bicho.label}
+              className={`rounded-lg border p-1 flex flex-col items-center gap-0.5 transition-all ${
+                config.animalId === bicho.id
+                  ? "bg-[#632CE5]/10 border-[#632CE5]"
+                  : "bg-[var(--workbench-viewport)] border-[var(--surface-container-high)] hover:border-[#632CE5]/30"
+              }`}
+            >
+              <img src={bicho.url} alt={bicho.label} className="w-9 h-9 object-contain" />
+              <span className="text-[7px] font-bold uppercase text-zinc-500 leading-none">{bicho.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[8px] text-zinc-400 mt-1.5">
+          O desenho já traz a placa do nome e uma peça por cor: o STL/3MF sai multicolor, com o nome na placa.
+          Modelos e temas ficam no estilo "Placa c/ Texto".
+        </p>
+      </div>
+
+      <div>
+        <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Nome</label>
+        <input
+          type="text"
+          value={config.text}
+          onChange={(e) => updateConfig({ text: e.target.value })}
+          className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2.5 rounded-lg text-sm text-[var(--workbench-text)] font-bold focus:outline-none focus:border-[#632CE5] transition-all"
+          placeholder="DIGITE O NOME..."
+        />
+      </div>
+
+      <div>
+        <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Fonte</label>
+        <select
+          value={config.fontFamily}
+          onChange={(e) => updateConfig({ fontFamily: e.target.value })}
+          className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2 rounded text-[10px] text-[var(--workbench-text)] font-bold"
+        >
+          {TOPPER_FONTS.map((f) => (
+            <option key={f.url} value={f.url}>{f.name}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[9px] uppercase font-bold text-zinc-500">Cor do nome</label>
+        <input
+          type="color"
+          value={config.textColor}
+          onChange={(e) => updateConfig({ textColor: e.target.value })}
+          className="w-9 h-7 rounded border border-[var(--surface-container-high)] bg-transparent"
+        />
+      </div>
+
+      {slider("Tamanho do nome", `${config.fontSize}mm`, "6", "30", "1", "fontSize")}
+      {slider("Relevo do nome", `${config.textThickness}mm`, "0.5", "4", "0.5", "textThickness")}
+      {slider("Espessura da peça", `${config.plateThickness}mm`, "1", "6", "0.5", "plateThickness")}
+      {slider("Largura da peça", `${config.plateWidth}mm`, "40", "200", "1", "plateWidth")}
     </div>
   );
 }
