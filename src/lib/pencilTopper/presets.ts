@@ -68,6 +68,11 @@ export const PRESET_SYMBOLS: PresetSymbol[] = [
   { id: 'gradcap', name: 'Formatura', emoji: '🎓' },
   { id: 'bone', name: 'Osso', emoji: '🦴' },
   { id: 'fish', name: 'Peixinho', emoji: '🐟' },
+  { id: 'tree', name: 'Árvore', emoji: '🎄' },
+  { id: 'bell', name: 'Sino', emoji: '🔔' },
+  { id: 'gift', name: 'Presente', emoji: '🎁' },
+  { id: 'snowman', name: 'Boneco de Neve', emoji: '⛄' },
+  { id: 'santaHat', name: 'Papai Noel', emoji: '🎅' },
 ];
 
 export const SYMBOL_GAP_MIN = 0;

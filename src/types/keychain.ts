@@ -34,9 +34,12 @@ export interface KeychainConfig {
   nameLineSpacing: number;
 
   loopEnabled: boolean;
-  loopSide: 'left' | 'right';
+  /** Posição da argola: lados, topo central ou base central. */
+  loopSide: 'left' | 'right' | 'top' | 'bottom';
   loopHoleDiameter: number;
   loopWallThickness: number;
+  /** Engrossa o disco em volta do furo (reforço para paredes finas e pontas de tag). */
+  loopBoss?: boolean;
   /** Folga (mm) entre a borda do furo da argola e a letra mais próxima. */
   loopLetterGap: number;
   /** Fator de folga do ícone em relação ao tamanho da letra (1 = ícone muito afastado). */

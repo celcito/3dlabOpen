@@ -167,6 +167,51 @@ export const SYMBOL_SHAPES: Record<string, SymbolShapes> = {
       ...BALL_EDGE_PENTAGONS,
     ],
   },
+  tree: {
+    add: [
+      { kind: 'path', d: 'M50 4 L28 34 L38 34 L18 58 L30 58 L8 84 L92 84 L70 58 L82 58 L62 34 L72 34 Z' },
+      rect(43, 82, 14, 14, 2),
+    ],
+    sub: [],
+  },
+  bell: {
+    add: [
+      {
+        kind: 'path',
+        d: 'M50 8 C44 8 40 12 40 18 C28 24 24 40 22 52 C20 62 14 66 10 70 L90 70 C86 66 80 62 78 52 C76 40 72 24 60 18 C60 12 56 8 50 8 Z',
+      },
+      ellipse(50, 76, 9, 9),
+    ],
+    sub: [],
+  },
+  gift: {
+    add: [
+      rect(16, 48, 68, 40, 5),
+      rect(10, 36, 80, 13, 4),
+      ellipse(34, 22, 15, 14, -25),
+      ellipse(66, 22, 15, 14, 25),
+      ellipse(50, 26, 7, 7),
+    ],
+    sub: [],
+  },
+  snowman: {
+    add: [
+      ellipse(50, 80, 27, 18),
+      ellipse(50, 54, 20, 17),
+      ellipse(50, 30, 15, 15),
+      rect(41, 4, 18, 14, 3),
+      rect(34, 15, 32, 5, 2),
+    ],
+    sub: [],
+  },
+  santaHat: {
+    add: [
+      rect(8, 58, 84, 22, 11),
+      { kind: 'path', d: 'M22 60 C22 40 32 22 50 14 C62 8 76 12 74 24 C71 40 58 52 54 60 Z' },
+      ellipse(80, 15, 13, 13),
+    ],
+    sub: [],
+  },
   gradcap: {
     add: [
       { kind: 'path', d: 'M50 10 L96 34 L50 58 L4 34 Z' },

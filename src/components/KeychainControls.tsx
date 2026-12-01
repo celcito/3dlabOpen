@@ -2,6 +2,7 @@ import React from 'react';
 import type { KeychainConfig, Model3DDimensions } from '../types/keychain';
 import {
   PENCIL_COLOR_PALETTES,
+  LOOP_BOSS_EXTRA_MM,
   LOOP_GAP_MAX,
   LOOP_WALL_MIN,
 } from '../lib/keychain/presets';
@@ -468,31 +469,28 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           <>
             <div className="space-y-1.5">
               <label className="text-[9px] uppercase font-bold text-zinc-600 block">
-                Lado da Argola
+                Posição da Argola
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'left' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'left'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  ◀ Esquerda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'right' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'right'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  Direita ▶
-                </button>
+                {([
+                  ['left', '◀ Esquerda'],
+                  ['right', 'Direita ▶'],
+                  ['top', '▲ Topo'],
+                  ['bottom', '▼ Base'],
+                ] as const).map(([side, label]) => (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => onChange({ ...config, loopSide: side })}
+                    className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                      config.loopSide === side
+                        ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                        : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -515,6 +513,27 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
               number={config.loopWallThickness}
               onChange={(value) => onChange({ ...config, loopWallThickness: value })}
             />
+
+            <button
+              type="button"
+              onClick={() => onChange({ ...config, loopBoss: !config.loopBoss })}
+              className="w-full flex items-center justify-between p-3 rounded-lg border border-[var(--surface-container-high)] bg-[var(--surface-container-high)]/50 hover:border-[#632CE5]/40 transition-all"
+            >
+              <span className="text-[9px] uppercase font-bold text-zinc-600">Reforço no Furo</span>
+              <div
+                className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
+                  config.loopBoss
+                    ? 'bg-[#632CE5] border-[#632CE5]'
+                    : 'border-[var(--surface-container-high)]'
+                }`}
+              >
+                {config.loopBoss && <Check className="w-3 h-3 text-black" />}
+              </div>
+            </button>
+            <p className="text-[9px] text-zinc-600 leading-snug -mt-2">
+              Engrossa {LOOP_BOSS_EXTRA_MM} mm em volta do furo: ligação mais forte em paredes finas e
+              nas pontas da tag.
+            </p>
 
             <RangeControl
               label="Folga até a Letra"

@@ -14,6 +14,8 @@ export const NAME_LAYER_STEP_MIN = 0.2;
 export const NAME_LAYER_STEP_MAX = 1.5;
 export const NAME_LINE_SPACING_MIN = 0;
 export const NAME_LINE_SPACING_MAX = 12;
+/** Reforço opcional em volta do furo: raio extra do disco, em mm. */
+export const LOOP_BOSS_EXTRA_MM = 1.2;
 
 export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   text: 'Nome',
@@ -37,6 +39,7 @@ export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   loopSide: 'left',
   loopHoleDiameter: 5,
   loopWallThickness: 2,
+  loopBoss: false,
   loopLetterGap: 1.5,
   symbolGapFactor: 0.35,
   symbolSeparated: false,
