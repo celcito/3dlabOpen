@@ -93,6 +93,11 @@ function sanitizeTopper(raw: unknown): TopperConfig {
     ...t,
     text: readString(t.text, def.text),
     fontFamily: readString(t.fontFamily, def.fontFamily),
+    animalFontFamily: readString(t.animalFontFamily, def.animalFontFamily),
+    animalCustomFontName:
+      typeof t.animalCustomFontName === "string" ? t.animalCustomFontName : undefined,
+    animalCustomFontBase64:
+      typeof t.animalCustomFontBase64 === "string" ? t.animalCustomFontBase64 : undefined,
     fontSize: clamp(t.fontSize, 4, 60, def.fontSize),
     textThickness: clamp(t.textThickness, 0.4, 12, def.textThickness),
     letterSpacing: clamp(t.letterSpacing, 0, 10, def.letterSpacing),
@@ -179,6 +184,26 @@ function sanitizePlaque(raw: unknown, index: number): Plaque | null {
   };
 }
 
+/** Re-registra o .ttf salvo no estilo bicho (o FontPicker só registra no upload). */
+function restoreAnimalFont(topper: TopperConfig): void {
+  const { animalCustomFontName, animalCustomFontBase64 } = topper;
+  if (!animalCustomFontName || !animalCustomFontBase64) return;
+  if (typeof document === "undefined" || !("fonts" in document)) return;
+  try {
+    const binaryString = window.atob(animalCustomFontBase64);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    new FontFace(animalCustomFontName, bytes.buffer)
+      .load()
+      .then((loadedFace) => document.fonts.add(loadedFace))
+      .catch(() => {});
+  } catch {
+    // Fonte ilegível: o nome cai na fonte padrão do navegador.
+  }
+}
+
 export function loadPlaqueCollection(): Plaque[] {
   if (typeof window === "undefined") return [];
   try {
@@ -186,7 +211,9 @@ export function loadPlaqueCollection(): Plaque[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(sanitizePlaque).filter((p): p is Plaque => p !== null);
+    const plaques = parsed.map(sanitizePlaque).filter((p): p is Plaque => p !== null);
+    plaques.forEach((p) => restoreAnimalFont(p.topper));
+    return plaques;
   } catch (err) {
     console.warn("Erro ao carregar coleção de plaquinhas:", err);
     return [];
@@ -203,6 +230,7 @@ export function savePlaqueCollection(plaques: Plaque[]): boolean {
     try {
       const slim = plaques.map((p) => ({
         ...p,
+        topper: { ...p.topper, animalCustomFontBase64: undefined },
         name: { ...p.name, customFontBase64: undefined },
       }));
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));

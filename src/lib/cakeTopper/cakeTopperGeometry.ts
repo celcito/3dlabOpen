@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { parseSvgShapes } from "../svgToShapes";
+import { DEFAULT_KEYCHAIN_CONFIG } from "../keychain/presets";
 
 export const TOPPER_FONTS = [
   { name: "Impact (Grossa)", url: "https://raw.githubusercontent.com/mrdoob/three.js/master/examples/fonts/helvetiker_bold.typeface.json" },
@@ -42,6 +43,16 @@ export interface TopperStick {
 export interface TopperConfig {
   text: string;
   fontFamily: string;
+  /**
+   * Fonte do nome no estilo `bicho`: família do seletor do chaveiro (Google
+   * Fonts) ou nome do .ttf enviado. Separada de `fontFamily` (typeface JSON)
+   * dos outros estilos.
+   */
+  animalFontFamily: string;
+  /** Fonte .ttf enviada no FontPicker do bicho. */
+  animalCustomFontName?: string;
+  /** Cópia base64 do .ttf, para re-registrar a fonte ao recarregar da coleção. */
+  animalCustomFontBase64?: string;
   fontSize: number;
   textThickness: number;
   letterSpacing: number;
@@ -132,6 +143,7 @@ export function defaultSticks(
 export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   text: "Feliz Aniversário",
   fontFamily: TOPPER_FONTS[1].url,
+  animalFontFamily: DEFAULT_KEYCHAIN_CONFIG.fontFamily,
   fontSize: 14,
   textThickness: 2,
   letterSpacing: 0.5,

@@ -15,6 +15,7 @@ import {
 } from "./cakeTopperGeometry";
 import type { Plaque, PlaquePart, PlaqueStyle } from "./plaque";
 import { buildBichoLayerParts, buildBichoLayout, scaleTextToPlate } from "./bicho";
+import { buildBichoNameGeometry } from "./bichoText";
 import { getBicho, loadBichoSvg } from "./bichoCatalog";
 
 /**
@@ -331,16 +332,19 @@ export async function buildBichoPartsFromTopper(topper: TopperConfig): Promise<P
 
   if (topper.text.trim()) {
     try {
-      const { geometry, width, height } = await createTextGeometry(
-        topper.text,
-        topper.fontFamily,
-        topper.fontSize,
-        topper.textThickness,
-        topper.letterSpacing
-      );
-      scaleTextToPlate(geometry, width, height, layout.plate);
-      geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
-      parts.push({ geoms: [geometry], name: "texto", color: topper.textColor });
+      // Mesma fonte do seletor do chaveiro (Google Fonts ou .ttf enviado).
+      const nome = await buildBichoNameGeometry(topper.text, {
+        fontFamily: topper.animalFontFamily,
+        customFont: !!topper.animalCustomFontName,
+        heightMm: topper.fontSize,
+        letterSpacingMm: topper.letterSpacing,
+        thicknessMm: topper.textThickness,
+      });
+      if (nome) {
+        scaleTextToPlate(nome.geometry, nome.width, nome.height, layout.plate);
+        nome.geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
+        parts.push({ geoms: [nome.geometry], name: "texto", color: topper.textColor });
+      }
     } catch (err) {
       console.warn("Falha ao gerar texto (fonte indisponível):", err);
     }

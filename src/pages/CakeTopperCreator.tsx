@@ -12,6 +12,7 @@ import { usePlaqueCollection } from "../hooks/usePlaqueCollection";
 import { defaultPlaqueNameConfig, derivePlaqueLabel, type Plaque, type PlaqueStyle } from "../lib/cakeTopper/plaque";
 import { buildStickGeometries } from "../lib/cakeTopper/plaqueGeometry";
 import { buildBichoLayerParts, buildBichoLayout, scaleTextToPlate, type BichoLayout } from "../lib/cakeTopper/bicho";
+import { buildBichoNameGeometry } from "../lib/cakeTopper/bichoText";
 import { BICHOS, loadBichoSvg } from "../lib/cakeTopper/bichoCatalog";
 import {
   downloadPlaqueStl,
@@ -97,11 +98,18 @@ function BichoScene({ config }: { config: TopperConfig }) {
       setTextGeom(null);
       return;
     }
-    createTextGeometry(config.text, config.fontFamily, config.fontSize, config.textThickness, config.letterSpacing)
-      .then(({ geometry, width, height }) => {
-        if (cancelled) return;
-        scaleTextToPlate(geometry, width, height, layout.plate);
-        setTextGeom(geometry);
+    // Mesma fonte do seletor do chaveiro (Google Fonts ou .ttf enviado).
+    buildBichoNameGeometry(config.text, {
+      fontFamily: config.animalFontFamily,
+      customFont: !!config.animalCustomFontName,
+      heightMm: config.fontSize,
+      letterSpacingMm: config.letterSpacing,
+      thicknessMm: config.textThickness,
+    })
+      .then((nome) => {
+        if (cancelled || !nome) return;
+        scaleTextToPlate(nome.geometry, nome.width, nome.height, layout.plate);
+        setTextGeom(nome.geometry);
       })
       .catch(() => {
         if (!cancelled) setTextGeom(null);
@@ -109,7 +117,15 @@ function BichoScene({ config }: { config: TopperConfig }) {
     return () => {
       cancelled = true;
     };
-  }, [layout, config.text, config.fontFamily, config.fontSize, config.textThickness, config.letterSpacing]);
+  }, [
+    layout,
+    config.text,
+    config.animalFontFamily,
+    config.animalCustomFontName,
+    config.fontSize,
+    config.textThickness,
+    config.letterSpacing,
+  ]);
 
   if (!layout) return null;
 
@@ -2057,18 +2073,17 @@ function BichoPanel({ config, updateConfig }: {
         />
       </div>
 
-      <div>
-        <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Fonte</label>
-        <select
-          value={config.fontFamily}
-          onChange={(e) => updateConfig({ fontFamily: e.target.value })}
-          className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2 rounded text-[10px] text-[var(--workbench-text)] font-bold"
-        >
-          {TOPPER_FONTS.map((f) => (
-            <option key={f.url} value={f.url}>{f.name}</option>
-          ))}
-        </select>
-      </div>
+      <FontPicker
+        fontFamily={config.animalFontFamily}
+        customFontName={config.animalCustomFontName}
+        onChange={(patch) =>
+          updateConfig({
+            animalFontFamily: patch.fontFamily,
+            animalCustomFontName: patch.customFontName,
+            animalCustomFontBase64: patch.customFontBase64,
+          })
+        }
+      />
 
       <div className="flex items-center justify-between gap-2">
         <label className="text-[9px] uppercase font-bold text-zinc-500">Cor do nome</label>
