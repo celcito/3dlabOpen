@@ -88,12 +88,12 @@ function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout |
  * camadas), com debounce e descarte das gerações antigas.
  */
 function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled: boolean) {
-  const [nome, setNome] = useState<BichoName | null>(null);
+  const [name, setName] = useState<BichoName | null>(null);
   const [generating, setGenerating] = useState(false);
   useEffect(() => {
     if (!enabled || !layout || !config.text.trim()) {
       setGenerating(false);
-      setNome((prev) => {
+      setName((prev) => {
         prev?.layers.forEach((layer) => layer.geometry.dispose());
         return null;
       });
@@ -110,7 +110,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
             built?.layers.forEach((layer) => layer.geometry.dispose());
             return;
           }
-          setNome((prev) => {
+          setName((prev) => {
             prev?.layers.forEach((layer) => layer.geometry.dispose());
             return built;
           });
@@ -118,7 +118,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
         })
         .catch(() => {
           if (!cancelled) {
-            setNome(null);
+            setName(null);
             setGenerating(false);
           }
         });
@@ -146,7 +146,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
     config.animalReliefColor2,
     config.animalReliefColor3,
   ]);
-  return { nome, generating };
+  return { name, generating };
 }
 
 /**
@@ -1090,7 +1090,7 @@ export default function CakeTopperCreator() {
                     plaqueStyle={plaqueStyle}
                     nameConfig={nameConfig}
                     nameGeometry={nameGeometry}
-                    bichoName={bichoName.nome}
+                    bichoName={bichoName.name}
                   />
                 </Center>
               </Canvas>

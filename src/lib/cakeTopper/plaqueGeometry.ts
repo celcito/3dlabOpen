@@ -342,9 +342,9 @@ export async function findBichoProblem(topper: TopperConfig): Promise<string | n
   if (!topper.text.trim()) return null;
 
   try {
-    const nome = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
-    nome?.layers.forEach((layer) => layer.geometry.dispose());
-    return nome ? null : BICHO_PROBLEMS.name;
+    const name = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
+    name?.layers.forEach((layer) => layer.geometry.dispose());
+    return name ? null : BICHO_PROBLEMS.name;
   } catch (err) {
     console.warn("Falha ao gerar o nome do bicho:", err);
     return BICHO_PROBLEMS.name;
@@ -369,15 +369,15 @@ export async function buildBichoPartsFromTopper(topper: TopperConfig): Promise<P
   const parts = buildBichoLayerParts(layout, topper.plateThickness);
 
   if (topper.text.trim()) {
-    let nome: Awaited<ReturnType<typeof buildBichoNameForPlate>> = null;
+    let name: Awaited<ReturnType<typeof buildBichoNameForPlate>> = null;
     try {
       // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
-      nome = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
+      name = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
     } catch (err) {
       console.warn("Falha ao gerar o nome do bicho:", err);
     }
-    if (!nome) throw new Error(BICHO_PROBLEMS.name);
-    for (const layer of nome.layers) {
+    if (!name) throw new Error(BICHO_PROBLEMS.name);
+    for (const layer of name.layers) {
       layer.geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
       parts.push({ geoms: [layer.geometry], name: layer.name, color: layer.color });
     }
