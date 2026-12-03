@@ -14,8 +14,12 @@ import {
   type TopperConfig,
 } from "./cakeTopperGeometry";
 import type { Plaque, PlaquePart, PlaqueStyle } from "./plaque";
-import { buildBichoLayerParts, buildBichoLayout, buildBichoNameForPlate } from "./bicho";
-import { buildBichoNameGeometry, type BichoNameOptions } from "./bichoText";
+import {
+  buildBichoLayerParts,
+  buildBichoLayout,
+  buildBichoNameForPlate,
+  bichoNameConfig,
+} from "./bicho";
 import { getBicho, loadBichoSvg } from "./bichoCatalog";
 
 /**
@@ -324,17 +328,6 @@ export const BICHO_PROBLEMS = {
   name: "Não foi possível gerar o nome com a fonte escolhida. Escolha outra fonte ou envie o .ttf de novo.",
 } as const;
 
-/** Opções do nome do bicho (prévia, verificação e export usam as mesmas). */
-export function bichoNameOptions(topper: TopperConfig): BichoNameOptions {
-  return {
-    fontFamily: topper.animalFontFamily,
-    customFont: !!topper.animalCustomFontName,
-    heightMm: topper.fontSize,
-    letterSpacingMm: topper.letterSpacing,
-    thicknessMm: topper.textThickness,
-  };
-}
-
 /**
  * Primeiro problema do estilo bicho (SVG ou fonte), `null` quando está tudo
  * certo. Alimenta o aviso do painel com as mesmas funções do export.
@@ -344,12 +337,13 @@ export async function findBichoProblem(topper: TopperConfig): Promise<string | n
   if (!bicho) return BICHO_PROBLEMS.animal;
   const svg = await loadBichoSvg(bicho.id);
   if (!svg) return BICHO_PROBLEMS.svg;
-  if (!buildBichoLayout(svg, topper.plateWidth)) return BICHO_PROBLEMS.shapes;
+  const layout = buildBichoLayout(svg, topper.plateWidth);
+  if (!layout) return BICHO_PROBLEMS.shapes;
   if (!topper.text.trim()) return null;
 
   try {
-    const nome = await buildBichoNameGeometry(topper.text, bichoNameOptions(topper));
-    nome?.geometry.dispose();
+    const nome = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
+    nome?.layers.forEach((layer) => layer.geometry.dispose());
     return nome ? null : BICHO_PROBLEMS.name;
   } catch (err) {
     console.warn("Falha ao gerar o nome do bicho:", err);
@@ -377,14 +371,16 @@ export async function buildBichoPartsFromTopper(topper: TopperConfig): Promise<P
   if (topper.text.trim()) {
     let nome: Awaited<ReturnType<typeof buildBichoNameForPlate>> = null;
     try {
-      // Mesma fonte do seletor do chaveiro (Google Fonts ou .ttf enviado).
-      nome = await buildBichoNameForPlate(topper.text, bichoNameOptions(topper), layout.plate);
+      // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
+      nome = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
     } catch (err) {
       console.warn("Falha ao gerar o nome do bicho:", err);
     }
     if (!nome) throw new Error(BICHO_PROBLEMS.name);
-    nome.geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
-    parts.push({ geoms: [nome.geometry], name: "texto", color: topper.textColor });
+    for (const layer of nome.layers) {
+      layer.geometry.translate(0, layout.plate.centerYMm, topper.plateThickness);
+      parts.push({ geoms: [layer.geometry], name: layer.name, color: layer.color });
+    }
   }
 
   // Hastes presas na base do desenho, sem passar da largura da placa.

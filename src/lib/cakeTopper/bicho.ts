@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { PlaquePart } from "./plaque";
-import { buildBichoNameGeometry, type BichoNameOptions } from "./bichoText";
+import { generateKeychainModel } from "../keychain/geometry";
+import { DEFAULT_KEYCHAIN_CONFIG } from "../keychain/presets";
+import type { KeychainConfig } from "../../types/keychain";
+import type { TopperConfig } from "./cakeTopperGeometry";
 
 /**
  * Peça de bicho do Topo de Bolo: o SVG traz o desenho completo (bicho sentado
@@ -170,40 +173,137 @@ function splitNameInTwo(text: string): string[] | null {
 }
 
 /**
+ * Config do chaveiro usada só para gerar o nome do bicho: mesma fonte, peso,
+ * contorno, corpo, relevo, camadas e espaçamentos — sem argola nem símbolo.
+ */
+export function bichoNameConfig(topper: TopperConfig, text: string = topper.text): KeychainConfig {
+  return {
+    ...DEFAULT_KEYCHAIN_CONFIG,
+    text,
+    fontFamily: topper.animalFontFamily,
+    customFontName: topper.animalCustomFontName,
+    customFontBase64: topper.animalCustomFontBase64,
+    letterHeight: topper.fontSize,
+    letterSpacing: topper.letterSpacing,
+    fontWeightScale: topper.animalFontWeightScale,
+    outlineSize: topper.animalOutlineSize,
+    bodyThickness: topper.animalBodyThickness,
+    reliefThickness: topper.textThickness,
+    nameLineSpacing: topper.animalLineSpacing,
+    baseColor: topper.textColor,
+    reliefColor: topper.animalReliefColor,
+    reliefColor2: topper.animalReliefColor2,
+    reliefColor3: topper.animalReliefColor3,
+    nameLayerCount: topper.animalNameLayerCount,
+    nameLayerStep: topper.animalNameLayerStep,
+    symbolId: "none",
+    symbolPosition: "right",
+    symbolSeparated: false,
+    loopEnabled: false,
+  };
+}
+
+/** Uma camada do nome (corpo + relevos), com a cor da prévia do chaveiro. */
+export interface BichoNameLayer {
+  geometry: THREE.BufferGeometry;
+  color: string;
+  name: string;
+}
+
+export interface BichoName {
+  layers: BichoNameLayer[];
+  widthMm: number;
+  heightMm: number;
+  lines: string[];
+  fit: number;
+}
+
+function disposeLayers(layers: BichoNameLayer[]) {
+  layers.forEach((layer) => layer.geometry.dispose());
+}
+
+/** Corpo + camadas do nome pelo mesmo `generateKeychainModel` do chaveiro. */
+async function buildNameLayers(
+  config: KeychainConfig
+): Promise<{ layers: BichoNameLayer[]; width: number; height: number } | null> {
+  const model = await generateKeychainModel(config);
+  const layers: BichoNameLayer[] = [];
+
+  const push = (mesh: THREE.Mesh, name: string, fallback: string) => {
+    const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const color = (material as THREE.MeshStandardMaterial | undefined)?.color;
+    layers.push({
+      geometry: mesh.geometry,
+      color: color ? `#${color.getHexString()}` : fallback,
+      name,
+    });
+  };
+
+  push(model.baseMesh, "texto", config.baseColor);
+  model.reliefMeshes.forEach((mesh, index) =>
+    push(mesh, model.reliefMeshes.length > 1 ? `relevo-${index + 1}` : "relevo", config.reliefColor)
+  );
+
+  const box = new THREE.Box3();
+  for (const layer of layers) {
+    layer.geometry.computeBoundingBox();
+    if (layer.geometry.boundingBox) box.union(layer.geometry.boundingBox);
+  }
+  if (box.isEmpty()) {
+    disposeLayers(layers);
+    return null;
+  }
+  const size = box.getSize(new THREE.Vector3());
+  return { layers, width: size.x, height: size.y };
+}
+
+/**
  * Nome encaixado na placa do desenho: tenta uma linha e, quando ela precisaria
  * encolher demais, tenta duas e nunca fica com a que deixa a letra menor. A
- * geometria já sai reduzida.
+ * geometria já sai reduzida. Nome digitado com Enter pula direto para 2–3 linhas.
  */
 export async function buildBichoNameForPlate(
-  text: string,
-  opts: BichoNameOptions,
+  config: KeychainConfig,
   plate: BichoLayout["plate"]
-): Promise<{ geometry: THREE.BufferGeometry; lines: string[]; fit: number } | null> {
-  const single = await buildBichoNameGeometry(text, opts);
+): Promise<BichoName | null> {
+  const text = config.text.trim();
+  if (!text) return null;
+
+  const single = await buildNameLayers(config);
   if (!single) return null;
 
-  let geometry = single.geometry;
-  let lines = [text.trim()];
+  let chosen = single;
+  let lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, 3);
   let fit = plateFitScale(single.width, single.height, plate);
 
-  const split = splitNameInTwo(text);
+  const split = lines.length === 1 ? splitNameInTwo(text) : null;
   if (split && fit < TWO_LINE_FIT) {
-    const doubled = await buildBichoNameGeometry(split.join("\n"), opts);
+    const doubled = await buildNameLayers({ ...config, text: split.join("\n") });
     if (doubled) {
       const doubledFit = plateFitScale(doubled.width, doubled.height, plate);
       // Na placa larga e baixa as duas opções costumam empatar em tamanho; nesse
       // caso vale a duas linhas (até 1% menor), que usa melhor a área.
       if (doubledFit >= fit * 0.99) {
-        geometry.dispose();
-        geometry = doubled.geometry;
+        disposeLayers(single.layers);
+        chosen = doubled;
         lines = split;
         fit = doubledFit;
       } else {
-        doubled.geometry.dispose();
+        disposeLayers(doubled.layers);
       }
     }
   }
 
-  if (fit < 1) geometry.scale(fit, fit, 1);
-  return { geometry, lines, fit };
+  if (fit < 1) chosen.layers.forEach((layer) => layer.geometry.scale(fit, fit, 1));
+  return {
+    layers: chosen.layers,
+    widthMm: chosen.width * fit,
+    heightMm: chosen.height * fit,
+    lines,
+    fit,
+  };
 }

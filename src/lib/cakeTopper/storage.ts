@@ -98,6 +98,17 @@ function sanitizeTopper(raw: unknown): TopperConfig {
       typeof t.animalCustomFontName === "string" ? t.animalCustomFontName : undefined,
     animalCustomFontBase64:
       typeof t.animalCustomFontBase64 === "string" ? t.animalCustomFontBase64 : undefined,
+    animalFontWeightScale: clamp(t.animalFontWeightScale, 0.5, 2.0, def.animalFontWeightScale),
+    animalOutlineSize: clamp(t.animalOutlineSize, 1, 6, def.animalOutlineSize),
+    animalBodyThickness: clamp(t.animalBodyThickness, 1.5, 6, def.animalBodyThickness),
+    animalLineSpacing: clamp(t.animalLineSpacing, 0, 12, def.animalLineSpacing),
+    animalNameLayerCount: Math.round(
+      clamp(t.animalNameLayerCount, 1, 3, def.animalNameLayerCount)
+    ),
+    animalNameLayerStep: clamp(t.animalNameLayerStep, 0.2, 1.5, def.animalNameLayerStep),
+    animalReliefColor: readColor(t.animalReliefColor, def.animalReliefColor),
+    animalReliefColor2: readColor(t.animalReliefColor2, def.animalReliefColor2 ?? def.animalReliefColor),
+    animalReliefColor3: readColor(t.animalReliefColor3, def.animalReliefColor3 ?? def.animalReliefColor),
     fontSize: clamp(t.fontSize, 4, 60, def.fontSize),
     textThickness: clamp(t.textThickness, 0.4, 12, def.textThickness),
     letterSpacing: clamp(t.letterSpacing, 0, 10, def.letterSpacing),

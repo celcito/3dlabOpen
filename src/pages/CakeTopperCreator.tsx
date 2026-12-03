@@ -10,8 +10,16 @@ import {
 import { useNamePlaqueGeometry, type NamePlaqueGeometryState } from "../hooks/useNamePlaqueGeometry";
 import { usePlaqueCollection } from "../hooks/usePlaqueCollection";
 import { defaultPlaqueNameConfig, derivePlaqueLabel, type Plaque, type PlaqueStyle } from "../lib/cakeTopper/plaque";
-import { buildStickGeometries, bichoNameOptions, findBichoProblem } from "../lib/cakeTopper/plaqueGeometry";
-import { buildBichoLayerParts, buildBichoLayout, buildBichoNameForPlate, type BichoLayout } from "../lib/cakeTopper/bicho";
+import { buildStickGeometries, findBichoProblem } from "../lib/cakeTopper/plaqueGeometry";
+import {
+  buildBichoLayerParts,
+  buildBichoLayout,
+  buildBichoNameForPlate,
+  bichoNameConfig,
+  type BichoLayout,
+  type BichoName,
+} from "../lib/cakeTopper/bicho";
+import { TEXT_STYLE_PRESETS, stylePatch2Camadas } from "../lib/textStyles";
 import { BICHOS, loadBichoSvg } from "../lib/cakeTopper/bichoCatalog";
 import {
   downloadPlaqueStl,
@@ -90,21 +98,21 @@ function BichoScene({ config }: { config: TopperConfig }) {
     return buildStickGeometries(anchored, -layout.heightMm / 2, null);
   }, [layout, config]);
 
-  const [textGeom, setTextGeom] = useState<THREE.BufferGeometry | null>(null);
+  const [nome, setNome] = useState<BichoName | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (!layout || !config.text.trim()) {
-      setTextGeom(null);
+      setNome(null);
       return;
     }
-    // Mesma fonte do seletor do chaveiro (Google Fonts ou .ttf enviado).
-    buildBichoNameForPlate(config.text, bichoNameOptions(config), layout.plate)
-      .then((nome) => {
-        if (cancelled || !nome) return;
-        setTextGeom(nome.geometry);
+    // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
+    buildBichoNameForPlate(bichoNameConfig(config), layout.plate)
+      .then((built) => {
+        if (cancelled || !built) return;
+        setNome(built);
       })
       .catch(() => {
-        if (!cancelled) setTextGeom(null);
+        if (!cancelled) setNome(null);
       });
     return () => {
       cancelled = true;
@@ -117,6 +125,15 @@ function BichoScene({ config }: { config: TopperConfig }) {
     config.fontSize,
     config.textThickness,
     config.letterSpacing,
+    config.animalFontWeightScale,
+    config.animalOutlineSize,
+    config.animalBodyThickness,
+    config.animalLineSpacing,
+    config.animalNameLayerCount,
+    config.animalNameLayerStep,
+    config.animalReliefColor,
+    config.animalReliefColor2,
+    config.animalReliefColor3,
   ]);
 
   if (!layout) return null;
@@ -130,11 +147,15 @@ function BichoScene({ config }: { config: TopperConfig }) {
           </mesh>
         ))
       )}
-      {textGeom && (
-        <mesh geometry={textGeom} position={[0, layout.plate.centerYMm, config.plateThickness]}>
-          <meshStandardMaterial color={config.textColor} roughness={0.4} />
+      {nome?.layers.map((layer, index) => (
+        <mesh
+          key={`nome-${index}`}
+          geometry={layer.geometry}
+          position={[0, layout.plate.centerYMm, config.plateThickness]}
+        >
+          <meshStandardMaterial color={layer.color} roughness={0.4} />
         </mesh>
-      )}
+      ))}
       {stickParts.map((geometry, index) => (
         <mesh key={`stick-${index}`} geometry={geometry}>
           <meshStandardMaterial color={config.stickColor} />
@@ -773,6 +794,16 @@ export default function CakeTopperCreator() {
     config.textThickness,
     config.animalFontFamily,
     config.animalCustomFontName,
+    config.animalFontWeightScale,
+    config.animalOutlineSize,
+    config.animalBodyThickness,
+    config.animalLineSpacing,
+    config.animalNameLayerCount,
+    config.animalNameLayerStep,
+    config.animalReliefColor,
+    config.animalReliefColor2,
+    config.animalReliefColor3,
+    config.textColor,
   ]);
 
   /** Validação por estilo [V1, V2]: placa usa o caminho original; nome, o ramo do chaveiro + fit. */
@@ -2054,7 +2085,17 @@ function BichoPanel({ config, updateConfig, problem }: {
     min: string,
     max: string,
     step: string,
-    field: "fontSize" | "textThickness" | "plateThickness" | "plateWidth"
+    field:
+      | "fontSize"
+      | "textThickness"
+      | "letterSpacing"
+      | "animalFontWeightScale"
+      | "animalOutlineSize"
+      | "animalBodyThickness"
+      | "animalLineSpacing"
+      | "animalNameLayerStep"
+      | "plateThickness"
+      | "plateWidth"
   ) => (
     <PropRow label={label} value={value}>
       <input
@@ -2104,14 +2145,30 @@ function BichoPanel({ config, updateConfig, problem }: {
       </div>
 
       <div>
-        <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Nome</label>
-        <input
-          type="text"
+        <div className="flex justify-between mb-1.5">
+          <label className="text-[9px] uppercase font-bold text-zinc-500">Nome</label>
+          <span className="text-[10px] font-mono text-[#632CE5]">
+            {config.text.split("\n").length}/3 linhas
+          </span>
+        </div>
+        <textarea
           value={config.text}
-          onChange={(e) => updateConfig({ text: e.target.value })}
-          className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2.5 rounded-lg text-sm text-[var(--workbench-text)] font-bold focus:outline-none focus:border-[#632CE5] transition-all"
-          placeholder="DIGITE O NOME..."
+          onChange={(e) =>
+            updateConfig({
+              text: e.target.value
+                .split("\n")
+                .slice(0, 3)
+                .map((line) => line.slice(0, 18))
+                .join("\n"),
+            })
+          }
+          rows={2}
+          placeholder={"Nome no bolo (ex: Milene)\nEnter para uma linha abaixo"}
+          className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2.5 rounded-lg text-sm text-[var(--workbench-text)] font-bold focus:outline-none focus:border-[#632CE5] transition-all resize-none"
         />
+        <p className="text-[9px] text-zinc-500 leading-snug">
+          Até 3 linhas (18 caracteres cada). Nomes compridos em uma linha quebram em duas sozinhos.
+        </p>
       </div>
 
       <FontPicker
@@ -2126,18 +2183,70 @@ function BichoPanel({ config, updateConfig, problem }: {
         }
       />
 
-      <div className="flex items-center justify-between gap-2">
-        <label className="text-[9px] uppercase font-bold text-zinc-500">Cor do nome</label>
-        <input
-          type="color"
-          value={config.textColor}
-          onChange={(e) => updateConfig({ textColor: e.target.value })}
-          className="w-9 h-7 rounded border border-[var(--surface-container-high)] bg-transparent"
-        />
+      {slider("Tamanho da Letra", `${config.fontSize}mm`, "6", "30", "1", "fontSize")}
+      {slider("Espessura da Fonte", `${config.animalFontWeightScale}x`, "0.5", "2", "0.1", "animalFontWeightScale")}
+      {slider("Espaçamento entre Letras", `${config.letterSpacing}mm`, "0", "2.5", "0.1", "letterSpacing")}
+      {config.text.includes("\n") &&
+        slider("Espaçamento entre Linhas", `${config.animalLineSpacing}mm`, "0", "12", "0.1", "animalLineSpacing")}
+      {slider("Contorno do Nome", `${config.animalOutlineSize}mm`, "1", "6", "0.2", "animalOutlineSize")}
+      {slider("Corpo do Nome", `${config.animalBodyThickness}mm`, "1.5", "6", "0.1", "animalBodyThickness")}
+      {slider("Relevo do Nome", `${config.textThickness}mm`, "0.8", "4", "0.2", "textThickness")}
+
+      <div className="space-y-2">
+        <label className="text-[9px] uppercase font-bold text-zinc-500 block">
+          Camadas do Nome
+        </label>
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 2, 3].map((count) => (
+            <button
+              key={count}
+              type="button"
+              onClick={() => updateConfig({ animalNameLayerCount: count })}
+              className={`py-2 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                config.animalNameLayerCount === count
+                  ? "border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10"
+                  : "border-[var(--surface-container-high)] text-zinc-500 hover:border-[#632CE5]/40"
+              }`}
+            >
+              {count} {count === 1 ? "camada" : "camadas"}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {slider("Tamanho do nome", `${config.fontSize}mm`, "6", "30", "1", "fontSize")}
-      {slider("Relevo do nome", `${config.textThickness}mm`, "0.5", "4", "0.5", "textThickness")}
+      {config.animalNameLayerCount > 1 &&
+        slider("Degrau entre Camadas", `${config.animalNameLayerStep}mm`, "0.2", "1.5", "0.1", "animalNameLayerStep")}
+
+      <div className="grid grid-cols-2 gap-2">
+        <ColorField label="Corpo" value={config.textColor} onChange={(c) => updateConfig({ textColor: c })} />
+        <ColorField
+          label={config.animalNameLayerCount > 1 ? "Nome (topo)" : "Relevo"}
+          value={config.animalReliefColor}
+          onChange={(c) => updateConfig({ animalReliefColor: c })}
+        />
+        {config.animalNameLayerCount === 2 && (
+          <ColorField
+            label="Camada de base"
+            value={config.animalReliefColor2 ?? "#F9FAFB"}
+            onChange={(c) => updateConfig({ animalReliefColor2: c })}
+          />
+        )}
+        {config.animalNameLayerCount > 2 && (
+          <>
+            <ColorField
+              label="Camada do meio"
+              value={config.animalReliefColor2 ?? "#F9FAFB"}
+              onChange={(c) => updateConfig({ animalReliefColor2: c })}
+            />
+            <ColorField
+              label="Camada de base"
+              value={config.animalReliefColor3 ?? "#632CE5"}
+              onChange={(c) => updateConfig({ animalReliefColor3: c })}
+            />
+          </>
+        )}
+      </div>
+
       {slider("Espessura da peça", `${config.plateThickness}mm`, "1", "6", "0.5", "plateThickness")}
       {slider("Largura da peça", `${config.plateWidth}mm`, "40", "200", "1", "plateWidth")}
     </div>
@@ -2214,6 +2323,49 @@ function NamePanel({ nameConfig, onChange, nameGeometry }: {
         customFontName={nameConfig.customFontName}
         onChange={(patch) => onChange({ ...nameConfig, ...patch })}
       />
+
+      <div className="space-y-2">
+        <label className="text-[9px] uppercase font-bold text-zinc-500 block">
+          Estilos Prontos
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          {TEXT_STYLE_PRESETS.map((style) => {
+            const isSelected =
+              nameConfig.fontFamily === style.fontFamily &&
+              nameConfig.fontWeightScale === style.fontWeightScale &&
+              nameConfig.outlineSize === style.outlineSize &&
+              nameConfig.baseColor.toLowerCase() === style.baseColor.toLowerCase() &&
+              nameConfig.reliefColor.toLowerCase() === style.reliefColor.toLowerCase();
+            return (
+              <button
+                key={style.id}
+                type="button"
+                title={style.description}
+                onClick={() => onChange({ ...nameConfig, ...stylePatch2Camadas(style) })}
+                className={`p-2 rounded-lg border flex items-center justify-between transition-all ${
+                  isSelected
+                    ? "border-[#632CE5] bg-[#632CE5]/10"
+                    : "border-[var(--surface-container-high)] hover:border-[#632CE5]/40"
+                }`}
+              >
+                <span className="text-[9px] font-black uppercase text-zinc-500 truncate">
+                  {style.emoji} {style.name}
+                </span>
+                <div className="flex -space-x-1.5 shrink-0">
+                  <div
+                    className="w-4 h-4 rounded-full border border-white shadow-sm"
+                    style={{ backgroundColor: style.baseColor }}
+                  />
+                  <div
+                    className="w-4 h-4 rounded-full border border-white shadow-sm"
+                    style={{ backgroundColor: style.reliefColor }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {slider("Tamanho da Letra", `${nameConfig.letterHeight}mm`, "10", "28", "1", "letterHeight")}
       {slider("Espaçamento entre Letras", `${nameConfig.letterSpacing}mm`, "0", "2.5", "0.1", "letterSpacing")}

@@ -53,6 +53,21 @@ export interface TopperConfig {
   animalCustomFontName?: string;
   /** Cópia base64 do .ttf, para re-registrar a fonte ao recarregar da coleção. */
   animalCustomFontBase64?: string;
+  /** "Espessura da Fonte" do nome do bicho (engrossa as letras). */
+  animalFontWeightScale: number;
+  /** Contorno do corpo do nome (mm) — a base que aparece em volta das letras. */
+  animalOutlineSize: number;
+  /** Espessura do corpo do nome (mm). */
+  animalBodyThickness: number;
+  /** Espaço extra entre as linhas do nome (mm). */
+  animalLineSpacing: number;
+  /** Camadas do nome do bicho (1–3) e degrau entre elas (mm). */
+  animalNameLayerCount: number;
+  animalNameLayerStep: number;
+  /** Cor do corpo do nome é `textColor`; aqui as camadas do relevo. */
+  animalReliefColor: string;
+  animalReliefColor2?: string;
+  animalReliefColor3?: string;
   fontSize: number;
   textThickness: number;
   letterSpacing: number;
@@ -144,6 +159,15 @@ export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   text: "Feliz Aniversário",
   fontFamily: TOPPER_FONTS[1].url,
   animalFontFamily: DEFAULT_KEYCHAIN_CONFIG.fontFamily,
+  animalFontWeightScale: 1,
+  animalOutlineSize: 1.5,
+  animalBodyThickness: 1.5,
+  animalLineSpacing: 2.8,
+  animalNameLayerCount: 1,
+  animalNameLayerStep: 0.6,
+  animalReliefColor: "#FFFFFF",
+  animalReliefColor2: "#F9FAFB",
+  animalReliefColor3: "#632CE5",
   fontSize: 14,
   textThickness: 2,
   letterSpacing: 0.5,
