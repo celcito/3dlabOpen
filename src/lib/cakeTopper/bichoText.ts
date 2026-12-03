@@ -4,6 +4,8 @@ import { buildThreeShapes, extractContoursFromImageData } from "../pencilTopper/
 
 const pxPerMm = 16;
 const mmPerPixel = 1 / pxPerMm;
+/** Distância entre linhas (múltiplo da altura da fonte) — a placa é baixa, então a linha fica justa. */
+const LINE_GAP = 1.0;
 
 /** Fontes de peso único/script: o negrito sintético fecharia os traços finos. */
 const SINGLE_WEIGHT_FONTS = [
@@ -38,6 +40,7 @@ export interface BichoNameOptions {
  * Nome do bicho com a fonte do seletor do chaveiro (Google Fonts ou .ttf
  * enviado): rasteriza o texto, extrai os contornos e extruda — o mesmo caminho
  * do nome do chaveiro. Geometria em mm, centrada em XY, z ∈ [0, thickness].
+ * `\n` separa linhas (o nome comprido é dividido em duas).
  */
 export async function buildBichoNameGeometry(
   text: string,
@@ -65,20 +68,31 @@ export async function buildBichoNameGeometry(
   if (!measureCtx) return null;
   measureCtx.font = fontStyle;
 
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) return null;
+
   const spacingPx = Math.max(0, opts.letterSpacingMm) * pxPerMm;
-  const offsets: number[] = [];
-  let textWidthPx = 0;
-  for (let i = 0; i < trimmed.length; i++) {
-    offsets.push(textWidthPx);
-    textWidthPx += measureCtx.measureText(trimmed[i]).width + spacingPx;
-  }
-  textWidthPx -= spacingPx;
-  if (textWidthPx <= 0) return null;
+  // Cada linha é medida e desenhada com o mesmo espaçamento entre letras.
+  const lineLayouts = lines.map((line) => {
+    const offsets: number[] = [];
+    let width = 0;
+    for (let i = 0; i < line.length; i++) {
+      offsets.push(width);
+      width += measureCtx.measureText(line[i]).width + spacingPx;
+    }
+    return { line, offsets, width: Math.max(0, width - spacingPx) };
+  });
+  const textWidthPx = Math.max(...lineLayouts.map((layout) => layout.width));
+  if (!(textWidthPx > 0)) return null;
 
   const paddingPx = Math.ceil(fontPx * 0.6);
+  const lineGapPx = fontPx * LINE_GAP;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(textWidthPx + paddingPx * 2);
-  canvas.height = Math.ceil(fontPx * 1.8 + paddingPx * 2);
+  canvas.height = Math.ceil(fontPx * 1.8 + lineGapPx * (lines.length - 1) + paddingPx * 2);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
@@ -87,9 +101,12 @@ export async function buildBichoNameGeometry(
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#000000";
   const baselineY = paddingPx + fontPx * 1.25;
-  for (let i = 0; i < trimmed.length; i++) {
-    ctx.fillText(trimmed[i], paddingPx + offsets[i], baselineY);
-  }
+  lineLayouts.forEach((layout, index) => {
+    const startX = paddingPx + (textWidthPx - layout.width) / 2;
+    for (let i = 0; i < layout.line.length; i++) {
+      ctx.fillText(layout.line[i], startX + layout.offsets[i], baselineY + index * lineGapPx);
+    }
+  });
 
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const contours = extractContoursFromImageData(

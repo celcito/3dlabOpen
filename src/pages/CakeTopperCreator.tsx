@@ -10,9 +10,8 @@ import {
 import { useNamePlaqueGeometry, type NamePlaqueGeometryState } from "../hooks/useNamePlaqueGeometry";
 import { usePlaqueCollection } from "../hooks/usePlaqueCollection";
 import { defaultPlaqueNameConfig, derivePlaqueLabel, type Plaque, type PlaqueStyle } from "../lib/cakeTopper/plaque";
-import { buildStickGeometries } from "../lib/cakeTopper/plaqueGeometry";
-import { buildBichoLayerParts, buildBichoLayout, scaleTextToPlate, type BichoLayout } from "../lib/cakeTopper/bicho";
-import { buildBichoNameGeometry } from "../lib/cakeTopper/bichoText";
+import { buildStickGeometries, bichoNameOptions, findBichoProblem } from "../lib/cakeTopper/plaqueGeometry";
+import { buildBichoLayerParts, buildBichoLayout, buildBichoNameForPlate, type BichoLayout } from "../lib/cakeTopper/bicho";
 import { BICHOS, loadBichoSvg } from "../lib/cakeTopper/bichoCatalog";
 import {
   downloadPlaqueStl,
@@ -99,16 +98,9 @@ function BichoScene({ config }: { config: TopperConfig }) {
       return;
     }
     // Mesma fonte do seletor do chaveiro (Google Fonts ou .ttf enviado).
-    buildBichoNameGeometry(config.text, {
-      fontFamily: config.animalFontFamily,
-      customFont: !!config.animalCustomFontName,
-      heightMm: config.fontSize,
-      letterSpacingMm: config.letterSpacing,
-      thicknessMm: config.textThickness,
-    })
+    buildBichoNameForPlate(config.text, bichoNameOptions(config), layout.plate)
       .then((nome) => {
         if (cancelled || !nome) return;
-        scaleTextToPlate(nome.geometry, nome.width, nome.height, layout.plate);
         setTextGeom(nome.geometry);
       })
       .catch(() => {
@@ -757,6 +749,32 @@ export default function CakeTopperCreator() {
   // Estilo bicho: medidas vêm do desenho (a altura depende da proporção de cada um).
   const bichoLayout = useBichoLayout(config.animalId, config.plateWidth);
 
+  /** Aviso do estilo bicho: SVG ou fonte falharam (o export também recusa a peça). */
+  const [bichoProblem, setBichoProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (plaqueStyle !== "bicho") {
+      setBichoProblem(null);
+      return;
+    }
+    let cancelled = false;
+    findBichoProblem(config).then((problem) => {
+      if (!cancelled) setBichoProblem(problem);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    plaqueStyle,
+    config.animalId,
+    config.text,
+    config.plateWidth,
+    config.fontSize,
+    config.letterSpacing,
+    config.textThickness,
+    config.animalFontFamily,
+    config.animalCustomFontName,
+  ]);
+
   /** Validação por estilo [V1, V2]: placa usa o caminho original; nome, o ramo do chaveiro + fit. */
   const handleValidate = useCallback(() => {
     runValidation({
@@ -770,6 +788,8 @@ export default function CakeTopperCreator() {
   const collection = usePlaqueCollection();
   const [batchExporting, setBatchExporting] = useState<"zip" | "3mf" | null>(null);
   const [currentExporting, setCurrentExporting] = useState(false);
+  /** Motivo do último export recusado (ex.: bicho sem o nome). */
+  const [exportError, setExportError] = useState<string | null>(null);
 
   /** Snapshot da plaquinha em edição (fonte para "Adicionar à coleção" e STL atual). */
   const currentPlaque: Plaque = useMemo(
@@ -808,12 +828,14 @@ export default function CakeTopperCreator() {
 
   const handleDownloadZip = useCallback(async () => {
     if (batchExporting || collection.plaques.length === 0) return;
+    setExportError(null);
     flushSync(() => setBatchExporting("zip"));
     await yieldForPaint();
     try {
       await downloadPlaqueStlZip(collection.plaques, "plaquinhas.zip");
     } catch (err) {
       console.error("Erro ao exportar ZIP de STLs:", err);
+      setExportError(err instanceof Error ? err.message : "Falha ao exportar o ZIP.");
     } finally {
       setBatchExporting(null);
     }
@@ -821,12 +843,14 @@ export default function CakeTopperCreator() {
 
   const handleDownload3mf = useCallback(async () => {
     if (batchExporting || collection.plaques.length === 0) return;
+    setExportError(null);
     flushSync(() => setBatchExporting("3mf"));
     await yieldForPaint();
     try {
       await downloadPlaque3MF(collection.plaques, "plaquinhas.3mf");
     } catch (err) {
       console.error("Erro ao exportar 3MF:", err);
+      setExportError(err instanceof Error ? err.message : "Falha ao exportar o 3MF.");
     } finally {
       setBatchExporting(null);
     }
@@ -834,6 +858,7 @@ export default function CakeTopperCreator() {
 
   const handleExportCurrent = useCallback(async () => {
     if (currentExporting) return;
+    setExportError(null);
     flushSync(() => setCurrentExporting(true));
     await yieldForPaint();
     try {
@@ -842,6 +867,7 @@ export default function CakeTopperCreator() {
       await downloadPlaqueStl(currentPlaque, fileName);
     } catch (err) {
       console.error("Export error:", err);
+      setExportError(err instanceof Error ? err.message : "Falha ao exportar o modelo.");
     } finally {
       setCurrentExporting(false);
     }
@@ -1203,6 +1229,12 @@ export default function CakeTopperCreator() {
                 </button>
               ))}
             </div>
+            {exportError && (
+              <div className="mt-2 flex items-start gap-2 p-2 rounded bg-red-50 text-red-700 text-[9px]">
+                <XCircle className="w-3 h-3 mt-0.5 shrink-0" />
+                <span className="font-bold">{exportError}</span>
+              </div>
+            )}
           </div>
 
           {/* Tool Tabs (estilo placa) */}
@@ -1239,7 +1271,7 @@ export default function CakeTopperCreator() {
             {isNameStyle ? (
               <NamePanel nameConfig={nameConfig} onChange={setNameConfig} nameGeometry={nameGeometry} />
             ) : plaqueStyle === "bicho" ? (
-              <BichoPanel config={config} updateConfig={updateConfig} />
+              <BichoPanel config={config} updateConfig={updateConfig} problem={bichoProblem} />
             ) : (
             <>
             {activeTab === "texto" && (
@@ -2010,9 +2042,11 @@ function CollectionPanel({ plaques, onLoad, onDuplicate, onRemove, onDownloadZip
 }
 
 /** Painel do estilo "Bicho": escolher o desenho, nome, cores e espessuras. */
-function BichoPanel({ config, updateConfig }: {
+function BichoPanel({ config, updateConfig, problem }: {
   config: TopperConfig;
   updateConfig: (patch: Partial<TopperConfig>) => void;
+  /** SVG ou fonte falharam: a peça sairia sem o nome. */
+  problem: string | null;
 }) {
   const slider = (
     label: string,
@@ -2037,6 +2071,13 @@ function BichoPanel({ config, updateConfig }: {
 
   return (
     <div className="space-y-3">
+      {problem && (
+        <div className="flex items-start gap-2 p-2 rounded bg-red-50 text-red-700 text-[9px]">
+          <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
+          <span className="font-bold">{problem}</span>
+        </div>
+      )}
+
       <div>
         <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Bichinho</label>
         <div className="grid grid-cols-4 gap-1.5">

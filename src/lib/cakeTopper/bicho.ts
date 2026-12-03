@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { PlaquePart } from "./plaque";
+import { buildBichoNameGeometry, type BichoNameOptions } from "./bichoText";
 
 /**
  * Peça de bicho do Topo de Bolo: o SVG traz o desenho completo (bicho sentado
@@ -26,6 +27,8 @@ export interface BichoLayout {
 const PLATE_MAX_BAND = 0.34;
 /** Folga lateral do nome dentro da placa. */
 const PLATE_SIDE_MARGIN = 0.94;
+/** Abaixo deste encaixe o nome encolhe demais: vale a pena tentar duas linhas. */
+const TWO_LINE_FIT = 0.82;
 
 /** Largura da silhueta (todos os contornos) numa linha horizontal `y`. */
 function rowWidth(contours: THREE.Vector2[][], y: number): number {
@@ -137,15 +140,70 @@ export function buildBichoLayerParts(layout: BichoLayout, thicknessMm: number): 
   });
 }
 
-/** Reduz o nome (uniformemente) para caber na placa do desenho. */
-export function scaleTextToPlate(
-  geometry: THREE.BufferGeometry,
+/** Fator uniforme (≤ 1) para o nome caber na placa do desenho. */
+export function plateFitScale(
   textWidth: number,
   textHeight: number,
   plate: BichoLayout["plate"]
 ): number {
   if (!(textWidth > 0) || !(textHeight > 0)) return 1;
-  const fit = Math.min((plate.widthMm * 0.86) / textWidth, (plate.heightMm * 0.68) / textHeight, 1);
+  return Math.min((plate.widthMm * 0.86) / textWidth, (plate.heightMm * 0.68) / textHeight, 1);
+}
+
+/** Divide o nome em duas linhas no espaço mais próximo do meio. */
+function splitNameInTwo(text: string): string[] | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+
+  let bestBreak = 1;
+  let bestDiff = Infinity;
+  for (let k = 1; k < words.length; k++) {
+    const left = words.slice(0, k).join(" ").length;
+    const right = words.slice(k).join(" ").length;
+    const diff = Math.abs(left - right);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestBreak = k;
+    }
+  }
+  return [words.slice(0, bestBreak).join(" "), words.slice(bestBreak).join(" ")];
+}
+
+/**
+ * Nome encaixado na placa do desenho: tenta uma linha e, quando ela precisaria
+ * encolher demais, tenta duas e nunca fica com a que deixa a letra menor. A
+ * geometria já sai reduzida.
+ */
+export async function buildBichoNameForPlate(
+  text: string,
+  opts: BichoNameOptions,
+  plate: BichoLayout["plate"]
+): Promise<{ geometry: THREE.BufferGeometry; lines: string[]; fit: number } | null> {
+  const single = await buildBichoNameGeometry(text, opts);
+  if (!single) return null;
+
+  let geometry = single.geometry;
+  let lines = [text.trim()];
+  let fit = plateFitScale(single.width, single.height, plate);
+
+  const split = splitNameInTwo(text);
+  if (split && fit < TWO_LINE_FIT) {
+    const doubled = await buildBichoNameGeometry(split.join("\n"), opts);
+    if (doubled) {
+      const doubledFit = plateFitScale(doubled.width, doubled.height, plate);
+      // Na placa larga e baixa as duas opções costumam empatar em tamanho; nesse
+      // caso vale a duas linhas (até 1% menor), que usa melhor a área.
+      if (doubledFit >= fit * 0.99) {
+        geometry.dispose();
+        geometry = doubled.geometry;
+        lines = split;
+        fit = doubledFit;
+      } else {
+        doubled.geometry.dispose();
+      }
+    }
+  }
+
   if (fit < 1) geometry.scale(fit, fit, 1);
-  return fit;
+  return { geometry, lines, fit };
 }
