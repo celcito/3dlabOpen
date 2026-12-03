@@ -84,36 +84,23 @@ function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout |
 }
 
 /**
- * Estilo "Bicho": desenho do bicho em camadas de cor + nome na placa que vem no
- * próprio SVG. Monta as mesmas parts do export (mm) num grupo escala 0.1, então
- * a prévia mostra exatamente o que sai no STL/3MF.
+ * Nome do bicho: mesmo pipeline do chaveiro (fonte, contorno, corpo, relevo e
+ * camadas), com debounce e descarte das gerações antigas.
  */
-function BichoScene({ config }: { config: TopperConfig }) {
-  const layout = useBichoLayout(config.animalId, config.plateWidth);
-  const layerParts = useMemo(
-    () => (layout ? buildBichoLayerParts(layout, config.plateThickness) : []),
-    [layout, config.plateThickness]
-  );
-  const stickParts = useMemo(() => {
-    if (!layout) return [] as THREE.BufferGeometry[];
-    const half = Math.max(0, layout.plate.widthMm / 2 - config.stickWidth / 2);
-    const anchored: TopperConfig = {
-      ...config,
-      sticks: config.sticks.map((stick) => ({ ...stick, x: Math.min(half, Math.max(-half, stick.x)) })),
-    };
-    return buildStickGeometries(anchored, -layout.heightMm / 2, null);
-  }, [layout, config]);
-
+function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled: boolean) {
   const [nome, setNome] = useState<BichoName | null>(null);
+  const [generating, setGenerating] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    if (!layout || !config.text.trim()) {
+    if (!enabled || !layout || !config.text.trim()) {
+      setGenerating(false);
       setNome((prev) => {
         prev?.layers.forEach((layer) => layer.geometry.dispose());
         return null;
       });
       return;
     }
+    let cancelled = false;
+    setGenerating(true);
     const timer = setTimeout(() => {
       // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
       buildBichoNameForPlate(bichoNameConfig(config), layout.plate)
@@ -127,9 +114,13 @@ function BichoScene({ config }: { config: TopperConfig }) {
             prev?.layers.forEach((layer) => layer.geometry.dispose());
             return built;
           });
+          setGenerating(false);
         })
         .catch(() => {
-          if (!cancelled) setNome(null);
+          if (!cancelled) {
+            setNome(null);
+            setGenerating(false);
+          }
         });
     }, BICHO_NAME_DEBOUNCE_MS);
     return () => {
@@ -137,6 +128,7 @@ function BichoScene({ config }: { config: TopperConfig }) {
       clearTimeout(timer);
     };
   }, [
+    enabled,
     layout,
     config.text,
     config.animalFontFamily,
@@ -154,6 +146,29 @@ function BichoScene({ config }: { config: TopperConfig }) {
     config.animalReliefColor2,
     config.animalReliefColor3,
   ]);
+  return { nome, generating };
+}
+
+/**
+ * Estilo "Bicho": desenho do bicho em camadas de cor + nome na placa que vem no
+ * próprio SVG. Monta as mesmas parts do export (mm) num grupo escala 0.1, então
+ * a prévia mostra exatamente o que sai no STL/3MF.
+ */
+function BichoScene({ config, name }: { config: TopperConfig; name: BichoName | null }) {
+  const layout = useBichoLayout(config.animalId, config.plateWidth);
+  const layerParts = useMemo(
+    () => (layout ? buildBichoLayerParts(layout, config.plateThickness) : []),
+    [layout, config.plateThickness]
+  );
+  const stickParts = useMemo(() => {
+    if (!layout) return [] as THREE.BufferGeometry[];
+    const half = Math.max(0, layout.plate.widthMm / 2 - config.stickWidth / 2);
+    const anchored: TopperConfig = {
+      ...config,
+      sticks: config.sticks.map((stick) => ({ ...stick, x: Math.min(half, Math.max(-half, stick.x)) })),
+    };
+    return buildStickGeometries(anchored, -layout.heightMm / 2, null);
+  }, [layout, config]);
 
   if (!layout) return null;
 
@@ -166,7 +181,7 @@ function BichoScene({ config }: { config: TopperConfig }) {
           </mesh>
         ))
       )}
-      {nome?.layers.map((layer, index) => (
+      {name?.layers.map((layer, index) => (
         <mesh
           key={`nome-${index}`}
           geometry={layer.geometry}
@@ -184,7 +199,7 @@ function BichoScene({ config }: { config: TopperConfig }) {
   );
 }
 
-function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimensions, plaqueStyle, nameConfig, nameGeometry }: {
+function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimensions, plaqueStyle, nameConfig, nameGeometry, bichoName }: {
   config: TopperConfig;
   modelColor: string;
   showCakePreview: boolean;
@@ -193,6 +208,7 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
   plaqueStyle: PlaqueStyle;
   nameConfig: KeychainConfig;
   nameGeometry: NamePlaqueGeometryState;
+  bichoName: BichoName | null;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const isNameStyle = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa";
@@ -410,7 +426,7 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
       )}
 
       {/* Estilo bicho: camadas de cor + nome + hastes, iguais às do export */}
-      {isBicho && <BichoScene config={config} />}
+                      {isBicho && <BichoScene config={config} name={bichoName} />}
 
       {/* Hastes — buildStickGeometries já embute +π/2 (penduram para baixo) */}
       {!isBicho && stickGeoms.length > 0 && (
@@ -785,9 +801,12 @@ export default function CakeTopperCreator() {
   const [plaqueStyle, setPlaqueStyle] = useState<PlaqueStyle>("placa");
   const [nameConfig, setNameConfig] = useState<KeychainConfig>(() => defaultPlaqueNameConfig());
   const isNameStyle = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa";
+  const isBicho = plaqueStyle === "bicho";
   const nameGeometry = useNamePlaqueGeometry(nameConfig, isNameStyle);
   // Estilo bicho: medidas vêm do desenho (a altura depende da proporção de cada um).
   const bichoLayout = useBichoLayout(config.animalId, config.plateWidth);
+  /** Nome do bicho + spinner (mesmo padrão do chaveiro com nome e do letra caixa). */
+  const bichoName = useBichoName(config, bichoLayout, isBicho);
 
   /** Aviso do estilo bicho: SVG ou fonte falharam (o export também recusa a peça). */
   const [bichoProblem, setBichoProblem] = useState<string | null>(null);
@@ -1071,6 +1090,7 @@ export default function CakeTopperCreator() {
                     plaqueStyle={plaqueStyle}
                     nameConfig={nameConfig}
                     nameGeometry={nameGeometry}
+                    bichoName={bichoName.nome}
                   />
                 </Center>
               </Canvas>
@@ -1090,6 +1110,14 @@ export default function CakeTopperCreator() {
                   }</p>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Spinner de Geração 3D (mesmo padrão do chaveiro com nome e do letra caixa) */}
+          {isBicho && viewMode === "3d" && bichoName.generating && (
+            <div className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-[var(--workbench-panel)]/90 border border-amber-500/30 shadow-lg backdrop-blur-md flex items-center gap-2 text-xs text-amber-600">
+              <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
+              <span>Gerando o nome 3D...</span>
             </div>
           )}
 
