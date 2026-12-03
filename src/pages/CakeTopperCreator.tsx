@@ -57,6 +57,12 @@ import {
 } from "lucide-react";
 
 // --- 3D SCENE COMPONENT ---
+/**
+ * Debounce da geração do nome do bicho: o pipeline do chaveiro (canvas 20 px/mm)
+ * trava a UI se rodar a cada tecla/slider.
+ */
+const BICHO_NAME_DEBOUNCE_MS = 150;
+
 /** Layout (mm) do bicho escolhido: busca o SVG em public/bichinhos e mede. */
 function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout | null {
   const [layout, setLayout] = useState<BichoLayout | null>(null);
@@ -102,20 +108,33 @@ function BichoScene({ config }: { config: TopperConfig }) {
   useEffect(() => {
     let cancelled = false;
     if (!layout || !config.text.trim()) {
-      setNome(null);
+      setNome((prev) => {
+        prev?.layers.forEach((layer) => layer.geometry.dispose());
+        return null;
+      });
       return;
     }
-    // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
-    buildBichoNameForPlate(bichoNameConfig(config), layout.plate)
-      .then((built) => {
-        if (cancelled || !built) return;
-        setNome(built);
-      })
-      .catch(() => {
-        if (!cancelled) setNome(null);
-      });
+    const timer = setTimeout(() => {
+      // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
+      buildBichoNameForPlate(bichoNameConfig(config), layout.plate)
+        .then((built) => {
+          // Geração antiga (o texto mudou no meio): descarta e libera a geometria.
+          if (cancelled || !built) {
+            built?.layers.forEach((layer) => layer.geometry.dispose());
+            return;
+          }
+          setNome((prev) => {
+            prev?.layers.forEach((layer) => layer.geometry.dispose());
+            return built;
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setNome(null);
+        });
+    }, BICHO_NAME_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [
     layout,
@@ -778,11 +797,15 @@ export default function CakeTopperCreator() {
       return;
     }
     let cancelled = false;
-    findBichoProblem(config).then((problem) => {
-      if (!cancelled) setBichoProblem(problem);
-    });
+    // Mesma espera da prévia: a verificação também gera o nome pelo pipeline do chaveiro.
+    const timer = setTimeout(() => {
+      findBichoProblem(config).then((problem) => {
+        if (!cancelled) setBichoProblem(problem);
+      });
+    }, BICHO_NAME_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [
     plaqueStyle,
