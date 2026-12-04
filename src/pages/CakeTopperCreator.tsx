@@ -10,7 +10,7 @@ import {
 import { useNamePlaqueGeometry, type NamePlaqueGeometryState } from "../hooks/useNamePlaqueGeometry";
 import { usePlaqueCollection } from "../hooks/usePlaqueCollection";
 import { defaultPlaqueNameConfig, derivePlaqueLabel, type Plaque, type PlaqueStyle } from "../lib/cakeTopper/plaque";
-import { buildStickGeometries, findBichoProblem } from "../lib/cakeTopper/plaqueGeometry";
+import { buildStickGeometries, BICHO_PROBLEMS } from "../lib/cakeTopper/plaqueGeometry";
 import {
   buildBichoLayerParts,
   buildBichoLayout,
@@ -63,24 +63,34 @@ import {
  */
 const BICHO_NAME_DEBOUNCE_MS = 150;
 
-/** Layout (mm) do bicho escolhido: busca o SVG em public/bichinhos e mede. */
-function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout | null {
+/**
+ * Layout (mm) do bicho escolhido: busca o SVG em public/bichinhos e mede.
+ * `failure` diz por que o desenho não pôde ser montado (aviso do painel).
+ */
+function useBichoLayout(animalId: string | null, widthMm: number): {
+  layout: BichoLayout | null;
+  failure: "svg" | "shapes" | null;
+} {
   const [layout, setLayout] = useState<BichoLayout | null>(null);
+  const [failure, setFailure] = useState<"svg" | "shapes" | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (!animalId) {
       setLayout(null);
+      setFailure(null);
       return;
     }
     loadBichoSvg(animalId).then((svg) => {
       if (cancelled) return;
-      setLayout(svg ? buildBichoLayout(svg, widthMm) : null);
+      const built = svg ? buildBichoLayout(svg, widthMm) : null;
+      setLayout(built);
+      setFailure(built ? null : svg ? "shapes" : "svg");
     });
     return () => {
       cancelled = true;
     };
   }, [animalId, widthMm]);
-  return layout;
+  return { layout, failure };
 }
 
 /**
@@ -90,9 +100,12 @@ function useBichoLayout(animalId: string | null, widthMm: number): BichoLayout |
 function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled: boolean) {
   const [name, setName] = useState<BichoName | null>(null);
   const [generating, setGenerating] = useState(false);
+  /** A geração já terminou sem nome: a fonte escolhida não serve (aviso do painel). */
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!enabled || !layout || !config.text.trim()) {
       setGenerating(false);
+      setFailed(false);
       setName((prev) => {
         prev?.layers.forEach((layer) => layer.geometry.dispose());
         return null;
@@ -101,6 +114,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
     }
     let cancelled = false;
     setGenerating(true);
+    setFailed(false);
     const timer = setTimeout(() => {
       // Mesmo pipeline do nome do chaveiro (fonte, contorno, corpo, relevo e camadas).
       buildBichoNameForPlate(bichoNameConfig(config), layout.plate)
@@ -108,6 +122,10 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
           // Geração antiga (o texto mudou no meio): descarta e libera a geometria.
           if (cancelled || !built) {
             built?.layers.forEach((layer) => layer.geometry.dispose());
+            if (!cancelled) {
+              setFailed(!built);
+              setGenerating(false);
+            }
             return;
           }
           setName((prev) => {
@@ -120,6 +138,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
           if (!cancelled) {
             setName(null);
             setGenerating(false);
+            setFailed(true);
           }
         });
     }, BICHO_NAME_DEBOUNCE_MS);
@@ -146,7 +165,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
     config.animalReliefColor2,
     config.animalReliefColor3,
   ]);
-  return { name, generating };
+  return { name, generating, failed };
 }
 
 /**
@@ -155,7 +174,7 @@ function useBichoName(config: TopperConfig, layout: BichoLayout | null, enabled:
  * a prévia mostra exatamente o que sai no STL/3MF.
  */
 function BichoScene({ config, name }: { config: TopperConfig; name: BichoName | null }) {
-  const layout = useBichoLayout(config.animalId, config.plateWidth);
+  const { layout } = useBichoLayout(config.animalId, config.plateWidth);
   const layerParts = useMemo(
     () => (layout ? buildBichoLayerParts(layout, config.plateThickness) : []),
     [layout, config.plateThickness]
@@ -804,49 +823,22 @@ export default function CakeTopperCreator() {
   const isBicho = plaqueStyle === "bicho";
   const nameGeometry = useNamePlaqueGeometry(nameConfig, isNameStyle);
   // Estilo bicho: medidas vêm do desenho (a altura depende da proporção de cada um).
-  const bichoLayout = useBichoLayout(config.animalId, config.plateWidth);
+  const { layout: bichoLayout, failure: bichoLayoutFailure } = useBichoLayout(config.animalId, config.plateWidth);
   /** Nome do bicho + spinner (mesmo padrão do chaveiro com nome e do letra caixa). */
   const bichoName = useBichoName(config, bichoLayout, isBicho);
 
-  /** Aviso do estilo bicho: SVG ou fonte falharam (o export também recusa a peça). */
-  const [bichoProblem, setBichoProblem] = useState<string | null>(null);
-  useEffect(() => {
-    if (plaqueStyle !== "bicho") {
-      setBichoProblem(null);
-      return;
-    }
-    let cancelled = false;
-    // Mesma espera da prévia: a verificação também gera o nome pelo pipeline do chaveiro.
-    const timer = setTimeout(() => {
-      findBichoProblem(config).then((problem) => {
-        if (!cancelled) setBichoProblem(problem);
-      });
-    }, BICHO_NAME_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [
-    plaqueStyle,
-    config.animalId,
-    config.text,
-    config.plateWidth,
-    config.fontSize,
-    config.letterSpacing,
-    config.textThickness,
-    config.animalFontFamily,
-    config.animalCustomFontName,
-    config.animalFontWeightScale,
-    config.animalOutlineSize,
-    config.animalBodyThickness,
-    config.animalLineSpacing,
-    config.animalNameLayerCount,
-    config.animalNameLayerStep,
-    config.animalReliefColor,
-    config.animalReliefColor2,
-    config.animalReliefColor3,
-    config.textColor,
-  ]);
+  /**
+   * Aviso do estilo bicho (o export também recusa a peça): reaproveita o desenho e
+   * o nome já gerados pela prévia — gerar o nome de novo só para validar dobrava
+   * o custo da CSG a cada mudança de texto/config.
+   */
+  const bichoProblem = useMemo(() => {
+    if (!isBicho) return null;
+    if (!config.animalId) return BICHO_PROBLEMS.animal;
+    if (bichoLayoutFailure === "svg") return BICHO_PROBLEMS.svg;
+    if (bichoLayoutFailure === "shapes") return BICHO_PROBLEMS.shapes;
+    return bichoName.failed ? BICHO_PROBLEMS.name : null;
+  }, [isBicho, config.animalId, bichoLayoutFailure, bichoName.failed]);
 
   /** Validação por estilo [V1, V2]: placa usa o caminho original; nome, o ramo do chaveiro + fit. */
   const handleValidate = useCallback(() => {

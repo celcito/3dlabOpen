@@ -329,29 +329,6 @@ export const BICHO_PROBLEMS = {
 } as const;
 
 /**
- * Primeiro problema do estilo bicho (SVG ou fonte), `null` quando está tudo
- * certo. Alimenta o aviso do painel com as mesmas funções do export.
- */
-export async function findBichoProblem(topper: TopperConfig): Promise<string | null> {
-  const bicho = getBicho(topper.animalId);
-  if (!bicho) return BICHO_PROBLEMS.animal;
-  const svg = await loadBichoSvg(bicho.id);
-  if (!svg) return BICHO_PROBLEMS.svg;
-  const layout = buildBichoLayout(svg, topper.plateWidth);
-  if (!layout) return BICHO_PROBLEMS.shapes;
-  if (!topper.text.trim()) return null;
-
-  try {
-    const name = await buildBichoNameForPlate(bichoNameConfig(topper), layout.plate);
-    name?.layers.forEach((layer) => layer.geometry.dispose());
-    return name ? null : BICHO_PROBLEMS.name;
-  } catch (err) {
-    console.warn("Falha ao gerar o nome do bicho:", err);
-    return BICHO_PROBLEMS.name;
-  }
-}
-
-/**
  * Estilo `bicho`: o desenho do bicho (uma peça por cor, já encaixadas) + o nome
  * na placa que vem no próprio SVG. Sem placa/borda do app por baixo.
  *
