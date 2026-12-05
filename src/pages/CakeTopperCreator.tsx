@@ -994,10 +994,10 @@ export default function CakeTopperCreator() {
   }, [updateConfig]);
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-[var(--workbench-viewport)]">
+    <div className="flex-1 flex flex-col md:flex-row overflow-y-auto overflow-x-hidden md:overflow-hidden bg-[var(--workbench-viewport)]">
 
       {/* CENTER - Viewport */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-[520px] md:min-h-0">
         {/* Toolbar */}
         <div className="h-10 bg-[var(--workbench-panel)] border-b border-[var(--surface-container-high)] flex items-center justify-between px-4 shrink-0">
           <div className="flex items-center gap-2">
