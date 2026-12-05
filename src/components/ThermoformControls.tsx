@@ -33,6 +33,7 @@ import {
   activeStemPathData,
 } from '../lib/thermoform/presets';
 import { Download, Shapes, Ruler, Layers, Palette, Upload, X } from 'lucide-react';
+import { ThermoformTextField } from './ThermoformTextField';
 
 interface ThermoformControlsProps {
   config: ThermoformConfig;
@@ -40,6 +41,7 @@ interface ThermoformControlsProps {
   dimensions: ThermoformKitDimensions;
   onQuickDownloadSTL: () => void;
   onQuickDownload3MF: () => void;
+  onQuickDownloadSVG: () => void;
   exporting?: 'stl' | '3mf' | null;
 }
 
@@ -49,6 +51,7 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
   dimensions,
   onQuickDownloadSTL,
   onQuickDownload3MF,
+  onQuickDownloadSVG,
   exporting = null,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +128,7 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
             <Upload className="w-3.5 h-3.5" />
             Importar SVG (maior contorno)
           </button>
+          <ThermoformTextField config={config} onChange={onChange} />
           {config.svgPathData && (
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#632CE5]/10 border border-[#632CE5]/30">
               <span className="text-[9px] font-black uppercase text-[#632CE5] truncate">
@@ -400,6 +404,15 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
         >
           <Download className="w-4 h-4" />
           {exporting === '3mf' ? 'Gerando 3MF…' : 'Baixar 3MF (Bambu)'}
+        </button>
+
+        <button
+          type="button"
+          onClick={onQuickDownloadSVG}
+          className="w-full p-3 rounded-lg border border-[var(--workbench-line)] hover:border-[#632CE5]/50 transition-colors flex items-center justify-center gap-2 text-[10px] uppercase font-bold text-[var(--on-surface-variant)] hover:text-[#632CE5]"
+        >
+          <Download className="w-4 h-4" />
+          Baixar SVG (contorno em mm)
         </button>
       </section>
     </aside>
