@@ -13,6 +13,7 @@ import {
   NAME_LAYER_STEP_MIN,
   NAME_LINE_SPACING_MAX,
   NAME_LINE_SPACING_MIN,
+  TAG_SHAPE_OPTIONS,
 } from './presets';
 
 export const SYMBOL_GAP_FACTOR_MIN = 0.05;
@@ -27,6 +28,11 @@ function clamp(value: number, min: number, max: number, fallback: number): numbe
 
 function readLoopSide(value: unknown): KeychainConfig['loopSide'] {
   return value === 'right' || value === 'top' || value === 'bottom' ? value : 'left';
+}
+
+function readTagShape(value: unknown): KeychainConfig['tagShape'] {
+  const found = TAG_SHAPE_OPTIONS.find((option) => option.id === value);
+  return found ? found.id : undefined;
 }
 
 function readSymbolPosition(value: unknown): KeychainConfig['symbolPosition'] {
@@ -133,8 +139,7 @@ export function loadSavedKeychainConfig(): KeychainConfig {
         typeof parsed.symbolSeparated === 'boolean'
           ? parsed.symbolSeparated
           : def.symbolSeparated,
-      tagShape:
-        parsed.tagShape === 'bone' || parsed.tagShape === 'fish' ? parsed.tagShape : undefined,
+      tagShape: readTagShape(parsed.tagShape),
     };
   } catch (err) {
     console.warn('Erro ao carregar chaveiro do localStorage:', err);

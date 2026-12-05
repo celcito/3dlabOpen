@@ -112,6 +112,48 @@ export const SYMBOL_SHAPES: Record<string, SymbolShapes> = {
     add: [ellipse(47, 50, 47, 32), { kind: 'path', d: 'M78 50 L100 20 L100 80 Z' }],
     sub: [],
   },
+  // Bichinhos de tag: mesmo princípio do osso/peixinho — a silhueta é a borda da
+  // peça, então só massa cheia no meio (onde entra o nome), sem olhos ou detalhes
+  // soltos que virariam furos ou pontos finos na impressão.
+  tagCat: {
+    add: [
+      ellipse(50, 55, 38, 32),
+      { kind: 'path', d: 'M20 40 L26 8 L50 28 Z' },
+      { kind: 'path', d: 'M50 28 L74 8 L80 40 Z' },
+      ellipse(10, 72, 11, 10),
+      ellipse(90, 72, 11, 10),
+    ],
+    sub: [],
+  },
+  tagDog: {
+    add: [
+      ellipse(50, 54, 33, 30),
+      ellipse(18, 64, 11, 21, -16),
+      ellipse(82, 64, 11, 21, 16),
+      ellipse(50, 80, 21, 12),
+    ],
+    sub: [],
+  },
+  tagBear: {
+    add: [
+      ellipse(50, 54, 36, 30),
+      ellipse(20, 24, 14, 14),
+      ellipse(80, 24, 14, 14),
+      ellipse(12, 76, 12, 12),
+      ellipse(88, 76, 12, 12),
+    ],
+    sub: [],
+  },
+  tagRabbit: {
+    add: [
+      ellipse(50, 62, 30, 28),
+      ellipse(36, 24, 9, 18, -6),
+      ellipse(64, 24, 9, 18, 6),
+      ellipse(22, 78, 12, 10),
+      ellipse(78, 78, 12, 10),
+    ],
+    sub: [],
+  },
   crown: {
     add: [
       { kind: 'path', d: 'M9 68 L13 20 L32 44 L50 12 L68 44 L87 20 L91 68 Z' },

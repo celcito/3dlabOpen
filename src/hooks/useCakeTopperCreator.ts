@@ -85,6 +85,8 @@ export function useCakeTopperCreator() {
         textColor: theme.textColor,
         borderColor: theme.borderColor,
         stickColor: theme.plateColor,
+        // Tema redefine as cores: o texto 3D volta a ter uma cor só.
+        textReliefColor: "",
         theme: themeName,
       };
       pushHistory(next, null);

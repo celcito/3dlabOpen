@@ -25,6 +25,11 @@ function readColor(value: unknown, fallback: string): string {
   return typeof value === "string" && value.startsWith("#") ? value : fallback;
 }
 
+/** Cor opcional: string vazia = "usar a cor do texto". */
+function readOptionalColor(value: unknown): string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : "";
+}
+
 function sanitizeStick(raw: unknown, def: TopperStick): TopperStick {
   const s = (raw && typeof raw === "object" ? raw : {}) as Partial<TopperStick>;
   return {
@@ -93,6 +98,36 @@ function sanitizeTopper(raw: unknown): TopperConfig {
     ...t,
     text: readString(t.text, def.text),
     fontFamily: readString(t.fontFamily, def.fontFamily),
+    animalFontFamily: readString(t.animalFontFamily, def.animalFontFamily),
+    animalCustomFontName:
+      typeof t.animalCustomFontName === "string" ? t.animalCustomFontName : undefined,
+    animalCustomFontBase64:
+      typeof t.animalCustomFontBase64 === "string" ? t.animalCustomFontBase64 : undefined,
+    animalFontWeightScale: clamp(t.animalFontWeightScale, 0.5, 2.0, def.animalFontWeightScale),
+    animalOutlineSize: clamp(t.animalOutlineSize, 1, 6, def.animalOutlineSize),
+    animalBodyThickness: clamp(t.animalBodyThickness, 1.5, 6, def.animalBodyThickness),
+    animalLineSpacing: clamp(t.animalLineSpacing, 0, 12, def.animalLineSpacing),
+    animalNameLayerCount: Math.round(
+      clamp(t.animalNameLayerCount, 1, 3, def.animalNameLayerCount)
+    ),
+    animalNameLayerStep: clamp(t.animalNameLayerStep, 0.2, 1.5, def.animalNameLayerStep),
+    animalReliefColor: readColor(t.animalReliefColor, def.animalReliefColor),
+    animalReliefColor2: readColor(t.animalReliefColor2, def.animalReliefColor2 ?? def.animalReliefColor),
+    animalReliefColor3: readColor(t.animalReliefColor3, def.animalReliefColor3 ?? def.animalReliefColor),
+    textFontFamily: readString(t.textFontFamily, def.textFontFamily),
+    textCustomFontName:
+      typeof t.textCustomFontName === "string" ? t.textCustomFontName : undefined,
+    textCustomFontBase64:
+      typeof t.textCustomFontBase64 === "string" ? t.textCustomFontBase64 : undefined,
+    textFontWeightScale: clamp(t.textFontWeightScale, 0.5, 2.0, def.textFontWeightScale),
+    textOutlineSize: clamp(t.textOutlineSize, 1, 6, def.textOutlineSize),
+    textBodyThickness: clamp(t.textBodyThickness, 1.5, 6, def.textBodyThickness),
+    textLineSpacing: clamp(t.textLineSpacing, 0, 12, def.textLineSpacing),
+    textLayerCount: Math.round(clamp(t.textLayerCount, 1, 3, def.textLayerCount)),
+    textLayerStep: clamp(t.textLayerStep, 0.2, 1.5, def.textLayerStep),
+    textReliefColor: readOptionalColor(t.textReliefColor),
+    textReliefColor2: readOptionalColor(t.textReliefColor2) || undefined,
+    textReliefColor3: readOptionalColor(t.textReliefColor3) || undefined,
     fontSize: clamp(t.fontSize, 4, 60, def.fontSize),
     textThickness: clamp(t.textThickness, 0.4, 12, def.textThickness),
     letterSpacing: clamp(t.letterSpacing, 0, 10, def.letterSpacing),
@@ -128,6 +163,7 @@ function sanitizeTopper(raw: unknown): TopperConfig {
     age: readString(t.age, def.age),
     subtitle: readString(t.subtitle, def.subtitle),
     theme: readString(t.theme, def.theme),
+    animalId: typeof t.animalId === "string" ? t.animalId : null,
   };
 }
 
@@ -178,6 +214,26 @@ function sanitizePlaque(raw: unknown, index: number): Plaque | null {
   };
 }
 
+/** Re-registra o .ttf salvo no estilo bicho (o FontPicker só registra no upload). */
+function restoreAnimalFont(topper: TopperConfig): void {
+  const { animalCustomFontName, animalCustomFontBase64 } = topper;
+  if (!animalCustomFontName || !animalCustomFontBase64) return;
+  if (typeof document === "undefined" || !("fonts" in document)) return;
+  try {
+    const binaryString = window.atob(animalCustomFontBase64);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    new FontFace(animalCustomFontName, bytes.buffer)
+      .load()
+      .then((loadedFace) => document.fonts.add(loadedFace))
+      .catch(() => {});
+  } catch {
+    // Fonte ilegível: o nome cai na fonte padrão do navegador.
+  }
+}
+
 export function loadPlaqueCollection(): Plaque[] {
   if (typeof window === "undefined") return [];
   try {
@@ -185,7 +241,9 @@ export function loadPlaqueCollection(): Plaque[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(sanitizePlaque).filter((p): p is Plaque => p !== null);
+    const plaques = parsed.map(sanitizePlaque).filter((p): p is Plaque => p !== null);
+    plaques.forEach((p) => restoreAnimalFont(p.topper));
+    return plaques;
   } catch (err) {
     console.warn("Erro ao carregar coleção de plaquinhas:", err);
     return [];
@@ -202,6 +260,7 @@ export function savePlaqueCollection(plaques: Plaque[]): boolean {
     try {
       const slim = plaques.map((p) => ({
         ...p,
+        topper: { ...p.topper, animalCustomFontBase64: undefined },
         name: { ...p.name, customFontBase64: undefined },
       }));
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));

@@ -1,5 +1,8 @@
 export type { Model3DDimensions } from './pencilTopper';
 
+/** Formato da tag: o desenho é a própria borda da peça, com o nome dentro. */
+export type TagShape = 'bone' | 'fish' | 'cat' | 'dog' | 'bear' | 'rabbit';
+
 export interface KeychainConfig {
   text: string;
   fontFamily: string;
@@ -46,8 +49,8 @@ export interface KeychainConfig {
   symbolGapFactor: number;
   /** Ícone como peça separada do nome, com argola no início do ícone e no fim do nome. */
   symbolSeparated: boolean;
-  /** Corpo em formato de tag (osso ou peixinho) com o nome dentro e argola no topo. */
-  tagShape?: 'bone' | 'fish';
+  /** Corpo em formato de tag (osso, peixinho ou bicho) com o nome dentro e argola no topo. */
+  tagShape?: TagShape;
 }
 
 export interface GeneratedKeychain {

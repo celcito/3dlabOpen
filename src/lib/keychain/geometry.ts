@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { KeychainConfig, GeneratedKeychain } from '../../types/keychain';
+import type { KeychainConfig, GeneratedKeychain, TagShape } from '../../types/keychain';
 import type { Model3DDimensions } from '../../types/pencilTopper';
 import {
   extractContoursFromImageData,
@@ -17,6 +17,16 @@ import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from './storage';
 const pxPerMm = 20;
 const mmPerPixel = 1 / pxPerMm;
 const CANVAS_ALPHA_THRESHOLD = 120;
+
+/** Símbolo do catálogo que desenha a borda de cada formato de tag. */
+const TAG_SYMBOL: Record<TagShape, string> = {
+  bone: 'tagBone',
+  fish: 'tagFish',
+  cat: 'tagCat',
+  dog: 'tagDog',
+  bear: 'tagBear',
+  rabbit: 'tagRabbit',
+};
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -419,9 +429,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     }
   }
 
-  // Tag (medalha de identificação): a própria borda é o osso/peixinho e o nome fica dentro.
-  const tagShape: 'bone' | 'fish' | null =
-    config.tagShape === 'bone' || config.tagShape === 'fish' ? config.tagShape : null;
+  // Tag (medalha de identificação): a própria borda é o desenho e o nome fica dentro.
+  const tagShape = config.tagShape ?? null;
   const hasCustomIcon = !!iconImage && !tagShape;
   const hasPresetSymbol =
     !tagShape && !hasCustomIcon && !!config.symbolId && config.symbolId !== 'none';
@@ -470,8 +479,25 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   // Proporção interna de cada tag: o nome precisa caber dentro da silhueta.
   // A tinta das maiúsculas ocupa ~74% da caixa da fonte; a folga é a margem até a borda.
   // fx/fy = fração da caixa desenhada que é segura para o nome (haste do osso / corpo do peixe).
-  const TAG_FIT = { bone: { fx: 0.74, fy: 0.56 }, fish: { fx: 0.62, fy: 0.48 } } as const;
-  const TAG_TOP = { bone: 0.35, fish: 0.32 } as const;
+  const TAG_FIT = {
+    bone: { fx: 0.74, fy: 0.56 },
+    fish: { fx: 0.62, fy: 0.48 },
+    cat: { fx: 0.58, fy: 0.36 },
+    dog: { fx: 0.6, fy: 0.38 },
+    bear: { fx: 0.54, fy: 0.36 },
+    rabbit: { fx: 0.46, fy: 0.34 },
+  } as const;
+  // Distância do centro até o ponto mais alto do desenho, em fração da altura da tag.
+  const TAG_TOP = {
+    bone: 0.35,
+    fish: 0.32,
+    cat: 0.42,
+    dog: 0.26,
+    bear: 0.4,
+    rabbit: 0.44,
+  } as const;
+  // Centro vertical da cabeça do bicho, em unidades do desenho (o nome fica ali).
+  const TAG_NAME_Y = { bone: 50, fish: 50, cat: 55, dog: 54, bear: 54, rabbit: 62 } as const;
   const tagMarginPx = Math.max(2 * pxPerMm, outlinePx);
   // Na tag o nome é dimensionado pela tinta real das letras, não pelo avanço da fonte.
   // O nome pode ter até 3 linhas: a maior define a largura e o empilhamento entra na altura.
@@ -523,8 +549,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
       ? (config.loopHoleDiameter / 2) * pxPerMm + loopOuterRadiusPx
       : 0;
   // Da borda superior do desenho até o topo da tela + a aba da argola.
-  const tagTopReachPx = tagLayout
-    ? TAG_TOP[tagShape as 'bone' | 'fish'] * tagLayout.h + tagLoopProtrusionPx
+  const tagTopReachPx = tagLayout && tagShape
+    ? TAG_TOP[tagShape] * tagLayout.h + tagLoopProtrusionPx
     : 0;
   const paddingPx = Math.ceil(
     Math.max(
@@ -546,11 +572,20 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const centerY = canvasHeight / 2;
   const contentStartXPx = centerX - totalContentWidthPx / 2;
   const leftBlockPx = showIconLeft ? iconBlockGapPx + iconBlockWidthPx : 0;
-  const textStartXPx = contentStartXPx + leftBlockPx;
+  // Na tag o nome é centralizado pela tinta real; sobra a mesma borda dos dois lados.
+  const textStartXPx =
+    tagLayout && tagInk
+      ? centerX - tagInkWidthPx / 2 - tagInkLeftPx
+      : contentStartXPx + leftBlockPx;
   // Cada linha é centralizada dentro do bloco de texto; o ícone acompanha o bloco todo.
   const lineStartXPx = (line: { widthPx: number }) => textStartXPx + (textWidthPx - line.widthPx) / 2;
+  // Na tag a linha fica centrada na tinta e na altura da cabeça do desenho.
+  const tagNameCenterYPx =
+    tagLayout && tagShape
+      ? centerY + ((TAG_NAME_Y[tagShape] - 50) / 100) * tagLayout.h + tagInkCenterOffsetPx
+      : centerY + textHeightPx * 0.32;
   const lineBaselineY = (index: number) =>
-    centerY + textHeightPx * 0.32 + (index - (textLinesLayout.length - 1) / 2) * linePitchPx;
+    tagNameCenterYPx + (index - (textLinesLayout.length - 1) / 2) * linePitchPx;
   const contentCenterYPx = centerY + textHeightPx * 0.32 - textHeightPx * 0.28;
   // Fim real da tinta do último caractere (sem side bearing) — sem isso o gap
   // ganha a entreletra e o símbolo/ícone acaba descolado do corpo.
@@ -639,30 +674,34 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   drawIcons(ctx);
   const counterMask = computeEnclosedEmptyMask(ctx.getImageData(0, 0, canvasWidth, canvasHeight));
 
-  // 2) Passo base: na tag é a silhueta do osso/peixinho; senão, texto + ícone dilatados.
+  // 2) Passo base: na tag é a silhueta do desenho; senão, texto + ícone dilatados.
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
   ctx.fillStyle = '#000000';
   ctx.strokeStyle = '#000000';
-  // Contorno da base acompanha o desenho da fonte: quina em bissetriz (paralela ao
-  // glifo) em vez de arco, que transformava tudo em "nuvem". miterLimit corta as
-  // pontas agudas demais (bevel) para a borda não espetar.
-  ctx.lineJoin = 'miter';
-  ctx.miterLimit = 3;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = outlinePx * 2;
-  ctx.font = fontStyle;
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  textLinesLayout.forEach((line, lineIndex) => {
-    const startX = lineStartXPx(line);
-    const baselineY = lineBaselineY(lineIndex);
-    for (let i = 0; i < line.text.length; i++) {
-      const cx = startX + line.charOffsets[i];
-      ctx.strokeText(line.text[i], cx, baselineY);
-      ctx.fillText(line.text[i], cx, baselineY);
-    }
-  });
-  drawIcons(ctx, outlinePx);
+  if (tagLayout && tagShape) {
+    drawSymbolSized(ctx, TAG_SYMBOL[tagShape], centerX, centerY, tagLayout.w, tagLayout.h);
+  } else {
+    // Contorno da base acompanha o desenho da fonte: quina em bissetriz (paralela ao
+    // glifo) em vez de arco, que transformava tudo em "nuvem". miterLimit corta as
+    // pontas agudas demais (bevel) para a borda não espetar.
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 3;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = outlinePx * 2;
+    ctx.font = fontStyle;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    textLinesLayout.forEach((line, lineIndex) => {
+      const startX = lineStartXPx(line);
+      const baselineY = lineBaselineY(lineIndex);
+      for (let i = 0; i < line.text.length; i++) {
+        const cx = startX + line.charOffsets[i];
+        ctx.strokeText(line.text[i], cx, baselineY);
+        ctx.fillText(line.text[i], cx, baselineY);
+      }
+    });
+    drawIcons(ctx, outlinePx);
+  }
 
   const baseImgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
   // Na tag o corpo não tem letra: os contadores do nome só valem para o relevo.

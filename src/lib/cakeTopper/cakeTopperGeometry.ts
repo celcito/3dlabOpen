@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { parseSvgShapes } from "../svgToShapes";
+import { DEFAULT_KEYCHAIN_CONFIG } from "../keychain/presets";
 
 export const TOPPER_FONTS = [
   { name: "Impact (Grossa)", url: "https://raw.githubusercontent.com/mrdoob/three.js/master/examples/fonts/helvetiker_bold.typeface.json" },
@@ -42,6 +43,52 @@ export interface TopperStick {
 export interface TopperConfig {
   text: string;
   fontFamily: string;
+  /**
+   * Fonte do nome no estilo `bicho`: família do seletor do chaveiro (Google
+   * Fonts) ou nome do .ttf enviado. Separada de `fontFamily` (typeface JSON)
+   * dos outros estilos.
+   */
+  animalFontFamily: string;
+  /** Fonte .ttf enviada no FontPicker do bicho. */
+  animalCustomFontName?: string;
+  /** Cópia base64 do .ttf, para re-registrar a fonte ao recarregar da coleção. */
+  animalCustomFontBase64?: string;
+  /** "Espessura da Fonte" do nome do bicho (engrossa as letras). */
+  animalFontWeightScale: number;
+  /** Contorno do corpo do nome (mm) — a base que aparece em volta das letras. */
+  animalOutlineSize: number;
+  /** Espessura do corpo do nome (mm). */
+  animalBodyThickness: number;
+  /** Espaço extra entre as linhas do nome (mm). */
+  animalLineSpacing: number;
+  /** Camadas do nome do bicho (1–3) e degrau entre elas (mm). */
+  animalNameLayerCount: number;
+  animalNameLayerStep: number;
+  /** Cor do corpo do nome é `textColor`; aqui as camadas do relevo. */
+  animalReliefColor: string;
+  animalReliefColor2?: string;
+  animalReliefColor3?: string;
+  /** Fonte do texto 3D da placa: família do seletor do chaveiro (Google Fonts) ou nome do .ttf enviado. */
+  textFontFamily: string;
+  /** Fonte .ttf enviada no FontPicker do texto da placa. */
+  textCustomFontName?: string;
+  /** Cópia base64 do .ttf, para re-registrar a fonte ao recarregar da coleção. */
+  textCustomFontBase64?: string;
+  /** "Espessura da Fonte" do texto da placa (engrossa as letras). */
+  textFontWeightScale: number;
+  /** Contorno do corpo do texto (mm) — a base que aparece em volta das letras. */
+  textOutlineSize: number;
+  /** Espessura do corpo do texto (mm); o topo usa `textThickness`. */
+  textBodyThickness: number;
+  /** Espaço extra entre as linhas do texto (mm). */
+  textLineSpacing: number;
+  /** Camadas do texto (1–3) e degrau entre elas (mm). */
+  textLayerCount: number;
+  textLayerStep: number;
+  /** Cor das camadas de topo do texto; vazio = mesma de `textColor`. */
+  textReliefColor: string;
+  textReliefColor2?: string;
+  textReliefColor3?: string;
   fontSize: number;
   textThickness: number;
   letterSpacing: number;
@@ -88,6 +135,8 @@ export interface TopperConfig {
   age: string;
   subtitle: string;
   theme: string;
+  /** Estilo `bicho`: id do bicho escolhido (`BICHOS`); `null` = nenhum. */
+  animalId: string | null;
 }
 
 export function defaultSticks(
@@ -130,6 +179,24 @@ export function defaultSticks(
 export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   text: "Feliz Aniversário",
   fontFamily: TOPPER_FONTS[1].url,
+  animalFontFamily: DEFAULT_KEYCHAIN_CONFIG.fontFamily,
+  animalFontWeightScale: 1,
+  animalOutlineSize: 1.5,
+  animalBodyThickness: 1.5,
+  animalLineSpacing: 2.8,
+  animalNameLayerCount: 1,
+  animalNameLayerStep: 0.6,
+  animalReliefColor: "#FFFFFF",
+  animalReliefColor2: "#F9FAFB",
+  animalReliefColor3: "#632CE5",
+  textFontFamily: DEFAULT_KEYCHAIN_CONFIG.fontFamily,
+  textFontWeightScale: 1,
+  textOutlineSize: 1.2,
+  textBodyThickness: 1.5,
+  textLineSpacing: 2.8,
+  textLayerCount: 1,
+  textLayerStep: 0.6,
+  textReliefColor: "",
   fontSize: 14,
   textThickness: 2,
   letterSpacing: 0.5,
@@ -162,6 +229,7 @@ export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   age: "",
   subtitle: "",
   theme: "aniversario",
+  animalId: null,
 };
 
 export const THEMES: Record<string, { plateColor: string; textColor: string; borderColor: string; elements: Partial<TopperConfig> }> = {
