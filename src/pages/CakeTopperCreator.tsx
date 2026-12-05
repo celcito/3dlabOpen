@@ -20,6 +20,8 @@ import {
   type BichoName,
 } from "../lib/cakeTopper/bicho";
 import { TEXT_STYLE_PRESETS, stylePatch2Camadas } from "../lib/textStyles";
+import { TOPPER_COLOR_PRESETS, colorPresetPatch, type TopperColorPreset } from "../lib/cakeTopper/colorPresets";
+import { plateTextConfig, plateTextFitScale } from "../lib/cakeTopper/plateText";
 import { BICHOS, loadBichoSvg } from "../lib/cakeTopper/bichoCatalog";
 import {
   downloadPlaqueStl,
@@ -34,8 +36,6 @@ import {
   TopperElement,
   THEMES,
   SHAPE_PRESETS,
-  TOPPER_FONTS,
-  createTextGeometry,
   createPlateGeometry,
   createShapeElement,
   plateShapeShape,
@@ -218,7 +218,7 @@ function BichoScene({ config, name }: { config: TopperConfig; name: BichoName | 
   );
 }
 
-function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimensions, plaqueStyle, nameConfig, nameGeometry, bichoName }: {
+function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimensions, plaqueStyle, nameConfig, nameGeometry, bichoName, onPlateTextStatus }: {
   config: TopperConfig;
   modelColor: string;
   showCakePreview: boolean;
@@ -228,6 +228,8 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
   nameConfig: KeychainConfig;
   nameGeometry: NamePlaqueGeometryState;
   bichoName: BichoName | null;
+  /** Avisa a prévia (fora do Canvas) se o texto 3D da placa está gerando ou falhou. */
+  onPlateTextStatus: (status: { generating: boolean; error: string | null }) => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const isNameStyle = plaqueStyle === "nome-silhueta" || plaqueStyle === "nome-placa";
@@ -277,32 +279,82 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
     return outer;
   }, [config.plateWidth, config.plateHeight, config.plateThickness, config.plateCornerRadius, config.plateShape, config.plateShapeSvg, config.showBorder, config.borderWidth, config.borderColor]);
 
-  // Text geometry (main text + subtitle)
-  const [textGeom, setTextGeom] = useState<THREE.BufferGeometry | null>(null);
-  const [subTextGeom, setSubTextGeom] = useState<THREE.BufferGeometry | null>(null);
+  // Texto e subtítulo usam o motor das plaquinhas de nome (Google Fonts, contorno,
+  // corpo, relevo e camadas). As configs são memoizadas para não regerar a
+  // geometria quando só a placa muda de tamanho, cor ou hastes.
+  const plateTextCfg = useMemo(
+    () => plateTextConfig(config),
+    [
+      config.text,
+      config.textFontFamily,
+      config.textCustomFontName,
+      config.textCustomFontBase64,
+      config.fontSize,
+      config.textThickness,
+      config.letterSpacing,
+      config.textFontWeightScale,
+      config.textOutlineSize,
+      config.textBodyThickness,
+      config.textLineSpacing,
+      config.textLayerCount,
+      config.textLayerStep,
+      config.textColor,
+      config.textReliefColor,
+      config.textReliefColor2,
+      config.textReliefColor3,
+    ]
+  );
+  const plateText = useNamePlaqueGeometry(plateTextCfg, showPlateText && !!config.text.trim());
 
+  const subtitleTextCfg = useMemo(
+    () => plateTextConfig(config, config.subtitle, config.fontSize * 0.6),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      config.subtitle,
+      config.textFontFamily,
+      config.textCustomFontName,
+      config.textCustomFontBase64,
+      config.fontSize,
+      config.textThickness,
+      config.letterSpacing,
+      config.textFontWeightScale,
+      config.textOutlineSize,
+      config.textBodyThickness,
+      config.textLineSpacing,
+      config.textLayerCount,
+      config.textLayerStep,
+      config.textColor,
+      config.textReliefColor,
+      config.textReliefColor2,
+      config.textReliefColor3,
+    ]
+  );
+  const plateSubtitle = useNamePlaqueGeometry(
+    subtitleTextCfg,
+    showPlateText && !!config.subtitle.trim()
+  );
+
+  // Mesmo ajuste do export: o texto encolhe se passar da largura útil da placa.
+  const plateTextFit = plateTextFitScale(plateText.dimensions?.dimX ?? 0, config.plateWidth);
+  const subtitleFit = plateTextFitScale(
+    plateSubtitle.dimensions?.dimX ?? 0,
+    config.plateWidth
+  );
+
+  // O texto 3D é gerado dentro do Canvas; o indicador e o aviso aparecem na
+  // prévia, então repassamos o estado para o componente da página.
   useEffect(() => {
-    let cancelled = false;
-    if (config.text) {
-      createTextGeometry(config.text, config.fontFamily, config.fontSize / 10, config.textThickness / 10, config.letterSpacing / 10)
-        .then(({ geometry }) => {
-          if (!cancelled) setTextGeom(geometry);
-        })
-        .catch(() => { if (!cancelled) setTextGeom(null); });
-    } else {
-      setTextGeom(null);
-    }
-    if (config.subtitle) {
-      createTextGeometry(config.subtitle, config.fontFamily, (config.fontSize * 0.6) / 10, config.textThickness / 10, config.letterSpacing / 10)
-        .then(({ geometry }) => {
-          if (!cancelled) setSubTextGeom(geometry);
-        })
-        .catch(() => { if (!cancelled) setSubTextGeom(null); });
-    } else {
-      setSubTextGeom(null);
-    }
-    return () => { cancelled = true; };
-  }, [config.text, config.subtitle, config.fontFamily, config.fontSize, config.textThickness, config.letterSpacing]);
+    onPlateTextStatus({
+      generating: plateText.generating || plateSubtitle.generating,
+      error: plateText.error ?? plateSubtitle.error,
+    });
+  }, [
+    plateText.generating,
+    plateText.error,
+    plateSubtitle.generating,
+    plateSubtitle.error,
+    onPlateTextStatus,
+  ]);
 
   // Element geometries
   const elementGeoms = useMemo(() => {
@@ -417,18 +469,44 @@ function TopperScene({ config, modelColor, showCakePreview, showGrid, showDimens
       {/* Main plate */}
       {showPlate && <primitive object={plateMesh} />}
 
-      {/* Main text (estilo placa) */}
-      {showPlateText && textGeom && (
-        <mesh geometry={textGeom} position={[0, 0, config.plateThickness / 10]}>
-          <meshStandardMaterial color={config.textColor} />
-        </mesh>
+      {/* Texto principal (estilo placa): corpo + camadas do nome, em mm (escala 0.1) */}
+      {showPlateText && plateText.base && (
+        <group
+          scale={[0.1 * plateTextFit, 0.1 * plateTextFit, 0.1]}
+          position={[0, 0, config.plateThickness / 10]}
+        >
+          <mesh geometry={plateText.base}>
+            <meshStandardMaterial color={config.textColor} roughness={0.35} metalness={0.08} />
+          </mesh>
+          {plateText.reliefs
+            .slice()
+            .reverse()
+            .map((layer) => (
+              <mesh key={`texto-${layer.name}`} geometry={layer.geometry}>
+                <meshStandardMaterial color={layer.color} roughness={0.28} metalness={0.12} />
+              </mesh>
+            ))}
+        </group>
       )}
 
-      {/* Subtitle text */}
-      {showPlateText && subTextGeom && (
-        <mesh geometry={subTextGeom} position={[0, -(config.plateHeight / 10) * 0.3, config.plateThickness / 10]}>
-          <meshStandardMaterial color={config.textColor} />
-        </mesh>
+      {/* Subtítulo: mesmo motor, 60% da altura do texto */}
+      {showPlateText && plateSubtitle.base && (
+        <group
+          scale={[0.1 * subtitleFit, 0.1 * subtitleFit, 0.1]}
+          position={[0, -(config.plateHeight / 10) * 0.3, config.plateThickness / 10]}
+        >
+          <mesh geometry={plateSubtitle.base}>
+            <meshStandardMaterial color={config.textColor} roughness={0.35} metalness={0.08} />
+          </mesh>
+          {plateSubtitle.reliefs
+            .slice()
+            .reverse()
+            .map((layer) => (
+              <mesh key={`subtitulo-${layer.name}`} geometry={layer.geometry}>
+                <meshStandardMaterial color={layer.color} roughness={0.28} metalness={0.12} />
+              </mesh>
+            ))}
+        </group>
       )}
 
       {/* Decorative elements */}
@@ -855,6 +933,11 @@ export default function CakeTopperCreator() {
   const [currentExporting, setCurrentExporting] = useState(false);
   /** Motivo do último export recusado (ex.: bicho sem o nome). */
   const [exportError, setExportError] = useState<string | null>(null);
+  /** Texto 3D da placa: alimenta o spinner e o aviso mostrados na prévia. */
+  const [plateTextStatus, setPlateTextStatus] = useState<{ generating: boolean; error: string | null }>({
+    generating: false,
+    error: null,
+  });
 
   /** Snapshot da plaquinha em edição (fonte para "Adicionar à coleção" e STL atual). */
   const currentPlaque: Plaque = useMemo(
@@ -1083,6 +1166,7 @@ export default function CakeTopperCreator() {
                     nameConfig={nameConfig}
                     nameGeometry={nameGeometry}
                     bichoName={bichoName.name}
+                    onPlateTextStatus={setPlateTextStatus}
                   />
                 </Center>
               </Canvas>
@@ -1110,6 +1194,20 @@ export default function CakeTopperCreator() {
             <div className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-[var(--workbench-panel)]/90 border border-amber-500/30 shadow-lg backdrop-blur-md flex items-center gap-2 text-xs text-amber-600">
               <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
               <span>Gerando o nome 3D...</span>
+            </div>
+          )}
+
+          {/* Texto 3D da placa: spinner durante a geração e aviso quando falha */}
+          {plaqueStyle === "placa" && viewMode === "3d" && plateTextStatus.generating && (
+            <div className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-[var(--workbench-panel)]/90 border border-amber-500/30 shadow-lg backdrop-blur-md flex items-center gap-2 text-xs text-amber-600">
+              <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
+              <span>Gerando o texto 3D...</span>
+            </div>
+          )}
+          {plaqueStyle === "placa" && viewMode === "3d" && !plateTextStatus.generating && plateTextStatus.error && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100%-2rem)] px-3 py-2 rounded-lg bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] shadow-lg flex items-start gap-2 text-[10px] font-bold">
+              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <span>Não foi possível gerar o texto 3D da placa. Verifique a fonte e tente novamente.</span>
             </div>
           )}
 
@@ -1370,18 +1468,118 @@ export default function CakeTopperCreator() {
                     placeholder="Ex: Nome, Data..."
                   />
                 </div>
-                <div>
-                  <label className="text-[9px] uppercase font-bold text-zinc-500 block mb-1.5">Fonte</label>
-                  <select
-                    value={config.fontFamily}
-                    onChange={(e) => updateConfig({ fontFamily: e.target.value })}
-                    className="w-full bg-[var(--workbench-viewport)] border border-[var(--surface-container-high)] p-2 rounded text-[10px] text-[var(--workbench-text)] font-bold"
-                  >
-                    {TOPPER_FONTS.map((f) => (
-                      <option key={f.url} value={f.url}>{f.name}</option>
-                    ))}
-                  </select>
+                <FontPicker
+                  fontFamily={config.textFontFamily}
+                  customFontName={config.textCustomFontName}
+                  onChange={(patch) =>
+                    updateConfig({
+                      textFontFamily: patch.fontFamily,
+                      textCustomFontName: patch.customFontName,
+                      textCustomFontBase64: patch.customFontBase64,
+                    })
+                  }
+                />
+                <div className="space-y-2">
+                  <label className="text-[9px] uppercase font-bold text-zinc-500 block">Estilos de Texto 3D</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {TEXT_STYLE_PRESETS.map((style) => {
+                      const selected =
+                        config.textFontFamily === style.fontFamily &&
+                        config.textFontWeightScale === style.fontWeightScale &&
+                        config.textOutlineSize === style.outlineSize &&
+                        config.textColor.toLowerCase() === style.baseColor.toLowerCase() &&
+                        (config.textReliefColor || config.textColor).toLowerCase() ===
+                          style.reliefColor.toLowerCase();
+                      return (
+                        <button
+                          key={style.id}
+                          type="button"
+                          title={style.description}
+                          onClick={() =>
+                            updateConfig({
+                              textFontFamily: style.fontFamily,
+                              textCustomFontName: undefined,
+                              textCustomFontBase64: undefined,
+                              textFontWeightScale: style.fontWeightScale,
+                              textOutlineSize: style.outlineSize,
+                              textColor: style.baseColor,
+                              textReliefColor: style.reliefColor,
+                            })
+                          }
+                          className={`p-2 rounded-lg border flex items-center justify-between transition-all ${
+                            selected
+                              ? "border-[#632CE5] bg-[#632CE5]/10"
+                              : "border-[var(--surface-container-high)] hover:border-[#632CE5]/40"
+                          }`}
+                        >
+                          <span className="text-[9px] font-black uppercase text-zinc-500 truncate">
+                            {style.emoji} {style.name}
+                          </span>
+                          <div className="flex -space-x-1.5 shrink-0">
+                            <div
+                              className="w-4 h-4 rounded-full border border-white shadow-sm"
+                              style={{ backgroundColor: style.baseColor }}
+                            />
+                            <div
+                              className="w-4 h-4 rounded-full border border-white shadow-sm"
+                              style={{ backgroundColor: style.reliefColor }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+                <div>
+                  <div className="flex justify-between mb-1.5">
+                    <label className="text-[9px] uppercase font-bold text-zinc-500">Espessura da Fonte</label>
+                    <span className="text-[10px] font-mono text-[#632CE5]">{config.textFontWeightScale}x</span>
+                  </div>
+                  <input
+                    type="range" min="0.5" max="2" step="0.1"
+                    value={config.textFontWeightScale}
+                    onChange={(e) => updateConfig({ textFontWeightScale: parseFloat(e.target.value) })}
+                    className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between mb-1.5">
+                    <label className="text-[9px] uppercase font-bold text-zinc-500">Contorno</label>
+                    <span className="text-[10px] font-mono text-[#632CE5]">{config.textOutlineSize}mm</span>
+                  </div>
+                  <input
+                    type="range" min="1" max="6" step="0.2"
+                    value={config.textOutlineSize}
+                    onChange={(e) => updateConfig({ textOutlineSize: parseFloat(e.target.value) })}
+                    className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between mb-1.5">
+                    <label className="text-[9px] uppercase font-bold text-zinc-500">Corpo</label>
+                    <span className="text-[10px] font-mono text-[#632CE5]">{config.textBodyThickness}mm</span>
+                  </div>
+                  <input
+                    type="range" min="1.5" max="6" step="0.1"
+                    value={config.textBodyThickness}
+                    onChange={(e) => updateConfig({ textBodyThickness: parseFloat(e.target.value) })}
+                    className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+                  />
+                </div>
+                {config.text.includes("\n") && (
+                  <div>
+                    <div className="flex justify-between mb-1.5">
+                      <label className="text-[9px] uppercase font-bold text-zinc-500">Espaçamento entre Linhas</label>
+                      <span className="text-[10px] font-mono text-[#632CE5]">{config.textLineSpacing}mm</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="12" step="0.1"
+                      value={config.textLineSpacing}
+                      onChange={(e) => updateConfig({ textLineSpacing: parseFloat(e.target.value) })}
+                      className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+                    />
+                  </div>
+                )}
                 <div>
                   <div className="flex justify-between mb-1.5">
                     <label className="text-[9px] uppercase font-bold text-zinc-500">Tamanho</label>
@@ -1396,15 +1594,67 @@ export default function CakeTopperCreator() {
                 </div>
                 <div>
                   <div className="flex justify-between mb-1.5">
-                    <label className="text-[9px] uppercase font-bold text-zinc-500">Espessura</label>
+                    <label className="text-[9px] uppercase font-bold text-zinc-500">Relevo</label>
                     <span className="text-[10px] font-mono text-[#632CE5]">{config.textThickness}mm</span>
                   </div>
                   <input
-                    type="range" min="0.5" max="8" step="0.5"
+                    type="range" min="0.8" max="4" step="0.2"
                     value={config.textThickness}
                     onChange={(e) => updateConfig({ textThickness: parseFloat(e.target.value) })}
                     className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
                   />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[9px] uppercase font-bold text-zinc-500 block">Camadas do Texto</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[1, 2, 3].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => updateConfig({ textLayerCount: count })}
+                        className={`py-2 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                          config.textLayerCount === count
+                            ? "border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10"
+                            : "border-[var(--surface-container-high)] text-zinc-500 hover:border-[#632CE5]/40"
+                        }`}
+                      >
+                        {count} {count === 1 ? "camada" : "camadas"}
+                      </button>
+                    ))}
+                  </div>
+                  <ColorField
+                    label={config.textLayerCount > 1 ? "Camada de topo" : "Relevo do Texto"}
+                    value={config.textReliefColor || config.textColor}
+                    onChange={(c) => updateConfig({ textReliefColor: c })}
+                  />
+                  {config.textLayerCount > 2 && (
+                    <ColorField
+                      label="Camada do meio"
+                      value={config.textReliefColor2 || config.textReliefColor || config.textColor}
+                      onChange={(c) => updateConfig({ textReliefColor2: c })}
+                    />
+                  )}
+                  {config.textLayerCount > 1 && (
+                    <ColorField
+                      label="Camada de base"
+                      value={config.textReliefColor3 || config.textReliefColor || config.textColor}
+                      onChange={(c) => updateConfig({ textReliefColor3: c })}
+                    />
+                  )}
+                  {config.textLayerCount > 1 && (
+                    <div>
+                      <div className="flex justify-between mb-1.5">
+                        <label className="text-[9px] uppercase font-bold text-zinc-500">Degrau entre Camadas</label>
+                        <span className="text-[10px] font-mono text-[#632CE5]">{config.textLayerStep}mm</span>
+                      </div>
+                      <input
+                        type="range" min="0.2" max="1.5" step="0.1"
+                        value={config.textLayerStep}
+                        onChange={(e) => updateConfig({ textLayerStep: parseFloat(e.target.value) })}
+                        className="w-full accent-[#632CE5] h-1.5 bg-[var(--surface-container-high)] rounded-lg appearance-none cursor-pointer"
+                      />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="flex justify-between mb-1.5">
@@ -1746,6 +1996,14 @@ export default function CakeTopperCreator() {
 
               {/* Colors (contextual por estilo) */}
               <Section title="Cores" icon={<Palette className="w-3.5 h-3.5 text-[#632CE5]" />}>
+                <ColorPresetPicker
+                  base={config.plateColor}
+                  relief={config.textColor}
+                  onApply={(preset) => {
+                    updateConfig(colorPresetPatch(preset));
+                    setModelColor(preset.baseColor);
+                  }}
+                />
                 <div className="grid grid-cols-2 gap-2">
                   {plaqueStyle !== "nome-silhueta" && (
                     <ColorField label="Placa" value={config.plateColor} onChange={(c) => { updateConfig({ plateColor: c }); setModelColor(c); }} />
@@ -2016,6 +2274,54 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** Paletas de duas cores herdadas do "Chaveiro com Nome". */
+function ColorPresetPicker({ base, relief, onApply }: {
+  base: string;
+  relief: string;
+  onApply: (preset: TopperColorPreset) => void;
+}) {
+  return (
+    <div>
+      <label className="text-[8px] uppercase font-bold text-zinc-500 block mb-1.5">Paletas do Chaveiro</label>
+      <div className="grid grid-cols-2 gap-1.5">
+        {TOPPER_COLOR_PRESETS.map((preset) => {
+          const active =
+            base.toLowerCase() === preset.baseColor.toLowerCase() &&
+            relief.toLowerCase() === preset.reliefColor.toLowerCase();
+
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              title={preset.description}
+              onClick={() => onApply(preset)}
+              className={`p-1.5 rounded-lg border flex items-center justify-between gap-1 transition-all ${
+                active
+                  ? "border-[#632CE5] bg-[#632CE5]/10"
+                  : "border-[var(--surface-container-high)] hover:border-[#632CE5]/40"
+              }`}
+            >
+              <span className="text-[8px] font-black uppercase text-[var(--workbench-text)] truncate">
+                {preset.emoji} {preset.name}
+              </span>
+              <span className="flex -space-x-1.5 shrink-0">
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-white shadow-sm"
+                  style={{ backgroundColor: preset.baseColor }}
+                />
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-white shadow-sm"
+                  style={{ backgroundColor: preset.reliefColor }}
+                />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const STYLE_LABEL: Record<PlaqueStyle, string> = {
   placa: "Placa c/ Texto",
   "nome-silhueta": "Nome (Silhueta)",
@@ -2259,6 +2565,14 @@ function BichoPanel({ config, updateConfig, problem }: {
 
       {config.animalNameLayerCount > 1 &&
         slider("Degrau entre Camadas", `${config.animalNameLayerStep}mm`, "0.2", "1.5", "0.1", "animalNameLayerStep")}
+
+      <ColorPresetPicker
+        base={config.textColor}
+        relief={config.animalReliefColor}
+        onApply={(preset) =>
+          updateConfig({ textColor: preset.baseColor, animalReliefColor: preset.reliefColor })
+        }
+      />
 
       <div className="grid grid-cols-2 gap-2">
         <ColorField label="Corpo" value={config.textColor} onChange={(c) => updateConfig({ textColor: c })} />

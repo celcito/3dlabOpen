@@ -25,6 +25,11 @@ function readColor(value: unknown, fallback: string): string {
   return typeof value === "string" && value.startsWith("#") ? value : fallback;
 }
 
+/** Cor opcional: string vazia = "usar a cor do texto". */
+function readOptionalColor(value: unknown): string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : "";
+}
+
 function sanitizeStick(raw: unknown, def: TopperStick): TopperStick {
   const s = (raw && typeof raw === "object" ? raw : {}) as Partial<TopperStick>;
   return {
@@ -109,6 +114,20 @@ function sanitizeTopper(raw: unknown): TopperConfig {
     animalReliefColor: readColor(t.animalReliefColor, def.animalReliefColor),
     animalReliefColor2: readColor(t.animalReliefColor2, def.animalReliefColor2 ?? def.animalReliefColor),
     animalReliefColor3: readColor(t.animalReliefColor3, def.animalReliefColor3 ?? def.animalReliefColor),
+    textFontFamily: readString(t.textFontFamily, def.textFontFamily),
+    textCustomFontName:
+      typeof t.textCustomFontName === "string" ? t.textCustomFontName : undefined,
+    textCustomFontBase64:
+      typeof t.textCustomFontBase64 === "string" ? t.textCustomFontBase64 : undefined,
+    textFontWeightScale: clamp(t.textFontWeightScale, 0.5, 2.0, def.textFontWeightScale),
+    textOutlineSize: clamp(t.textOutlineSize, 1, 6, def.textOutlineSize),
+    textBodyThickness: clamp(t.textBodyThickness, 1.5, 6, def.textBodyThickness),
+    textLineSpacing: clamp(t.textLineSpacing, 0, 12, def.textLineSpacing),
+    textLayerCount: Math.round(clamp(t.textLayerCount, 1, 3, def.textLayerCount)),
+    textLayerStep: clamp(t.textLayerStep, 0.2, 1.5, def.textLayerStep),
+    textReliefColor: readOptionalColor(t.textReliefColor),
+    textReliefColor2: readOptionalColor(t.textReliefColor2) || undefined,
+    textReliefColor3: readOptionalColor(t.textReliefColor3) || undefined,
     fontSize: clamp(t.fontSize, 4, 60, def.fontSize),
     textThickness: clamp(t.textThickness, 0.4, 12, def.textThickness),
     letterSpacing: clamp(t.letterSpacing, 0, 10, def.letterSpacing),

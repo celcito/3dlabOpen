@@ -68,6 +68,27 @@ export interface TopperConfig {
   animalReliefColor: string;
   animalReliefColor2?: string;
   animalReliefColor3?: string;
+  /** Fonte do texto 3D da placa: família do seletor do chaveiro (Google Fonts) ou nome do .ttf enviado. */
+  textFontFamily: string;
+  /** Fonte .ttf enviada no FontPicker do texto da placa. */
+  textCustomFontName?: string;
+  /** Cópia base64 do .ttf, para re-registrar a fonte ao recarregar da coleção. */
+  textCustomFontBase64?: string;
+  /** "Espessura da Fonte" do texto da placa (engrossa as letras). */
+  textFontWeightScale: number;
+  /** Contorno do corpo do texto (mm) — a base que aparece em volta das letras. */
+  textOutlineSize: number;
+  /** Espessura do corpo do texto (mm); o topo usa `textThickness`. */
+  textBodyThickness: number;
+  /** Espaço extra entre as linhas do texto (mm). */
+  textLineSpacing: number;
+  /** Camadas do texto (1–3) e degrau entre elas (mm). */
+  textLayerCount: number;
+  textLayerStep: number;
+  /** Cor das camadas de topo do texto; vazio = mesma de `textColor`. */
+  textReliefColor: string;
+  textReliefColor2?: string;
+  textReliefColor3?: string;
   fontSize: number;
   textThickness: number;
   letterSpacing: number;
@@ -168,6 +189,14 @@ export const DEFAULT_TOPPER_CONFIG: TopperConfig = {
   animalReliefColor: "#FFFFFF",
   animalReliefColor2: "#F9FAFB",
   animalReliefColor3: "#632CE5",
+  textFontFamily: DEFAULT_KEYCHAIN_CONFIG.fontFamily,
+  textFontWeightScale: 1,
+  textOutlineSize: 1.2,
+  textBodyThickness: 1.5,
+  textLineSpacing: 2.8,
+  textLayerCount: 1,
+  textLayerStep: 0.6,
+  textReliefColor: "",
   fontSize: 14,
   textThickness: 2,
   letterSpacing: 0.5,
