@@ -1039,24 +1039,74 @@ function extractSilhouetteShapes(
     }
   }
 
-  const shapes: THREE.Shape[] = [];
-  for (const pts of loops) {
+  const signedArea = (pts: Pt[]): number => {
     let area = 0;
     for (let i = 0; i < pts.length; i++) {
       const [x1, y1] = pts[i];
       const [x2, y2] = pts[(i + 1) % pts.length];
       area += x1 * y2 - x2 * y1;
     }
-    if (Math.abs(area) < 4) continue;
-    const ordered = area < 0 ? [...pts].reverse() : pts;
+    return area / 2;
+  };
+
+  const pointInLoop = (pt: Pt, pts: Pt[]): boolean => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i];
+      const [xj, yj] = pts[j];
+      if (yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+
+  /** Escreve o laço num contorno; `counterClockwise` decide o sentido. */
+  const writeLoop = (path: THREE.Shape | THREE.Path, pts: Pt[], counterClockwise: boolean): void => {
+    const ordered = signedArea(pts) > 0 === counterClockwise ? pts : [...pts].reverse();
+    path.moveTo(ordered[0][0], ordered[0][1]);
+    for (let i = 1; i < ordered.length; i++) path.lineTo(ordered[i][0], ordered[i][1]);
+    path.closePath();
+  };
+
+  const candidates = loops
+    .map((pts) => ({ pts, area: signedArea(pts) }))
+    .filter((loop) => Math.abs(loop.area) >= 4)
+    .sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+  if (candidates.length === 0) return [];
+
+  // A orientação dos laços não distingue contorno de furo (o traçado sai no
+  // mesmo sentido nos dois); o aninhamento sim: profundidade ímpar é miolo de
+  // anel, letra "O" etc. Antes cada laço virava uma forma própria e esses
+  // miolos saíam preenchidos como ilhas sólidas.
+  const withDepth = candidates.map((loop) => ({
+    ...loop,
+    depth: candidates.filter((other) => other !== loop && pointInLoop(loop.pts[0], other.pts)).length,
+  }));
+
+  const outers: Array<{ shape: THREE.Shape; pts: Pt[]; depth: number }> = [];
+  for (const loop of withDepth) {
+    if (loop.depth % 2 === 1) continue;
     const shape = new THREE.Shape();
-    shape.moveTo(ordered[0][0], ordered[0][1]);
-    for (let i = 1; i < ordered.length; i++) shape.lineTo(ordered[i][0], ordered[i][1]);
-    shape.closePath();
-    shapes.push(shape);
+    writeLoop(shape, loop.pts, true);
+    outers.push({ shape, pts: loop.pts, depth: loop.depth });
   }
 
-  return shapes;
+  for (const hole of withDepth) {
+    if (hole.depth % 2 === 0) continue;
+    // Pai = contorno imediatamente acima que envolve o furo (outers em ordem decrescente).
+    let parent: (typeof outers)[number] | null = null;
+    for (const outer of outers) {
+      if (outer.depth !== hole.depth - 1) continue;
+      if (pointInLoop(hole.pts[0], outer.pts)) parent = outer;
+    }
+    if (!parent) continue;
+    const path = new THREE.Path();
+    writeLoop(path, hole.pts, false);
+    parent.shape.holes.push(path);
+  }
+
+  return outers.map((outer) => outer.shape);
 }
 
 function extrudeExactHeight(
