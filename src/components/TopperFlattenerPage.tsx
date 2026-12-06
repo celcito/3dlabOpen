@@ -201,8 +201,9 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090d16);
-    scene.fog = new THREE.FogExp2(0x090d16, 0.0014);
+    // Fundo claro alinhado a --workbench-viewport (#F1F3ED)
+    scene.background = new THREE.Color(0xf1f3ed);
+    scene.fog = new THREE.FogExp2(0xf1f3ed, 0.0014);
     sceneRef.current = scene;
 
     // Studio IBL environment
@@ -255,7 +256,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
     const bedGroup = new THREE.Group();
     const bedGeo = new THREE.PlaneGeometry(240, 240);
     const bedMat = new THREE.MeshStandardMaterial({
-      color: 0x131926,
+      color: 0xffffff,
       roughness: 0.85,
       metalness: 0.08,
     });
@@ -264,7 +265,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
     bedMesh.position.z = -0.05;
     bedGroup.add(bedMesh);
 
-    const grid = new THREE.GridHelper(240, 24, 0x38bdf8, 0x1e293b);
+    const grid = new THREE.GridHelper(240, 24, 0x632ce5, 0xcac3d8);
     grid.rotation.x = Math.PI / 2;
     grid.position.z = 0.02;
     bedGroup.add(grid);
