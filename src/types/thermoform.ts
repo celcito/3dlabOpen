@@ -1,3 +1,6 @@
+/** Preenchimento das placas planas: maciço, grade quadrada ou furos redondos. */
+export type ThermoformFillStyle = 'solid' | 'grid' | 'holes';
+
 export interface ThermoformConfig {
   /** Preset ativo (usado quando `svgPathData` é null). */
   preset: ThermoformPresetId;
@@ -36,6 +39,15 @@ export interface ThermoformConfig {
   clipGap: number;
   /** Encaixes: espessura da barra (mm). */
   clipThickness: number;
+
+  /** Mold: preenchimento da laje base (o domo continua maciço). */
+  moldFill: ThermoformFillStyle;
+  /** Folha: preenchimento do piso (o aro continua maciço). */
+  folhaFill: ThermoformFillStyle;
+  /** Grade/furos: passo entre células (mm). */
+  gridPitch: number;
+  /** Grade/furos: largura da barra entre células (mm). */
+  gridBar: number;
 
   /** Toggles por peça. */
   parts: ThermoformPartsToggle;

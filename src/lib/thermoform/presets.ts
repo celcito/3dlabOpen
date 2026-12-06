@@ -2,6 +2,10 @@ import type { ThermoformConfig, ThermoformPresetId } from '../../types/thermofor
 
 export const SIZE_MIN = 40;
 export const SIZE_MAX = 200;
+export const GRID_PITCH_MIN = 3;
+export const GRID_PITCH_MAX = 15;
+export const GRID_BAR_MIN = 0.8;
+export const GRID_BAR_MAX = 4;
 export const SIZE_DEFAULT = 100;
 
 export const BASE_THICKNESS_MIN = 2;
@@ -132,6 +136,10 @@ export const DEFAULT_THERMOFORM_CONFIG: ThermoformConfig = {
   clipWidth: 5.2,
   clipGap: 6,
   clipThickness: 1.4,
+  moldFill: 'solid',
+  folhaFill: 'grid',
+  gridPitch: 6,
+  gridBar: 1.6,
   parts: { mold: true, press: true, folha: true, encaixe: true, cabo: true },
   moldColor: '#111827',
   pressColor: '#FBBF24',

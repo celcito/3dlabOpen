@@ -1,4 +1,4 @@
-import type { ThermoformConfig, ThermoformPresetId } from '../../types/thermoform';
+import type { ThermoformConfig, ThermoformFillStyle, ThermoformPresetId } from '../../types/thermoform';
 import {
   BASE_THICKNESS_MAX,
   BASE_THICKNESS_MIN,
@@ -19,6 +19,10 @@ import {
   FLANGE_THICKNESS_MIN,
   FLOOR_THICKNESS_MAX,
   FLOOR_THICKNESS_MIN,
+  GRID_BAR_MAX,
+  GRID_BAR_MIN,
+  GRID_PITCH_MAX,
+  GRID_PITCH_MIN,
   RIM_HEIGHT_MAX,
   RIM_HEIGHT_MIN,
   RIM_WIDTH_MAX,
@@ -42,6 +46,10 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 
 function isColor(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.startsWith('#') ? value : fallback;
+}
+
+function isFill(value: unknown, fallback: ThermoformFillStyle): ThermoformFillStyle {
+  return value === 'solid' || value === 'grid' || value === 'holes' ? value : fallback;
 }
 
 function isBool(value: unknown, fallback: boolean): boolean {
@@ -78,6 +86,10 @@ export function loadSavedThermoformConfig(): ThermoformConfig {
       clipWidth: clamp(parsed.clipWidth, CLIP_WIDTH_MIN, CLIP_WIDTH_MAX, def.clipWidth),
       clipGap: clamp(parsed.clipGap, CLIP_GAP_MIN, CLIP_GAP_MAX, def.clipGap),
       clipThickness: clamp(parsed.clipThickness, CLIP_THICKNESS_MIN, CLIP_THICKNESS_MAX, def.clipThickness),
+      moldFill: isFill(parsed.moldFill, def.moldFill),
+      folhaFill: isFill(parsed.folhaFill, def.folhaFill),
+      gridPitch: clamp(parsed.gridPitch, GRID_PITCH_MIN, GRID_PITCH_MAX, def.gridPitch),
+      gridBar: clamp(parsed.gridBar, GRID_BAR_MIN, GRID_BAR_MAX, def.gridBar),
       parts: {
         mold: isBool(parsed.parts?.mold, def.parts.mold),
         press: isBool(parsed.parts?.press, def.parts.press),
