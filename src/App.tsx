@@ -1,6 +1,6 @@
-import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
-import { Brush, Cuboid, BoxSelect, Calculator, Megaphone, Sparkles, Scissors, ArrowRightLeft, QrCode, Palette, Gamepad2, Baseline, Waves, UserCircle2, Box, Flower, Image, ImagePlus, Layers, Camera, Settings, HelpCircle, Headset, MonitorPlay, Keyboard, Settings2, CircleDot, WrapText, Nut, Paperclip, Puzzle, Cake, Pencil, PenTool, PenLine, Type, BookOpen, KeyRound, FileSearch, Award, NotebookPen, Shapes } from "lucide-react";
+import { Brush, Cuboid, BoxSelect, Calculator, Megaphone, Sparkles, Scissors, ArrowRightLeft, QrCode, Palette, Gamepad2, Baseline, Waves, UserCircle2, Box, Flower, Image, ImagePlus, Layers, Camera, Settings, HelpCircle, Headset, MonitorPlay, Keyboard, Settings2, CircleDot, WrapText, Nut, Paperclip, Puzzle, Cake, Pencil, PenTool, PenLine, Type, BookOpen, KeyRound, FileSearch, Award, NotebookPen, Shapes, Minimize2 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { M2crLogo } from "@/components/M2crLogo";
 import Viewer3D from "./pages/Viewer3D";
@@ -51,6 +51,9 @@ const MedalCreator = lazy(() => import("./pages/MedalCreator"));
 const ThreeMfAnalyzer = lazy(() => import("./pages/ThreeMfAnalyzer"));
 const PencilPersonalizer = lazy(() => import("./pages/PencilPersonalizer"));
 const LowPolyMaker = lazy(() => import("./pages/LowPolyMaker"));
+const TopperFlattenerPage = lazy(() =>
+  import("./components/TopperFlattenerPage").then((m) => ({ default: m.TopperFlattenerPage }))
+);
 
 const NAV_ITEMS = [
   { to: "/split-3mf", icon: Scissors, label: "Split 3MF", description: "Import & split multi-color 3MF" },
@@ -78,6 +81,7 @@ const NAV_ITEMS = [
   { to: "/clip-maker", icon: Paperclip, label: "Clip Maker", description: "Clipes Decorativos 3D" },
   { to: "/low-poly-maker", icon: Box, label: "Low Poly 3D", description: "Modelos Multifacetados" },
   { to: "/cake-topper", icon: Cake, label: "Criador de Topo de Bolo", description: "Topper 3D Personalizado" },
+  { to: "/achatar-topo", icon: Minimize2, label: "Achatar 3D", description: "STL/3MF achatado para topo de bolo" },
   { to: "/puzzle-generator", icon: Puzzle, label: "Puzzle Generator", description: "Quebra-Cabeça Paramétrico" },
   { to: "/design-editor", icon: Palette, label: "Editor de Design", description: "Criação de Layouts" },
   { to: "/qr-generator", icon: QrCode, label: "QR Generator", description: "QR Code para Placas" },
@@ -215,6 +219,12 @@ function LoadingScreen() {
   );
 }
 
+/** A página do achatador tem o próprio botão de voltar: leva ao painel. */
+function TopperFlattenerRoute() {
+  const navigate = useNavigate();
+  return <TopperFlattenerPage onBack={() => navigate("/")} />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -266,6 +276,7 @@ export default function App() {
           <Route path="/clip-maker" element={<ClipMaker />} />
           <Route path="/low-poly-maker" element={<LowPolyMaker />} />
           <Route path="/cake-topper" element={<CakeTopperCreator />} />
+          <Route path="/achatar-topo" element={<TopperFlattenerRoute />} />
           <Route path="/puzzle-generator" element={<PuzzleGenerator />} />
         </Routes>
       </Layout>

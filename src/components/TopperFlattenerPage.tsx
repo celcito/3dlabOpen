@@ -43,7 +43,7 @@ import {
 } from '../utils/model3DLoader';
 
 interface TopperFlattenerPageProps {
-  onBackToCutters: () => void;
+  onBack: () => void;
   initialFile?: File | null;
 }
 
@@ -83,7 +83,7 @@ const DEFAULT_CONFIG: TopperFlattenConfig = {
 };
 
 export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
-  onBackToCutters,
+  onBack,
   initialFile,
 }) => {
   const [modelName, setModelName] = useState<string>('Coroa_Real_3D');
@@ -639,52 +639,52 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="flex flex-col h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans relative"
+      className="flex flex-col h-screen w-full bg-[var(--workbench-page)] text-[var(--workbench-text)] overflow-hidden font-sans relative"
     >
       {/* Drag & Drop Overlay */}
       {isDraggingFile && (
-        <div className="absolute inset-4 bg-slate-950/92 z-50 flex flex-col items-center justify-center p-6 border-2 border-dashed border-amber-400 rounded-2xl pointer-events-none shadow-2xl">
-          <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-400/40 mb-3">
-            <FileUp className="w-10 h-10 text-amber-300" />
+        <div className="absolute inset-4 bg-[var(--workbench-page)]/95 z-50 flex flex-col items-center justify-center p-6 border-2 border-dashed border-[#632CE5] rounded-2xl pointer-events-none shadow-2xl">
+          <div className="p-4 rounded-2xl bg-[#632CE5]/10 border border-[#632CE5]/40 mb-3">
+            <FileUp className="w-10 h-10 text-[#632CE5]" />
           </div>
           <h3 className="text-lg font-bold text-white mb-1">
             Solte seu arquivo .STL, .3MF ou .OBJ aqui
           </h3>
-          <p className="text-xs text-slate-300 text-center max-w-md">
+          <p className="text-xs text-[var(--on-surface-variant)] text-center max-w-md">
             O modelo 3D será achatado automaticamente para impressão de topo de bolo com fundo plano e haste opcional.
           </p>
         </div>
       )}
 
       {/* Top Header */}
-      <header className="h-14 border-b border-slate-800 bg-slate-900 px-4 lg:px-6 flex items-center justify-between z-20 shrink-0">
+      <header className="h-14 border-b border-[var(--surface-container-high)] bg-[var(--workbench-panel)] px-4 lg:px-6 flex items-center justify-between z-20 shrink-0">
         <div className="flex items-center gap-3">
           <button
-            onClick={onBackToCutters}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer border border-slate-700"
+            onClick={onBack}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-container-high)] hover:bg-[var(--surface-container-high)] text-[var(--workbench-text)] hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer border border-[var(--surface-container-high)]"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Voltar aos Cortadores</span>
+            <span>Voltar ao painel</span>
           </button>
 
-          <div className="h-5 w-px bg-slate-800 hidden sm:block" />
+          <div className="h-5 w-px bg-[var(--surface-container-high)] hidden sm:block" />
 
           <div className="flex items-center gap-2">
-            <Minimize2 className="w-4 h-4 text-amber-400" />
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100">
+            <Minimize2 className="w-4 h-4 text-[#632CE5]" />
+            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--workbench-text)]">
               Achatar 3D · Topos de Bolo
             </h1>
           </div>
         </div>
 
         {/* View Switcher */}
-        <div className="hidden md:flex items-center p-1 bg-slate-950 border border-slate-800 rounded-lg text-xs">
+        <div className="hidden md:flex items-center p-1 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-lg text-xs">
           <button
             onClick={() => setViewMode('flattened')}
             className={`px-3 py-1 rounded transition-colors cursor-pointer ${
               viewMode === 'flattened'
-                ? 'bg-slate-800 text-amber-400 font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-container-high)] text-[#632CE5] font-semibold'
+                : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
             }`}
           >
             Topo Achatado
@@ -693,8 +693,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             onClick={() => setViewMode('compare')}
             className={`px-3 py-1 rounded transition-colors cursor-pointer ${
               viewMode === 'compare'
-                ? 'bg-slate-800 text-amber-400 font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-container-high)] text-[#632CE5] font-semibold'
+                : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
             }`}
           >
             Antes vs Depois
@@ -703,8 +703,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             onClick={() => setViewMode('original')}
             className={`px-3 py-1 rounded transition-colors cursor-pointer ${
               viewMode === 'original'
-                ? 'bg-slate-800 text-amber-400 font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-container-high)] text-[#632CE5] font-semibold'
+                : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
             }`}
           >
             Modelo Original
@@ -713,8 +713,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
         {/* Export Actions */}
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer">
-            <Upload className="w-3.5 h-3.5 text-amber-400" />
+          <label className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-container-high)] hover:bg-[var(--surface-container-high)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] hover:text-[#632CE5] rounded-lg text-xs font-semibold transition-colors cursor-pointer">
+            <Upload className="w-3.5 h-3.5 text-[#632CE5]" />
             <span className="hidden sm:inline">Abrir STL / 3MF</span>
             <span className="sm:hidden">Abrir 3D</span>
             <input
@@ -728,7 +728,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
           <button
             onClick={handleExport3MF}
             disabled={!topperResult || isExporting}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 hover:text-amber-200 font-semibold text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-container-high)] hover:bg-[var(--surface-container-high)] border border-[#632CE5]/40 text-[#632CE5] hover:text-[#632CE5] font-semibold text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             title="Exporta .3MF com Base e Relevo separados para impressão multicolor"
           >
             <Download className="w-3.5 h-3.5" />
@@ -738,7 +738,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
           <button
             onClick={handleExportSTL}
             disabled={!topperResult || isExporting}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs rounded-lg shadow-md transition-all whitespace-nowrap cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-bold text-xs rounded-lg shadow-md transition-all whitespace-nowrap cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Baixar .STL</span>
@@ -748,14 +748,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
       {/* Inline Error Banner */}
       {errorMsg && (
-        <div className="bg-rose-950/90 border-b border-rose-500/40 px-4 py-2 flex items-center justify-between text-xs text-rose-200 z-30">
+        <div className="bg-[#FEE2E2] border-b border-[#FCA5A5] px-4 py-2 flex items-center justify-between text-xs text-[#991B1B] z-30">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[#991B1B] shrink-0" />
             <span>{errorMsg}</span>
           </div>
           <button
             onClick={() => setErrorMsg(null)}
-            className="p-1 text-rose-300 hover:text-white cursor-pointer"
+            className="p-1 text-[#991B1B] hover:text-[#7F1D1D] cursor-pointer"
             aria-label="Fechar aviso"
           >
             <X className="w-3.5 h-3.5" />
@@ -766,14 +766,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
       {/* Main Split Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Left/Center 3D Viewport */}
-        <div className="flex-1 relative h-[48vh] lg:h-full bg-slate-950">
+        <div className="flex-1 relative h-[48vh] lg:h-full bg-[var(--workbench-page)]">
           {webglError ? (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-950">
-              <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
-              <h2 className="text-sm font-bold text-slate-100 mb-1">
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[var(--workbench-page)]">
+              <AlertCircle className="w-10 h-10 text-[#632CE5] mb-3" />
+              <h2 className="text-sm font-bold text-[var(--workbench-text)] mb-1">
                 Visualizador 3D indisponível neste navegador
               </h2>
-              <p className="text-xs text-slate-400 max-w-sm">
+              <p className="text-xs text-[var(--on-surface-variant)] max-w-sm">
                 O processamento de geometria continua ativo: você ainda pode ajustar os parâmetros à direita e baixar o arquivo .STL ou .3MF.
               </p>
             </div>
@@ -782,9 +782,9 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
           )}
 
           {isProcessing && (
-            <div className="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center gap-3 z-20 pointer-events-none">
-              <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs font-medium text-amber-200">
+            <div className="absolute inset-0 bg-[var(--workbench-page)]/90 flex flex-col items-center justify-center gap-3 z-20 pointer-events-none">
+              <div className="w-8 h-8 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs font-medium text-[#632CE5]">
                 Processando malha 3D e achatamento...
               </p>
             </div>
@@ -792,23 +792,23 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
           {/* Top-Left Camera & Upload Controls */}
           <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2 z-10">
-            <div className="flex items-center gap-1 bg-slate-900/95 border border-slate-800 rounded-lg p-1 text-[11px] shadow-lg">
-              <Eye className="w-3.5 h-3.5 text-slate-400 ml-1 mr-0.5" />
+            <div className="flex items-center gap-1 bg-[var(--workbench-panel)]/95 border border-[var(--surface-container-high)] rounded-lg p-1 text-[11px] shadow-lg">
+              <Eye className="w-3.5 h-3.5 text-[var(--on-surface-variant)] ml-1 mr-0.5" />
               <button
                 onClick={() => setCameraPreset('iso')}
-                className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-200 cursor-pointer"
+                className="px-2 py-0.5 rounded hover:bg-[var(--surface-container-high)] text-[var(--workbench-text)] cursor-pointer"
               >
                 Perspectiva
               </button>
               <button
                 onClick={() => setCameraPreset('top')}
-                className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-200 cursor-pointer"
+                className="px-2 py-0.5 rounded hover:bg-[var(--surface-container-high)] text-[var(--workbench-text)] cursor-pointer"
               >
                 Topo (XY)
               </button>
               <button
                 onClick={() => setCameraPreset('side')}
-                className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-200 cursor-pointer"
+                className="px-2 py-0.5 rounded hover:bg-[var(--surface-container-high)] text-[var(--workbench-text)] cursor-pointer"
               >
                 Perfil (Espessura)
               </button>
@@ -818,8 +818,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
               onClick={() => setWireframeMode((v) => !v)}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] shadow-lg transition-colors cursor-pointer ${
                 wireframeMode
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-semibold'
-                  : 'bg-slate-900/95 border-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-[#632CE5]/15 border-[#632CE5] text-[#632CE5] font-semibold'
+                  : 'bg-[var(--workbench-panel)]/95 border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-white'
               }`}
               title="Inspecionar triângulos da malha 3D"
             >
@@ -828,16 +828,16 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             </button>
 
             {/* Mobile view switcher */}
-            <div className="flex md:hidden items-center bg-slate-900/95 border border-slate-800 rounded-lg p-1 text-[11px]">
+            <div className="flex md:hidden items-center bg-[var(--workbench-panel)]/95 border border-[var(--surface-container-high)] rounded-lg p-1 text-[11px]">
               <button
                 onClick={() => setViewMode('flattened')}
-                className={`px-2 py-0.5 rounded ${viewMode === 'flattened' ? 'bg-slate-800 text-amber-400 font-semibold' : 'text-slate-400'}`}
+                className={`px-2 py-0.5 rounded ${viewMode === 'flattened' ? 'bg-[var(--surface-container-high)] text-[#632CE5] font-semibold' : 'text-[var(--on-surface-variant)]'}`}
               >
                 Achatado
               </button>
               <button
                 onClick={() => setViewMode('compare')}
-                className={`px-2 py-0.5 rounded ${viewMode === 'compare' ? 'bg-slate-800 text-amber-400 font-semibold' : 'text-slate-400'}`}
+                className={`px-2 py-0.5 rounded ${viewMode === 'compare' ? 'bg-[var(--surface-container-high)] text-[#632CE5] font-semibold' : 'text-[var(--on-surface-variant)]'}`}
               >
                 Comparar
               </button>
@@ -846,18 +846,18 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
           {/* Bottom-Left Compact Telemetry Readout (unboxed clean tabular numbers) */}
           {est && (
-            <div className="absolute bottom-3 left-3 right-3 sm:right-auto bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5 z-10 shadow-xl flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            <div className="absolute bottom-3 left-3 right-3 sm:right-auto bg-[var(--workbench-panel)]/95 border border-[var(--surface-container-high)] rounded-xl px-3.5 py-2.5 z-10 shadow-xl flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
               <div>
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--on-surface-variant)] block">
                   Original (Z)
                 </span>
-                <span className="font-mono tabular-nums text-slate-300 font-medium">
+                <span className="font-mono tabular-nums text-[var(--on-surface-variant)] font-medium">
                   {est.originalDepthMm} mm
                 </span>
               </div>
-              <div className="text-slate-600">→</div>
+              <div className="text-[var(--outline)]">→</div>
               <div>
-                <span className="text-[10px] uppercase tracking-wider text-amber-400 block">
+                <span className="text-[10px] uppercase tracking-wider text-[#632CE5] block">
                   Topo Final (X × Y × Z)
                 </span>
                 <span className="font-mono tabular-nums text-white font-bold">
@@ -870,7 +870,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                 </div>
               )}
               {est.swapHeightMm !== null && (
-                <div className="border-l border-slate-800 pl-4">
+                <div className="border-l border-[var(--surface-container-high)] pl-4">
                   <span className="text-[10px] uppercase tracking-wider text-cyan-400 block">
                     Troca de Cor (Z)
                   </span>
@@ -884,12 +884,12 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
           {/* Bottom-Right Print Estimates */}
           {est && (
-            <div className="absolute bottom-3 right-3 hidden xl:flex items-center gap-3 px-3 py-2 bg-slate-950/90 border border-slate-800 rounded-xl text-[11px] text-slate-300 font-mono tabular-nums shadow-xl z-10">
+            <div className="absolute bottom-3 right-3 hidden xl:flex items-center gap-3 px-3 py-2 bg-[var(--workbench-panel)]/95 border border-[var(--surface-container-high)] rounded-xl text-[11px] text-[var(--on-surface-variant)] font-mono tabular-nums shadow-xl z-10">
               <span className="flex items-center gap-1.5">
-                <Scale className="w-3.5 h-3.5 text-amber-400" />
+                <Scale className="w-3.5 h-3.5 text-[#632CE5]" />
                 {est.weightGrams}g ({est.filamentMeters}m)
               </span>
-              <span className="text-slate-700">|</span>
+              <span className="text-[var(--outline)]">|</span>
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-cyan-400" />
                 ~{est.printTimeMinutes} min
@@ -899,14 +899,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
         </div>
 
         {/* Right Controls Sidebar */}
-        <aside className="w-full lg:w-[410px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col h-[52vh] lg:h-full z-10 shrink-0">
-          <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <aside className="w-full lg:w-[410px] bg-[var(--workbench-panel)] border-t lg:border-t-0 lg:border-l border-[var(--surface-container-high)] flex flex-col h-[52vh] lg:h-full z-10 shrink-0">
+          <div className="px-4 py-3 border-b border-[var(--surface-container-high)] flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
-                <Sliders className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-bold text-[var(--workbench-text)] flex items-center gap-1.5">
+                <Sliders className="w-4 h-4 text-[#632CE5]" />
                 <span>Configurar Topo Achatado</span>
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--on-surface-variant)]">
                 Suba .STL ou .3MF e achate para impressão plana na mesa
               </p>
             </div>
@@ -916,19 +916,19 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             {/* 1. Upload .STL / .3MF */}
             <div className="space-y-2">
               {isCustomUpload && uploadedFileInfo ? (
-                <div className="p-3 bg-slate-950 border border-amber-500/40 rounded-xl space-y-2">
+                <div className="p-3 bg-[var(--workbench-page)] border border-[#632CE5]/40 rounded-xl space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-100 truncate">{uploadedFileInfo.name}</p>
-                        <p className="text-[10px] text-amber-300 font-mono tabular-nums">
+                        <p className="font-bold text-[var(--workbench-text)] truncate">{uploadedFileInfo.name}</p>
+                        <p className="text-[10px] text-[#632CE5] font-mono tabular-nums">
                           {uploadedFileInfo.format} · {uploadedFileInfo.sizeFormatted} ·{' '}
                           {uploadedFileInfo.triangles.toLocaleString()} faces
                         </p>
                       </div>
                     </div>
-                    <label className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded text-[11px] font-medium border border-slate-700 cursor-pointer shrink-0">
+                    <label className="px-2.5 py-1 bg-[var(--surface-container-high)] hover:bg-[var(--surface-container-high)] text-[#632CE5] rounded text-[11px] font-medium border border-[var(--surface-container-high)] cursor-pointer shrink-0">
                       Trocar
                       <input
                         type="file"
@@ -940,17 +940,17 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                   </div>
                 </div>
               ) : (
-                <label className="group block p-3.5 bg-slate-950 border-2 border-dashed border-amber-500/40 hover:border-amber-400 rounded-xl cursor-pointer transition-colors">
+                <label className="group block p-3.5 bg-[var(--workbench-page)] border-2 border-dashed border-[#632CE5]/40 hover:border-[#632CE5] rounded-xl cursor-pointer transition-colors">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-lg bg-amber-500/15 text-amber-400 shrink-0">
+                    <div className="p-2.5 rounded-lg bg-[#632CE5]/10 text-[#632CE5] shrink-0">
                       <Upload className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="font-bold text-slate-100">
-                        Enviar arquivo <span className="text-amber-400 font-mono">.STL</span> ou{' '}
-                        <span className="text-amber-400 font-mono">.3MF</span>
+                      <p className="font-bold text-[var(--workbench-text)]">
+                        Enviar arquivo <span className="text-[#632CE5] font-mono">.STL</span> ou{' '}
+                        <span className="text-[#632CE5] font-mono">.3MF</span>
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-[var(--on-surface-variant)] mt-0.5">
                         Ou arraste seu modelo 3D para achatar na hora
                       </p>
                     </div>
@@ -966,7 +966,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
               {/* Built-in 3D Samples */}
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-                <span className="text-[10px] text-slate-400 shrink-0">Exemplos 3D:</span>
+                <span className="text-[10px] text-[var(--on-surface-variant)] shrink-0">Exemplos 3D:</span>
                 {(
                   [
                     { key: 'crown', label: 'Coroa' },
@@ -981,8 +981,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onClick={() => handleSelectSample(s.key, s.label)}
                     className={`px-2.5 py-1 rounded-md border text-[11px] shrink-0 cursor-pointer transition-colors ${
                       !isCustomUpload && activeSample === s.key
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-300 font-semibold'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5] font-semibold'
+                        : 'bg-[var(--workbench-page)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                   >
                     {s.label}
@@ -993,63 +993,63 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
             {/* 2. Quick Profiles */}
             <div className="space-y-1.5">
-              <label className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+              <label className="font-semibold text-[var(--workbench-text)] flex items-center gap-1.5">
+                <Wand2 className="w-3.5 h-3.5 text-[#632CE5]" />
                 <span>Perfis Rápidos de Topo de Bolo:</span>
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => applyQuickProfile('classic')}
-                  className="p-2 rounded-lg border border-slate-800 bg-slate-950 hover:border-amber-500/50 text-left cursor-pointer transition-colors"
+                  className="p-2 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-page)] hover:border-[#632CE5]/50 text-left cursor-pointer transition-colors"
                 >
-                  <div className="font-semibold text-slate-100">Contorno + Palito</div>
-                  <div className="text-[10px] text-slate-400">Placa 2 cores super resistente</div>
+                  <div className="font-semibold text-[var(--workbench-text)]">Contorno + Palito</div>
+                  <div className="text-[10px] text-[var(--on-surface-variant)]">Placa 2 cores super resistente</div>
                 </button>
                 <button
                   onClick={() => applyQuickProfile('slim')}
-                  className="p-2 rounded-lg border border-slate-800 bg-slate-950 hover:border-amber-500/50 text-left cursor-pointer transition-colors"
+                  className="p-2 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-page)] hover:border-[#632CE5]/50 text-left cursor-pointer transition-colors"
                 >
-                  <div className="font-semibold text-slate-100">Relevo Puro Fino</div>
-                  <div className="text-[10px] text-slate-400">Sem placa de fundo, verso liso</div>
+                  <div className="font-semibold text-[var(--workbench-text)]">Relevo Puro Fino</div>
+                  <div className="text-[10px] text-[var(--on-surface-variant)]">Sem placa de fundo, verso liso</div>
                 </button>
                 <button
                   onClick={() => applyQuickProfile('medallion')}
-                  className="p-2 rounded-lg border border-slate-800 bg-slate-950 hover:border-amber-500/50 text-left cursor-pointer transition-colors"
+                  className="p-2 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-page)] hover:border-[#632CE5]/50 text-left cursor-pointer transition-colors"
                 >
-                  <div className="font-semibold text-slate-100">Medalhão Redondo</div>
-                  <div className="text-[10px] text-slate-400">Disco de apoio para festas</div>
+                  <div className="font-semibold text-[var(--workbench-text)]">Medalhão Redondo</div>
+                  <div className="text-[10px] text-[var(--on-surface-variant)]">Disco de apoio para festas</div>
                 </button>
                 <button
                   onClick={() => applyQuickProfile('silhouette')}
-                  className="p-2 rounded-lg border border-slate-800 bg-slate-950 hover:border-amber-500/50 text-left cursor-pointer transition-colors"
+                  className="p-2 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-page)] hover:border-[#632CE5]/50 text-left cursor-pointer transition-colors"
                 >
-                  <div className="font-semibold text-slate-100">Silhueta 100% Plana</div>
-                  <div className="text-[10px] text-slate-400">Recorte liso sem relevo</div>
+                  <div className="font-semibold text-[var(--workbench-text)]">Silhueta 100% Plana</div>
+                  <div className="text-[10px] text-[var(--on-surface-variant)]">Recorte liso sem relevo</div>
                 </button>
               </div>
             </div>
 
             {/* 3. Orientation & Scale */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+            <div className="p-3 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-xl space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-200">Face Frontal (Lado para Cima)</span>
+                <span className="font-semibold text-[var(--workbench-text)]">Face Frontal (Lado para Cima)</span>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() =>
                       setConfig((p) => ({ ...p, rotationZDeg: (p.rotationZDeg + 90) % 360 }))
                     }
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 flex items-center gap-1 cursor-pointer"
+                    className="px-2 py-1 rounded bg-[var(--workbench-panel)] hover:bg-[var(--surface-container-high)] border border-[var(--surface-container-high)] text-[11px] text-[var(--on-surface-variant)] flex items-center gap-1 cursor-pointer"
                     title="Girar 90 graus no plano da mesa"
                   >
-                    <RotateCw className="w-3 h-3 text-amber-400" />
+                    <RotateCw className="w-3 h-3 text-[#632CE5]" />
                     <span>{config.rotationZDeg}°</span>
                   </button>
                   <button
                     onClick={() => setConfig((p) => ({ ...p, mirrorX: !p.mirrorX }))}
                     className={`p-1.5 rounded border cursor-pointer ${
                       config.mirrorX
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#632CE5]/15 border-[#632CE5] text-[#632CE5]'
+                        : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                     title="Espelhar horizontalmente"
                   >
@@ -1074,8 +1074,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onClick={() => setConfig((p) => ({ ...p, projectionAxis: ax.id }))}
                     className={`py-1 px-2 rounded border text-[11px] cursor-pointer transition-colors ${
                       config.projectionAxis === ax.id
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-semibold'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#632CE5]/15 border-[#632CE5] text-[#632CE5] font-semibold'
+                        : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                   >
                     {ax.label}
@@ -1086,8 +1086,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
               {/* Target Size XY */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-slate-300">Tamanho do Topo (Largura/Altura máx.)</span>
-                  <span className="font-mono tabular-nums text-amber-400 font-bold">
+                  <span className="text-[var(--on-surface-variant)]">Tamanho do Topo (Largura/Altura máx.)</span>
+                  <span className="font-mono tabular-nums text-[#632CE5] font-bold">
                     {config.scaleMode === 'original_xy' ? '1:1 CAD' : `${config.targetSizeMm} mm`}
                   </span>
                 </div>
@@ -1104,7 +1104,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                       targetSizeMm: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-amber-500 cursor-pointer"
+                  className="w-full accent-[#632CE5] cursor-pointer"
                 />
                 <div className="flex items-center justify-between gap-1 pt-1">
                   {[60, 80, 95, 120, 150].map((sz) => (
@@ -1115,8 +1115,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                       }
                       className={`flex-1 py-0.5 rounded text-[10px] font-mono cursor-pointer ${
                         config.scaleMode !== 'original_xy' && config.targetSizeMm === sz
-                          ? 'bg-amber-500 text-slate-950 font-bold'
-                          : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#632CE5] text-[var(--on-primary)] font-bold'
+                          : 'bg-[var(--workbench-panel)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                       }`}
                     >
                       {sz}mm
@@ -1126,8 +1126,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onClick={() => setConfig((p) => ({ ...p, scaleMode: 'original_xy' }))}
                     className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer ${
                       config.scaleMode === 'original_xy'
-                        ? 'bg-amber-500 text-slate-950 font-bold'
-                        : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#632CE5] text-[var(--on-primary)] font-bold'
+                        : 'bg-[var(--workbench-panel)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                   >
                     1:1
@@ -1137,8 +1137,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             </div>
 
             {/* 4. Flattening Strategy & Thickness */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
-              <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+            <div className="p-3 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-xl space-y-3">
+              <div className="font-semibold text-[#632CE5] flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5" />
                 <span>Modo e Espessura do Achatamento</span>
               </div>
@@ -1156,15 +1156,15 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onClick={() => setConfig((p) => ({ ...p, flattenMode: m.id }))}
                     className={`py-1.5 px-1.5 rounded-lg border text-[11px] leading-tight cursor-pointer transition-colors ${
                       config.flattenMode === m.id
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-200 font-semibold'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#632CE5]/15 border-[#632CE5] text-[#632CE5] font-semibold'
+                        : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                   >
                     {m.label}
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-400 leading-snug">
+              <p className="text-[10px] text-[var(--on-surface-variant)] leading-snug">
                 {config.flattenMode === 'proportional'
                   ? 'Mantém 100% dos triângulos e detalhes originais do STL/3MF sem pixelização, com opção de corte plano traseiro.'
                   : config.flattenMode === 'bas_relief'
@@ -1174,8 +1174,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-slate-300">Espessura Final (Z)</span>
-                  <span className="font-mono tabular-nums text-amber-400 font-bold">
+                  <span className="text-[var(--on-surface-variant)]">Espessura Final (Z)</span>
+                  <span className="font-mono tabular-nums text-[#632CE5] font-bold">
                     {config.targetThicknessMm.toFixed(1)} mm
                   </span>
                 </div>
@@ -1188,9 +1188,9 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                   onChange={(e) =>
                     setConfig((p) => ({ ...p, targetThicknessMm: Number(e.target.value) }))
                   }
-                  className="w-full accent-amber-500 cursor-pointer"
+                  className="w-full accent-[#632CE5] cursor-pointer"
                 />
-                <span className="text-[10px] text-slate-500 block">
+                <span className="text-[10px] text-[var(--outline)] block">
                   4.0 a 7.0 mm preserva proporções e nitidez com peso leve para o bolo.
                 </span>
               </div>
@@ -1198,8 +1198,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
               {config.flattenMode === 'proportional' && (
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-slate-300">Corte Plano Traseiro (Verso Liso)</span>
-                    <span className="font-mono tabular-nums text-amber-400 font-semibold">
+                    <span className="text-[var(--on-surface-variant)]">Corte Plano Traseiro (Verso Liso)</span>
+                    <span className="font-mono tabular-nums text-[#632CE5] font-semibold">
                       {Math.round(config.flatBackCutRatio * 100)}%
                     </span>
                   </div>
@@ -1212,9 +1212,9 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onChange={(e) =>
                       setConfig((p) => ({ ...p, flatBackCutRatio: Number(e.target.value) }))
                     }
-                    className="w-full accent-amber-500 cursor-pointer"
+                    className="w-full accent-[#632CE5] cursor-pointer"
                   />
-                  <span className="text-[10px] text-slate-500 block">
+                  <span className="text-[10px] text-[var(--outline)] block">
                     0% mantém a malha inteira achatada; 35–50% fatia as costas para colar reto na mesa.
                   </span>
                 </div>
@@ -1223,8 +1223,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
               {config.flattenMode !== 'flat_silhouette' && (
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-slate-300">Curva de Profundidade</span>
-                    <span className="font-mono tabular-nums text-amber-400 font-semibold">
+                    <span className="text-[var(--on-surface-variant)]">Curva de Profundidade</span>
+                    <span className="font-mono tabular-nums text-[#632CE5] font-semibold">
                       {config.reliefContrast.toFixed(2)}×{Math.abs(config.reliefContrast - 1) < 0.03 ? ' (Linear)' : ''}
                     </span>
                   </div>
@@ -1237,14 +1237,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     onChange={(e) =>
                       setConfig((p) => ({ ...p, reliefContrast: Number(e.target.value) }))
                     }
-                    className="w-full accent-amber-500 cursor-pointer"
+                    className="w-full accent-[#632CE5] cursor-pointer"
                   />
                 </div>
               )}
             </div>
 
             {/* 5. Backing Plate (Base de Contorno / 2 Cores) */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+            <div className="p-3 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-xl space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-cyan-300 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -1267,7 +1267,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                     className={`py-1.5 px-1 rounded-lg border text-[11px] cursor-pointer transition-colors ${
                       config.backingMode === b.id
                         ? 'bg-cyan-500/20 border-cyan-500 text-cyan-200 font-semibold'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)]'
                     }`}
                   >
                     {b.label}
@@ -1279,7 +1279,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                 <div className="space-y-2.5 pt-1">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-slate-300">Espessura da Base</span>
+                      <span className="text-[var(--on-surface-variant)]">Espessura da Base</span>
                       <span className="font-mono tabular-nums text-cyan-400 font-semibold">
                         {config.backingThicknessMm.toFixed(1)} mm
                       </span>
@@ -1299,7 +1299,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-slate-300">Margem / Borda do Contorno</span>
+                      <span className="text-[var(--on-surface-variant)]">Margem / Borda do Contorno</span>
                       <span className="font-mono tabular-nums text-cyan-400 font-semibold">
                         {config.backingMarginMm.toFixed(1)} mm
                       </span>
@@ -1321,13 +1321,13 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             </div>
 
             {/* 6. Cake Topper Pick / Stick ("Haste / Palito para Bolo") */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+            <div className="p-3 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-xl space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-semibold text-slate-100 block">
+                  <span className="font-semibold text-[var(--workbench-text)] block">
                     Haste / Palito para Encaixar no Bolo
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-[var(--on-surface-variant)]">
                     Impresso junto na mesma peça com ponta chanfrada
                   </span>
                 </div>
@@ -1335,14 +1335,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                   type="checkbox"
                   checked={config.pickEnabled}
                   onChange={(e) => setConfig((p) => ({ ...p, pickEnabled: e.target.checked }))}
-                  className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#632CE5] rounded cursor-pointer"
                 />
               </div>
 
               {config.pickEnabled && (
-                <div className="space-y-2.5 pt-1 border-t border-slate-800/80">
+                <div className="space-y-2.5 pt-1 border-t border-[var(--surface-container-high)]">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-300">Quantidade de Hastes</span>
+                    <span className="text-[var(--on-surface-variant)]">Quantidade de Hastes</span>
                     <div className="flex gap-1">
                       {([1, 2] as const).map((cnt) => (
                         <button
@@ -1350,8 +1350,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                           onClick={() => setConfig((p) => ({ ...p, pickCount: cnt }))}
                           className={`px-3 py-1 rounded border text-[11px] cursor-pointer ${
                             config.pickCount === cnt
-                              ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-semibold'
-                              : 'bg-slate-900 border-slate-800 text-slate-400'
+                              ? 'bg-[#632CE5]/15 border-[#632CE5] text-[#632CE5] font-semibold'
+                              : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)]'
                           }`}
                         >
                           {cnt === 1 ? '1 Central' : '2 Paralelas'}
@@ -1362,8 +1362,8 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-slate-300">Comprimento do Palito</span>
-                      <span className="font-mono tabular-nums text-amber-400 font-semibold">
+                      <span className="text-[var(--on-surface-variant)]">Comprimento do Palito</span>
+                      <span className="font-mono tabular-nums text-[#632CE5] font-semibold">
                         {config.pickLengthMm} mm
                       </span>
                     </div>
@@ -1376,15 +1376,15 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                       onChange={(e) =>
                         setConfig((p) => ({ ...p, pickLengthMm: Number(e.target.value) }))
                       }
-                      className="w-full accent-amber-500 cursor-pointer"
+                      className="w-full accent-[#632CE5] cursor-pointer"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-slate-300">Largura</span>
-                        <span className="font-mono tabular-nums text-amber-400">
+                        <span className="text-[var(--on-surface-variant)]">Largura</span>
+                        <span className="font-mono tabular-nums text-[#632CE5]">
                           {config.pickWidthMm}mm
                         </span>
                       </div>
@@ -1397,13 +1397,13 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                         onChange={(e) =>
                           setConfig((p) => ({ ...p, pickWidthMm: Number(e.target.value) }))
                         }
-                        className="w-full accent-amber-500 cursor-pointer"
+                        className="w-full accent-[#632CE5] cursor-pointer"
                       />
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-slate-300">Espessura</span>
-                        <span className="font-mono tabular-nums text-amber-400">
+                        <span className="text-[var(--on-surface-variant)]">Espessura</span>
+                        <span className="font-mono tabular-nums text-[#632CE5]">
                           {config.pickThicknessMm.toFixed(1)}mm
                         </span>
                       </div>
@@ -1416,15 +1416,15 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                         onChange={(e) =>
                           setConfig((p) => ({ ...p, pickThicknessMm: Number(e.target.value) }))
                         }
-                        className="w-full accent-amber-500 cursor-pointer"
+                        className="w-full accent-[#632CE5] cursor-pointer"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-slate-300">Deslocamento Horizontal (X)</span>
-                      <span className="font-mono tabular-nums text-amber-400">
+                      <span className="text-[var(--on-surface-variant)]">Deslocamento Horizontal (X)</span>
+                      <span className="font-mono tabular-nums text-[#632CE5]">
                         {config.pickOffsetXMm > 0 ? `+${config.pickOffsetXMm}` : config.pickOffsetXMm} mm
                       </span>
                     </div>
@@ -1437,7 +1437,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                       onChange={(e) =>
                         setConfig((p) => ({ ...p, pickOffsetXMm: Number(e.target.value) }))
                       }
-                      className="w-full accent-amber-500 cursor-pointer"
+                      className="w-full accent-[#632CE5] cursor-pointer"
                     />
                   </div>
                 </div>
@@ -1445,14 +1445,14 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             </div>
 
             {/* 7. Filament Preview Colors */}
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2.5">
-              <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-amber-400" />
+            <div className="p-3 bg-[var(--workbench-page)] border border-[var(--surface-container-high)] rounded-xl space-y-2.5">
+              <div className="font-semibold text-[var(--workbench-text)] flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-[#632CE5]" />
                 <span>Simulação de Cores de Filamento</span>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] text-slate-400 block">Cor do Relevo Superior:</span>
+                <span className="text-[11px] text-[var(--on-surface-variant)] block">Cor do Relevo Superior:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {TOPPER_COLORS.map((c) => (
                     <button
@@ -1462,7 +1462,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                       className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
                         reliefColorId === c.id
                           ? 'border-white scale-110'
-                          : 'border-slate-700 hover:scale-105'
+                          : 'border-[var(--surface-container-high)] hover:scale-105'
                       }`}
                       style={{ backgroundColor: c.hex }}
                     />
@@ -1472,7 +1472,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
 
               {config.backingMode !== 'none' && (
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[11px] text-slate-400 block">
+                  <span className="text-[11px] text-[var(--on-surface-variant)] block">
                     Cor da Base / Haste (Camada 0 até {config.backingThicknessMm.toFixed(1)}mm):
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1484,7 +1484,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
                         className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
                           baseColorId === c.id
                             ? 'border-cyan-400 scale-110'
-                            : 'border-slate-700 hover:scale-105'
+                            : 'border-[var(--surface-container-high)] hover:scale-105'
                         }`}
                         style={{ backgroundColor: c.hex }}
                       />
@@ -1496,11 +1496,11 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
           </div>
 
           {/* Sticky Export Footer */}
-          <div className="p-3.5 border-t border-slate-800 bg-slate-950 flex gap-2">
+          <div className="p-3.5 border-t border-[var(--surface-container-high)] bg-[var(--workbench-page)] flex gap-2">
             <button
               onClick={handleExportSTL}
               disabled={!topperResult || isExporting}
-              className="flex-1 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="flex-1 py-2.5 bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-bold text-xs rounded-xl shadow-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Exportar .STL</span>
@@ -1508,7 +1508,7 @@ export const TopperFlattenerPage: React.FC<TopperFlattenerPageProps> = ({
             <button
               onClick={handleExport3MF}
               disabled={!topperResult || isExporting}
-              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="flex-1 py-2.5 bg-[var(--surface-container-high)] hover:bg-[var(--surface-container-high)] border border-[#632CE5]/40 text-[#632CE5] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Exportar .3MF</span>
