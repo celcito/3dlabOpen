@@ -80,15 +80,15 @@ export function generateFitScad(config: FitConfig): string {
     );
   } else {
     lines.push(
-      "// 45 deg bevel on the end edges only: the hull of the end faces and the",
-      "// inset rings leaves the side faces planar, exactly like the mesh.",
+      "// 45 deg bevel on the end edges only: the end faces are inset and the rings",
+      "// inboard are full size, leaving the side faces planar, exactly like the mesh.",
       "module chamfered_box(w, d, h, c) {",
       "    if (c > 0) {",
       "        hull() {",
-      "            translate([0, 0, 0.001]) cube([w, d, 0.002], center = true);",
-      "            translate([0, 0, h - 0.001]) cube([w, d, 0.002], center = true);",
-      "            translate([0, 0, c]) cube([max(w - 2 * c, 0.1), max(d - 2 * c, 0.1), 0.002], center = true);",
-      "            translate([0, 0, h - c]) cube([max(w - 2 * c, 0.1), max(d - 2 * c, 0.1), 0.002], center = true);",
+      "            translate([0, 0, 0.001]) cube([max(w - 2 * c, 0.1), max(d - 2 * c, 0.1), 0.002], center = true);",
+      "            translate([0, 0, c]) cube([w, d, 0.002], center = true);",
+      "            translate([0, 0, h - c]) cube([w, d, 0.002], center = true);",
+      "            translate([0, 0, h - 0.001]) cube([max(w - 2 * c, 0.1), max(d - 2 * c, 0.1), 0.002], center = true);",
       "        }",
       "    } else {",
       "        translate([-w / 2, -d / 2, 0]) cube([w, d, h]);",
