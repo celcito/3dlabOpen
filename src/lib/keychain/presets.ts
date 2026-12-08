@@ -12,7 +12,11 @@ export const NAME_LAYER_MIN = 1;
 export const NAME_LAYER_MAX = 3;
 export const NAME_LAYER_STEP_MIN = 0.2;
 export const NAME_LAYER_STEP_MAX = 1.5;
-export const NAME_LINE_SPACING_MIN = 0;
+/** Espaçamento negativo aproxima as letras até elas se encostarem/sobreporem. */
+export const LETTER_SPACING_MIN = -2.5;
+export const LETTER_SPACING_MAX = 2.5;
+/** Negativo empilha as linhas até a tinta de uma encostar na outra. */
+export const NAME_LINE_SPACING_MIN = -6;
 export const NAME_LINE_SPACING_MAX = 12;
 /** Reforço opcional em volta do furo: raio extra do disco, em mm. */
 export const LOOP_BOSS_EXTRA_MM = 1.2;

@@ -2,9 +2,13 @@ import React from 'react';
 import type { KeychainConfig, Model3DDimensions } from '../types/keychain';
 import {
   PENCIL_COLOR_PALETTES,
+  LETTER_SPACING_MAX,
+  LETTER_SPACING_MIN,
   LOOP_BOSS_EXTRA_MM,
   LOOP_GAP_MAX,
   LOOP_WALL_MIN,
+  NAME_LINE_SPACING_MAX,
+  NAME_LINE_SPACING_MIN,
   TAG_SHAPE_OPTIONS,
 } from '../lib/keychain/presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from '../lib/keychain/storage';
@@ -206,8 +210,8 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
         <RangeControl
           label="Espaçamento entre Letras"
           unit="mm"
-          min="0"
-          max="2.5"
+          min={String(LETTER_SPACING_MIN)}
+          max={String(LETTER_SPACING_MAX)}
           step="0.1"
           number={config.letterSpacing}
           onChange={(value) => onChange({ ...config, letterSpacing: value })}
@@ -217,8 +221,8 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           <RangeControl
             label="Espaçamento entre Linhas"
             unit="mm"
-            min="0"
-            max="12"
+            min={String(NAME_LINE_SPACING_MIN)}
+            max={String(NAME_LINE_SPACING_MAX)}
             step="0.1"
             number={config.nameLineSpacing}
             onChange={(value) => onChange({ ...config, nameLineSpacing: value })}

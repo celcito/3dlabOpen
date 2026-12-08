@@ -7,6 +7,8 @@ import {
   LOOP_HOLE_MIN,
   LOOP_WALL_MAX,
   LOOP_WALL_MIN,
+  LETTER_SPACING_MAX,
+  LETTER_SPACING_MIN,
   NAME_LAYER_MAX,
   NAME_LAYER_MIN,
   NAME_LAYER_STEP_MAX,
@@ -88,7 +90,12 @@ export function loadSavedKeychainConfig(): KeychainConfig {
       customFontBase64: typeof parsed.customFontBase64 === 'string' ? parsed.customFontBase64 : undefined,
       customIconUrl: typeof parsed.customIconUrl === 'string' && parsed.customIconUrl ? parsed.customIconUrl : undefined,
       letterHeight: clamp(parsed.letterHeight, 10, 28, def.letterHeight),
-      letterSpacing: clamp(parsed.letterSpacing, 0, 2.5, def.letterSpacing),
+      letterSpacing: clamp(
+        parsed.letterSpacing,
+        LETTER_SPACING_MIN,
+        LETTER_SPACING_MAX,
+        def.letterSpacing
+      ),
       fontWeightScale: clamp(parsed.fontWeightScale, 0.5, 2.0, def.fontWeightScale),
       symbolId: typeof parsed.symbolId === 'string' ? parsed.symbolId : def.symbolId,
       symbolIdRight:

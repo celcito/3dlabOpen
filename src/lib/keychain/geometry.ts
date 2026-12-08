@@ -11,7 +11,12 @@ import { drawSymbol, drawSymbolSized } from '../pencilTopper/symbols';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from './bevel';
 import { loopCenterInsetMm, resolveLoopGapMm } from './loop';
-import { LOOP_BOSS_EXTRA_MM } from './presets';
+import {
+  LETTER_SPACING_MIN,
+  LOOP_BOSS_EXTRA_MM,
+  NAME_LINE_SPACING_MIN,
+  NAME_LINE_SPACING_MAX,
+} from './presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from './storage';
 
 const pxPerMm = 20;
@@ -375,7 +380,9 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const fontStyle = `${fontWeight} ${targetFontHeightPx}px "${config.fontFamily}", sans-serif`;
   mctx.font = fontStyle;
 
-  const letterSpacingPx = Math.max(0.0, config.letterSpacing ?? 1.8) * pxPerMm;
+  // Negativo encosta/sobrepõe as letras: os glifos são desenhados um a um, então a
+  // tinta se une sem recorte.
+  const letterSpacingPx = Math.max(LETTER_SPACING_MIN, config.letterSpacing ?? 1.8) * pxPerMm;
   const textLinesLayout = textLines.map((line) => {
     const charOffsets: number[] = [];
     let widthPx = 0;
@@ -389,7 +396,10 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const textWidthPx = Math.max(...textLinesLayout.map((line) => line.widthPx));
 
   const textHeightPx = targetFontHeightPx;
-  const lineSpacingMm = Math.min(12, Math.max(0, config.nameLineSpacing ?? 2.8));
+  const lineSpacingMm = Math.min(
+    NAME_LINE_SPACING_MAX,
+    Math.max(NAME_LINE_SPACING_MIN, config.nameLineSpacing ?? 2.8)
+  );
   const linePitchPx = textHeightPx + lineSpacingMm * pxPerMm;
   const textBlockHeightPx = (textLinesLayout.length - 1) * linePitchPx + textHeightPx;
   // Borda da base = outlineSize puro; "Espessura da Fonte" engorda só as letras em relevo.
@@ -774,7 +784,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     canvasWidth / 2,
     canvasHeight / 2,
     0.07,
-    { resimplifyMm: 0.03 }
+    // Contorno vem do raster: uma passada extra de Chaikin tira o serrilhado da silhueta.
+    { resimplifyMm: 0.03, chaikinIterations: 3 }
   );
   const baseShapes = buildThreeShapes(baseContours.outer, baseContours.holes);
 
@@ -813,7 +824,7 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
       canvasWidth / 2,
       canvasHeight / 2,
       0.05,
-      { resimplifyMm: 0.02 }
+      { resimplifyMm: 0.02, chaikinIterations: 3 }
     );
     reliefLayers.push({
       imgData,

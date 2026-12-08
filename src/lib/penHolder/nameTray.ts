@@ -272,8 +272,11 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   // Corpo traseiro/células mais alto que a frente: o nome fica na altura normal, as paredes sobem para caber canetas.
   const tall = raiseTop(sil, w, h, extraPx);
 
+  // Contorno vem do raster: uma passada extra de Chaikin tira o serrilhado do corpo e do nome.
+  const contourOpts = { chaikinIterations: 3 };
+
   // 2) Nome fiel (com contraformas) para o relevo
-  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, 0.2);
+  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, 0.2, contourOpts);
 
   // 3) Células: contorno encolhido pela parede -> colunas ocupadas acima do fundo
   const wall = Math.max(CUP_WALL_MIN, config.wallThickness);
@@ -302,7 +305,8 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   const depth = Math.max(config.trayDepth ?? L * 0.9, 2 * wall + 10);
   const rim = Math.max(RIM_MIN, config.rimThickness);
   const opts = { bevelEnabled: true, curveSegments: 24, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 3 } as const;
-  const sample = (solid: Uint8Array) => extractContoursFromImageData(toImageData(solid, w, h), mmPerPx, cx, cy, 0.2);
+  const sample = (solid: Uint8Array) =>
+    extractContoursFromImageData(toImageData(solid, w, h), mmPerPx, cx, cy, 0.2, contourOpts);
   const tallC = sample(tall);
   const coreC = sample(core);
   if (tallC.outer.length === 0) throw new Error('Silhueta do nome vazia');
@@ -344,7 +348,14 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
     const dilationMm = layerStepMm * (nameLayerCount - 1 - layerIndex);
     const contours =
       dilationMm > 0.01
-        ? extractContoursFromImageData(draw(Math.max(1, dilationMm * 2 * density)), mmPerPx, cx, cy, 0.2)
+        ? extractContoursFromImageData(
+            draw(Math.max(1, dilationMm * 2 * density)),
+            mmPerPx,
+            cx,
+            cy,
+            0.2,
+            contourOpts
+          )
         : name;
     if (contours.outer.length > 0) lastShapes = buildThreeShapes(contours.outer, contours.holes);
     let geometry: THREE.ExtrudeGeometry;
