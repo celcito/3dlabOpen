@@ -90,8 +90,10 @@ export function buildContainerGeometry(
     const up = ringVertices[r + 1];
     for (let i = 0; i < count; i++) {
       const j = (i + 1) % count;
-      tri(low[i], low[j], up[i]);
-      tri(low[j], up[j], up[i]);
+      // Ordem anti-horária vista de fora: as normais das paredes (externa e interna)
+      // e do aro apontam para fora, como as das tampas de baixo e do fundo.
+      tri(low[i], up[i], low[j]);
+      tri(low[j], up[i], up[j]);
     }
   }
 
