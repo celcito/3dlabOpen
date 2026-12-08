@@ -401,6 +401,7 @@ export const KeychainCanvas: React.FC<KeychainCanvasProps> = ({
     config.customFontName,
     config.letterHeight,
     config.letterSpacing,
+    config.nameLineSpacing,
     config.fontWeightScale,
     config.symbolId,
     config.symbolIdRight,
