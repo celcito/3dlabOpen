@@ -16,7 +16,19 @@ type KeychainThemeVisual = Pick<
 >;
 
 export type KeychainThemePatch = KeychainThemeVisual &
-  Partial<Pick<KeychainConfig, 'letterHeight' | 'letterSpacing' | 'loopEnabled' | 'tagShape'>>;
+  Partial<
+    Pick<
+      KeychainConfig,
+      | 'letterHeight'
+      | 'letterSpacing'
+      | 'loopEnabled'
+      | 'tagShape'
+      | 'nameLayerCount'
+      | 'nameLayerStep'
+      | 'reliefColor2'
+      | 'reliefColor3'
+    >
+  >;
 
 export interface KeychainThemePreset {
   id: string;
@@ -118,20 +130,24 @@ export const KEYCHAIN_THEME_PRESETS: KeychainThemePreset[] = [
     id: 'gta-vi',
     name: 'GTA VI',
     emoji: '🌴',
-    description: 'Rosa neon sobre roxo noturno, pôr do sol de Vice City',
+    description: 'Pôr do sol de Vice City: rosa, laranja e amarelo sobre roxo noturno',
     patch: {
       tagShape: undefined,
       symbolId: 'none',
       symbolIdRight: undefined,
       symbolPosition: 'left',
       symbolSeparated: false,
-      fontFamily: 'Archivo Black',
+      fontFamily: 'Pricedown',
       customFontName: undefined,
       customFontBase64: undefined,
       fontWeightScale: 1.1,
       outlineSize: 3.2,
       baseColor: '#2A0F4D',
       reliefColor: '#FF3D8B',
+      reliefColor2: '#FF8A3D',
+      reliefColor3: '#FFC94A',
+      nameLayerCount: 3,
+      nameLayerStep: 0.6,
     },
   },
 ];
