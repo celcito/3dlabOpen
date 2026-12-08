@@ -48,7 +48,10 @@ export function resolveFit(config: PrimitiveConfig): { height: number; clearance
   if (!config.fit) return null;
   const radius = footprintRadius(config);
   return {
-    clearance: Math.min(Math.max(0.05, config.fitClearance), radius * 0.4),
+    // The cap only keeps the spigot from collapsing to a point: it must let large
+    // clearances through on small parts (thick wall), otherwise the lid stops
+    // matching the container opening.
+    clearance: Math.min(Math.max(0.05, config.fitClearance), Math.max(0.05, radius - 0.5)),
     height: Math.min(Math.max(0.5, config.fitHeight), Math.max(0.5, config.height - 0.5)),
   };
 }
