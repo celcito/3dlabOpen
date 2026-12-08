@@ -333,8 +333,9 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   // vista de frente cada cor aparece como uma borda em volta da letra. A de topo é o relevo.
   const nameLayerCount = Math.min(NAME_LAYER_MAX, Math.max(NAME_LAYER_MIN, Math.round(config.nameLayerCount ?? 1)));
   const requestedLayerStepMm = Math.min(1.5, Math.max(0.2, config.nameLayerStep ?? 0.6));
-  // O contorno extra não pode passar da borda da silhueta do corpo.
-  const maxExtraDilationMm = Math.max(0, config.outlineSize - 0.3);
+  // O contorno extra não pode passar da borda da silhueta do corpo. O corpo usa o
+  // outline efetivo (já escalado por fontWeightScale e com o mínimo), não o pedido.
+  const maxExtraDilationMm = Math.max(0, metrics.outlineMm - 0.3);
   const layerStepMm =
     nameLayerCount > 1
       ? Math.min(requestedLayerStepMm, maxExtraDilationMm / (nameLayerCount - 1))
