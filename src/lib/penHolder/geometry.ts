@@ -407,5 +407,5 @@ export async function generatePenHolderModel(config: PenHolderConfig): Promise<G
   rimMesh.castShadow = true;
   rimMesh.receiveShadow = true;
 
-  return { corpoMesh, rimMesh, dimensions };
+  return { corpoMesh, rimMesh, rimMeshes: [rimMesh], dimensions };
 }
