@@ -91,14 +91,14 @@ export const PenHolderCanvas: React.FC<PenHolderCanvasProps> = ({
     setIsHoveringObject(true);
 
     const partDisplayName =
-      hitMesh.name === '1_Porta_Canetas_Nome' ? 'Corpo do Porta Canetas' : 'Aro Colorido';
+      hitMesh.name === '1_Porta_Canetas_Nome' ? 'Corpo do Porta Canetas' : 'Camada do Nome';
     setHoveredPartName(partDisplayName);
 
     if (currentModelRef.current) {
       const allMeshes = [
         currentModelRef.current.corpoMesh,
-        currentModelRef.current.rimMesh,
-      ].filter(Boolean);
+        ...currentModelRef.current.rimMeshes,
+      ];
 
       allMeshes.forEach((mesh) => {
         if (!originalMaterialsRef.current.has(mesh)) {
@@ -272,8 +272,8 @@ export const PenHolderCanvas: React.FC<PenHolderCanvasProps> = ({
         raycasterRef.current.setFromCamera(new THREE.Vector2(mouseX, mouseY), cameraRef.current);
         const targetMeshes = [
           currentModelRef.current.corpoMesh,
-          currentModelRef.current.rimMesh,
-        ].filter(Boolean);
+          ...currentModelRef.current.rimMeshes,
+        ];
 
         const intersects = raycasterRef.current.intersectObjects(targetMeshes, false);
 
@@ -360,7 +360,7 @@ export const PenHolderCanvas: React.FC<PenHolderCanvasProps> = ({
 
         // Anexa wireframe overlays
         attachWireframeOverlay(model.corpoMesh);
-        attachWireframeOverlay(model.rimMesh);
+        for (const mesh of model.rimMeshes) attachWireframeOverlay(mesh);
 
         // A peça já sai no espaço do fatiador (Z = altura, minZ = 0).
         // Centraliza apenas em X/Y; a base permanece apoiada em Z = 0.
@@ -370,11 +370,11 @@ export const PenHolderCanvas: React.FC<PenHolderCanvasProps> = ({
         bbox.getCenter(center);
 
         model.corpoMesh.position.set(-center.x, -center.y, 0);
-        model.rimMesh.position.set(-center.x, -center.y, 0);
+        for (const mesh of model.rimMeshes) mesh.position.set(-center.x, -center.y, 0);
 
         group.rotation.x = 0;
         group.add(model.corpoMesh);
-        group.add(model.rimMesh);
+        for (const mesh of model.rimMeshes) group.add(mesh);
 
         setIsGenerating(false);
       } catch (err) {
@@ -406,6 +406,10 @@ export const PenHolderCanvas: React.FC<PenHolderCanvasProps> = ({
     config.floorThickness,
     config.baseColor,
     config.reliefColor,
+    config.reliefColor2,
+    config.reliefColor3,
+    config.nameLayerCount,
+    config.nameLayerStep,
     onDimensionsChange,
     resetHoverState,
   ]);

@@ -31,6 +31,14 @@ export interface PenHolderConfig {
 
   baseColor: string;
   reliefColor: string;
+  /** Cor da camada do meio do nome (usada quando nameLayerCount > 2). */
+  reliefColor2?: string;
+  /** Cor da camada de base do nome (usada quando nameLayerCount > 1). */
+  reliefColor3?: string;
+  /** Quantas camadas de cor o nome tem (1–3); cada extra vira um contorno em volta do nome. */
+  nameLayerCount?: number;
+  /** Degrau de dilatação entre as camadas do nome (mm). */
+  nameLayerStep?: number;
 }
 
 export interface PenHolderDimensions extends Model3DDimensions {
@@ -43,6 +51,9 @@ export interface PenHolderDimensions extends Model3DDimensions {
 
 export interface GeneratedPenHolder {
   corpoMesh: import('three').Mesh;
+  /** Camada de topo do nome (a última cor). */
   rimMesh: import('three').Mesh;
+  /** Todas as camadas do nome, da base (mais larga) ao topo. */
+  rimMeshes: import('three').Mesh[];
   dimensions: PenHolderDimensions;
 }

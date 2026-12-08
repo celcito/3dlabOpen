@@ -4,7 +4,7 @@ import type { GeneratedPenHolder, PenHolderConfig } from '../../types/penHolder'
 import { buildThreeShapes, extractContoursFromImageData } from '../pencilTopper/contourExtractor';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { signedVolume } from '../fastener/threads';
-import { CUP_FLOOR_MIN, CUP_WALL_MIN, RIM_MIN } from './presets';
+import { CUP_FLOOR_MIN, CUP_WALL_MIN, NAME_LAYER_MAX, NAME_LAYER_MIN, RIM_MIN } from './presets';
 import { computeHolderMetrics, drawSilhouette, fixWinding, generatePenHolderModel } from './geometry';
 
 const pxPerMm = 20;
@@ -272,8 +272,16 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   // Corpo traseiro/células mais alto que a frente: o nome fica na altura normal, as paredes sobem para caber canetas.
   const tall = raiseTop(sil, w, h, extraPx);
 
+  // Contorno vem do raster: uma passada extra de Chaikin tira o serrilhado do corpo e do nome.
+  const contourOpts = { chaikinIterations: 3 };
+  // As letras do relevo aparecem de frente e em escala pequena, então o serrilhado
+  // do raster pesa mais nelas: mais passadas de Chaikin e uma simplificação mais fina
+  // deixam as curvas lisas sem mexer no corpo, que continua com contourOpts.
+  const nameContourOpts = { chaikinIterations: 5, resimplifyMm: 0.02 };
+  const NAME_SIMPLIFY_MM = 0.08;
+
   // 2) Nome fiel (com contraformas) para o relevo
-  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, 0.2);
+  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, NAME_SIMPLIFY_MM, nameContourOpts);
 
   // 3) Células: contorno encolhido pela parede -> colunas ocupadas acima do fundo
   const wall = Math.max(CUP_WALL_MIN, config.wallThickness);
@@ -302,7 +310,8 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   const depth = Math.max(config.trayDepth ?? L * 0.9, 2 * wall + 10);
   const rim = Math.max(RIM_MIN, config.rimThickness);
   const opts = { bevelEnabled: true, curveSegments: 24, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 3 } as const;
-  const sample = (solid: Uint8Array) => extractContoursFromImageData(toImageData(solid, w, h), mmPerPx, cx, cy, 0.2);
+  const sample = (solid: Uint8Array) =>
+    extractContoursFromImageData(toImageData(solid, w, h), mmPerPx, cx, cy, 0.2, contourOpts);
   const tallC = sample(tall);
   const coreC = sample(core);
   if (tallC.outer.length === 0) throw new Error('Silhueta do nome vazia');
@@ -319,8 +328,53 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   // curta as células ficavam abertas na frente acima do nome, deixando ver o interior.
   const front = layer(buildThreeShapes(tallC.outer, []), depth - wall, wall, false);
   const body = layer(buildThreeShapes(coreC.outer, coreC.holes), wall - EMBED, depth - 2 * wall + 2 * EMBED, true);
-  const relief = layer(buildThreeShapes(name.outer, name.holes), depth - EMBED, rim + EMBED, true);
-  const all = [back, front, body, relief];
+
+  // Camadas do nome: cada camada extra é um contorno mais largo atrás da de cima, então
+  // vista de frente cada cor aparece como uma borda em volta da letra. A de topo é o relevo.
+  const nameLayerCount = Math.min(NAME_LAYER_MAX, Math.max(NAME_LAYER_MIN, Math.round(config.nameLayerCount ?? 1)));
+  const requestedLayerStepMm = Math.min(1.5, Math.max(0.2, config.nameLayerStep ?? 0.6));
+  // O contorno extra não pode passar da borda da silhueta do corpo. O corpo usa o
+  // outline efetivo (já escalado por fontWeightScale e com o mínimo), não o pedido.
+  const maxExtraDilationMm = Math.max(0, metrics.outlineMm - 0.3);
+  const layerStepMm =
+    nameLayerCount > 1
+      ? Math.min(requestedLayerStepMm, maxExtraDilationMm / (nameLayerCount - 1))
+      : 0;
+  const nameLayerColors = [
+    config.reliefColor3 ?? '#632CE5',
+    config.reliefColor2 ?? '#F9FAFB',
+    config.reliefColor,
+  ].slice(3 - nameLayerCount);
+  const reliefDepth = rim + EMBED;
+  // Com mais de uma camada as fatias não podem se sobrepor (o fatiador misturaria as
+  // cores no bevel), então cada camada ocupa seu pedaço exato da espessura, sem bevel.
+  const sliceDepth = reliefDepth / nameLayerCount;
+  let lastShapes = buildThreeShapes(name.outer, name.holes);
+  const reliefLayers = nameLayerColors.map((color, layerIndex) => {
+    const dilationMm = layerStepMm * (nameLayerCount - 1 - layerIndex);
+    const contours =
+      dilationMm > 0.01
+        ? extractContoursFromImageData(
+            draw(Math.max(1, dilationMm * 2 * density)),
+            mmPerPx,
+            cx,
+            cy,
+            NAME_SIMPLIFY_MM,
+            nameContourOpts
+          )
+        : name;
+    if (contours.outer.length > 0) lastShapes = buildThreeShapes(contours.outer, contours.holes);
+    let geometry: THREE.ExtrudeGeometry;
+    if (nameLayerCount === 1) {
+      geometry = layer(lastShapes, depth - EMBED, reliefDepth, true);
+    } else {
+      geometry = new THREE.ExtrudeGeometry(lastShapes, { curveSegments: 24, depth: sliceDepth, bevelEnabled: false });
+      geometry.translate(0, 0, depth - EMBED + layerIndex * sliceDepth);
+      fixWinding(geometry);
+    }
+    return { geometry, color };
+  });
+  const all = [back, front, body, ...reliefLayers.map((item) => item.geometry)];
   for (const g of all) {
     g.computeVertexNormals();
     g.rotateX(Math.PI / 2);
@@ -340,21 +394,29 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   const weightGrams = Number((volumeCm3 * 1.24).toFixed(1));
 
   corpoGeom.computeBoundingBox();
-  relief.computeBoundingBox();
   const size = new THREE.Vector3();
-  (corpoGeom.boundingBox as THREE.Box3).clone().union(relief.boundingBox as THREE.Box3).getSize(size);
+  const totalBox = (corpoGeom.boundingBox as THREE.Box3).clone();
+  for (const item of reliefLayers) {
+    item.geometry.computeBoundingBox();
+    if (item.geometry.boundingBox) totalBox.union(item.geometry.boundingBox);
+  }
+  totalBox.getSize(size);
 
   const mat = (color: string, roughness: number, metalness: number) =>
     new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness, metalness });
   const corpoMesh = new THREE.Mesh(corpoGeom, mat(config.baseColor, 0.35, 0.08));
   corpoMesh.name = '1_Porta_Canetas_Nome';
-  const rimMesh = new THREE.Mesh(relief, mat(config.reliefColor, 0.28, 0.12));
-  rimMesh.name = '2_Nome_Relevo';
-  for (const m of [corpoMesh, rimMesh]) { m.castShadow = true; m.receiveShadow = true; }
+  const rimMeshes = reliefLayers.map((item, layerIndex) => {
+    const mesh = new THREE.Mesh(item.geometry, mat(item.color, 0.28, 0.12));
+    mesh.name = layerIndex === nameLayerCount - 1 ? '2_Nome_Relevo' : `${layerIndex + 2}_Camada_${layerIndex + 1}_do_Nome`;
+    return mesh;
+  });
+  for (const m of [corpoMesh, ...rimMeshes]) { m.castShadow = true; m.receiveShadow = true; }
 
   return {
     corpoMesh,
-    rimMesh,
+    rimMesh: rimMeshes[rimMeshes.length - 1],
+    rimMeshes,
     dimensions: {
       dimX: Number(size.x.toFixed(1)),
       dimY: Number(size.y.toFixed(1)),

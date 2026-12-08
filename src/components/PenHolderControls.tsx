@@ -50,6 +50,8 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
   const metrics = computeHolderMetrics(config);
   const wallMargin = Number(metrics.cavityMarginMm.toFixed(1));
   const multipleBodies = dimensions.bodyCount > 1;
+  const nameLayerCount = config.nameLayerCount ?? 1;
+  const isTray = (config.layout ?? 'tray') === 'tray';
 
   return (
     <aside className="w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-l border-[var(--surface-container-high)] overflow-y-auto p-6 space-y-8 scrollbar-hide shrink-0 select-none">
@@ -149,6 +151,46 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
           number={config.rimThickness}
           onChange={(value) => onChange({ ...config, rimThickness: value })}
         />
+
+        {isTray && (
+          <div className="space-y-2">
+            <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+              Camadas do Nome
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => onChange({ ...config, nameLayerCount: count })}
+                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                    nameLayerCount === count
+                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                      : 'border-[var(--workbench-line)] text-zinc-500 hover:border-[#632CE5]/40'
+                  }`}
+                >
+                  {count} {count === 1 ? 'camada' : 'camadas'}
+                </button>
+              ))}
+            </div>
+            <p className="text-[9px] text-zinc-600 leading-snug">
+              Cada camada extra vira um contorno colorido em volta do nome. Corpo + camadas do nome
+              = até 4 cores.
+            </p>
+          </div>
+        )}
+
+        {isTray && nameLayerCount > 1 && (
+          <RangeControl
+            label="Degrau entre Camadas"
+            unit="mm"
+            min="0.2"
+            max="1.5"
+            step="0.1"
+            number={config.nameLayerStep ?? 0.6}
+            onChange={(value) => onChange({ ...config, nameLayerStep: value })}
+          />
+        )}
       </section>
 
       {/* 03. Altura & Parede */}
@@ -272,11 +314,38 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
             onChange={(color) => onChange({ ...config, baseColor: color })}
           />
           <ColorField
-            label="2. Aro Colorido"
+            label={nameLayerCount > 1 ? `${nameLayerCount + 1}. Nome (topo)` : '2. Aro Colorido'}
             value={config.reliefColor}
             onChange={(color) => onChange({ ...config, reliefColor: color })}
           />
+          {nameLayerCount === 2 && (
+            <ColorField
+              label="2. Camada de base do nome"
+              value={config.reliefColor2 ?? '#F9FAFB'}
+              onChange={(color) => onChange({ ...config, reliefColor2: color })}
+            />
+          )}
+          {nameLayerCount > 2 && (
+            <>
+              <ColorField
+                label="3. Camada do meio"
+                value={config.reliefColor2 ?? '#F9FAFB'}
+                onChange={(color) => onChange({ ...config, reliefColor2: color })}
+              />
+              <ColorField
+                label="2. Camada de base do nome"
+                value={config.reliefColor3 ?? '#632CE5'}
+                onChange={(color) => onChange({ ...config, reliefColor3: color })}
+              />
+            </>
+          )}
         </div>
+        {nameLayerCount > 1 && (
+          <p className="text-[9px] text-zinc-600 leading-snug">
+            Ordem das cores, de cima para baixo: nome, camada do meio e camada de base. As camadas
+            extras aparecem como contornos em volta das letras.
+          </p>
+        )}
 
         <div className="space-y-2">
           <label className="text-[9px] uppercase font-bold text-zinc-600 block">

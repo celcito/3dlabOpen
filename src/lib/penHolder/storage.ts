@@ -7,6 +7,8 @@ import {
   CUP_WALL_MAX,
   CUP_WALL_MIN,
   DEFAULT_PEN_HOLDER_CONFIG,
+  NAME_LAYER_MAX,
+  NAME_LAYER_MIN,
   RIM_MAX,
   RIM_MIN,
 } from './presets';
@@ -82,6 +84,10 @@ export function loadSavedPenHolderConfig(): PenHolderConfig {
       floorThickness: clamp(parsed.floorThickness, CUP_FLOOR_MIN, CUP_FLOOR_MAX, def.floorThickness),
       baseColor: typeof parsed.baseColor === 'string' && parsed.baseColor.startsWith('#') ? parsed.baseColor : def.baseColor,
       reliefColor: typeof parsed.reliefColor === 'string' && parsed.reliefColor.startsWith('#') ? parsed.reliefColor : def.reliefColor,
+      reliefColor2: typeof parsed.reliefColor2 === 'string' && parsed.reliefColor2.startsWith('#') ? parsed.reliefColor2 : def.reliefColor2,
+      reliefColor3: typeof parsed.reliefColor3 === 'string' && parsed.reliefColor3.startsWith('#') ? parsed.reliefColor3 : def.reliefColor3,
+      nameLayerCount: Math.round(clamp(parsed.nameLayerCount, NAME_LAYER_MIN, NAME_LAYER_MAX, def.nameLayerCount ?? 1)),
+      nameLayerStep: clamp(parsed.nameLayerStep, 0.2, 1.5, def.nameLayerStep ?? 0.6),
     };
   } catch (err) {
     console.warn('Erro ao carregar porta-canetas do localStorage:', err);
