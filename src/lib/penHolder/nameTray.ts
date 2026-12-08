@@ -274,9 +274,14 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
 
   // Contorno vem do raster: uma passada extra de Chaikin tira o serrilhado do corpo e do nome.
   const contourOpts = { chaikinIterations: 3 };
+  // As letras do relevo aparecem de frente e em escala pequena, então o serrilhado
+  // do raster pesa mais nelas: mais passadas de Chaikin e uma simplificação mais fina
+  // deixam as curvas lisas sem mexer no corpo, que continua com contourOpts.
+  const nameContourOpts = { chaikinIterations: 5, resimplifyMm: 0.02 };
+  const NAME_SIMPLIFY_MM = 0.08;
 
   // 2) Nome fiel (com contraformas) para o relevo
-  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, 0.2, contourOpts);
+  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, NAME_SIMPLIFY_MM, nameContourOpts);
 
   // 3) Células: contorno encolhido pela parede -> colunas ocupadas acima do fundo
   const wall = Math.max(CUP_WALL_MIN, config.wallThickness);
@@ -353,8 +358,8 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
             mmPerPx,
             cx,
             cy,
-            0.2,
-            contourOpts
+            NAME_SIMPLIFY_MM,
+            nameContourOpts
           )
         : name;
     if (contours.outer.length > 0) lastShapes = buildThreeShapes(contours.outer, contours.holes);
