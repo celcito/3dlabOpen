@@ -23,6 +23,20 @@ export interface FitResolution {
   clearance: number;
   /** Chamfer actually applied to the container, clamped by the wall. */
   chamfer: number;
+  /** True when the skirt is a cone and the opening a funnel. Cylinders only. */
+  tapered: boolean;
+  /** Length of the cone along the skirt, mm. */
+  taperLength: number;
+  /** Radial drop from the skirt root to its thinner tip, mm. */
+  taperDrop: number;
+  /** True when the lid and the container get a screw thread. Cylinders only. */
+  threaded: boolean;
+  /** Thread pitch, mm per turn. */
+  threadPitch: number;
+  /** Thread height, radial, mm. */
+  threadDepth: number;
+  /** Threaded length along the skirt, mm. */
+  threadLength: number;
 }
 
 /**
@@ -60,6 +74,21 @@ export function resolveFitPair(config: FitConfig): FitResolution {
     ? clamp(config.chamferSize, 0.1, Math.min(wall * 0.9, height / 2 - 0.05, outerHalfW - 0.5))
     : 0;
 
+  // The taper wins over the thread: a helix cannot follow a cone.
+  const tapered = circular && config.join === "taper";
+  // Pencil-like slope (1:5) along the whole skirt, leaving a tip that still prints.
+  const taperLength = tapered ? skirt : 0;
+  const taperDrop = tapered ? Math.min(skirt / 5, Math.max(0.2, skirtHalfW - 0.5)) : 0;
+
+  // A thread needs a round opening: the groove follows the helix, not a side face.
+  const threaded = circular && config.thread === true && !tapered;
+  const threadPitch = clamp(config.threadPitch ?? 2, 1, 6);
+  // The ridge grows inward from the opening, so it only has to leave a skirt.
+  const threadDepth = threaded
+    ? Math.min(0.54127 * threadPitch, Math.max(0.25, skirtHalfW - 0.5))
+    : 0;
+  const threadLength = threaded ? skirt : 0;
+
   return {
     circular,
     outerHalfW,
@@ -75,5 +104,12 @@ export function resolveFitPair(config: FitConfig): FitResolution {
     skirt,
     clearance,
     chamfer,
+    tapered,
+    taperLength,
+    taperDrop,
+    threaded,
+    threadPitch,
+    threadDepth,
+    threadLength,
   };
 }

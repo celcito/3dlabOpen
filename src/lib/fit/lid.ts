@@ -1,6 +1,11 @@
+import * as THREE from "three";
+import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { PrimitiveConfig } from "../primitives/types";
+import type { PrimitiveGeometryOptions } from "../primitives/geometry";
+import { buildPrimitiveGeometry } from "../primitives/geometry";
 import type { FitConfig } from "./types";
-import { resolveFitPair } from "./fit";
+import { resolveFitPair, type FitResolution } from "./fit";
+import { buildFitThread } from "./thread";
 
 /**
  * The lid is the primitive generator's stepper part: a smaller spigot at the
@@ -27,7 +32,9 @@ export function lidToPrimitive(config: FitConfig): PrimitiveConfig {
 
     fit: true,
     fitHeight: fit.skirt,
-    fitClearance: fit.wall + fit.clearance,
+    // With a thread the spigot shrinks by the ridge height, so the helix below
+    // brings it back to the skirt size (opening minus the configured clearance).
+    fitClearance: fit.wall + fit.clearance + (fit.threaded ? fit.threadDepth : 0),
 
     groove: false,
     grooveWidth: 2.5,
@@ -36,4 +43,103 @@ export function lidToPrimitive(config: FitConfig): PrimitiveConfig {
 
     quality: config.quality,
   };
+}
+
+/** Joins solids with the same attributes, keeping their overlap as-is. */
+function mergeSolids(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const prepared = parts.map((part) => {
+    const plain = part.index ? part.toNonIndexed() : part.clone();
+    for (const name of Object.keys(plain.attributes)) {
+      if (name !== "position" && name !== "normal") plain.deleteAttribute(name);
+    }
+    return plain;
+  });
+  const merged = BufferGeometryUtils.mergeGeometries(prepared, false) ?? prepared[0];
+  merged.computeVertexNormals();
+  merged.computeBoundingBox();
+  return merged;
+}
+
+/**
+ * Closed conical spigot standing on the origin: the radius grows from the
+ * thinner tip (y = 0) up to the skirt size (y = skirt), where the plate sits.
+ */
+function buildSkirtCone(fit: FitResolution, segments: number): THREE.BufferGeometry {
+  const steps = Math.max(4, Math.ceil(fit.taperDrop / 0.1));
+  const rings: THREE.Vector3[][] = [];
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const r = fit.skirtHalfW - fit.taperDrop * (1 - t);
+    const y = fit.skirt * t;
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      points.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+    }
+    rings.push(points);
+  }
+
+  const positions: number[] = [];
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
+
+  for (let r = 0; r < rings.length - 1; r++) {
+    const low = rings[r];
+    const up = rings[r + 1];
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      tri(low[i], up[i], low[j]);
+      tri(low[j], up[i], up[j]);
+    }
+  }
+
+  const bottom = rings[0];
+  const top = rings[rings.length - 1];
+  const bottomCenter = new THREE.Vector3(0, 0, 0);
+  const topCenter = new THREE.Vector3(0, fit.skirt, 0);
+  for (let i = 0; i < segments; i++) {
+    const j = (i + 1) % segments;
+    tri(bottomCenter, bottom[i], bottom[j]);
+    tri(topCenter, top[j], top[i]);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  return geometry;
+}
+
+/**
+ * Lid mesh: the primitive spigot plus the flange, with the helical ridge on the
+ * skirt when the thread is on. The flange never carries the thread.
+ */
+export function buildLidGeometry(
+  config: FitConfig,
+  opts: PrimitiveGeometryOptions = {}
+): THREE.BufferGeometry {
+  const fit = resolveFitPair(config);
+  if (fit.tapered) {
+    const plate = buildPrimitiveGeometry(lidToPrimitive(config), { ...opts, part: "flange" });
+    if (opts.part === "flange") return plate;
+    const skirt = buildSkirtCone(
+      fit,
+      opts.segments ?? Math.max(16, Math.round(64 * (config.quality || 1)))
+    );
+    return opts.part === "spigot" ? skirt : mergeSolids([plate, skirt]);
+  }
+  const lid = buildPrimitiveGeometry(lidToPrimitive(config), opts);
+  if (!fit.threaded || opts.part === "flange") return lid;
+  // The ridge root sits 0.05 mm above the spigot wall and the crest keeps the
+  // skirt radius: the union has no coincident faces and the fit does not change.
+  const rootGap = 0.05;
+  const thread = buildFitThread({
+    baseRadius: fit.skirtHalfW - fit.threadDepth + rootGap,
+    depth: Math.max(0.05, fit.threadDepth - rootGap),
+    pitch: fit.threadPitch,
+    length: fit.threadLength,
+    segments: Math.max(16, Math.round(64 * (config.quality || 1))),
+  });
+  return mergeSolids([lid, thread]);
 }

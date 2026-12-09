@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { FitConfig } from "../types";
 import { resolveFitPair } from "../fit";
-import { lidToPrimitive } from "../lid";
+import { lidToPrimitive, buildLidGeometry } from "../lid";
 import { buildContainerGeometry } from "../container";
 import { generateFitScad } from "../scad";
 import { buildPrimitiveGeometry } from "../../primitives/geometry";
@@ -136,6 +136,39 @@ describe("lid geometry", () => {
     const s = bbox(buildPrimitiveGeometry(config));
     expect(s.y).toBeCloseTo(14, 5);
     expect(s.x).toBeCloseTo(60, 1);
+  });
+});
+
+describe("tapered fit", () => {
+  const taper = { ...base, join: "taper" as const };
+
+  it("narrows the opening and the tip of the skirt", () => {
+    const fit = resolveFitPair(taper);
+    expect(fit.tapered).toBe(true);
+    expect(fit.taperDrop).toBeCloseTo(2, 5);
+
+    const bore = radii(buildContainerGeometry(taper)).filter((p) => p.r > 0.5);
+    expect(bore.some((p) => Math.abs(p.r - 27.5) < 0.01)).toBe(true);
+    expect(bore.some((p) => Math.abs(p.r - 25.5) < 0.01)).toBe(true);
+
+    const skirt = radii(buildLidGeometry(taper, { part: "spigot" })).filter((p) => p.r > 0.5);
+    expect(Math.max(...skirt.map((p) => p.r))).toBeCloseTo(27.1, 1);
+    expect(Math.min(...skirt.map((p) => p.r))).toBeCloseTo(25.1, 1);
+  });
+
+  it("wins over the thread and keeps the lid height", () => {
+    const fit = resolveFitPair({ ...taper, thread: true });
+    expect(fit.threaded).toBe(false);
+    const s = bbox(buildLidGeometry({ ...taper, thread: true }));
+    expect(s.y).toBeCloseTo(14, 1);
+    expect(s.x).toBeCloseTo(60, 1);
+  });
+
+  it("emits the funnel and the cone in the SCAD", () => {
+    const scad = generateFitScad(taper);
+    expect(scad).toContain("TD = 2;");
+    expect(scad).toContain("cylinder(h = SKIRT, r1 = RS - TD, r2 = RS);");
+    expect(scad).toContain("cylinder(h = TL, r1 = RI - TD, r2 = RI);");
   });
 });
 

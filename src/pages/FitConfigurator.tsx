@@ -11,10 +11,9 @@ import {
 
 import type { FitConfig, FitShape } from "@/src/lib/fit/types";
 import { resolveFitPair } from "@/src/lib/fit/fit";
-import { lidToPrimitive } from "@/src/lib/fit/lid";
+import { buildLidGeometry } from "@/src/lib/fit/lid";
 import { buildContainerGeometry } from "@/src/lib/fit/container";
 import { generateFitScad } from "@/src/lib/fit/scad";
-import { buildPrimitiveGeometry } from "@/src/lib/primitives/geometry";
 
 type FitView = "assembly" | "lid" | "container" | "exploded";
 
@@ -32,6 +31,10 @@ export default function FitConfigurator() {
     lidSkirt: 10,
     clearance: 0.4,
 
+    join: "straight",
+    thread: false,
+    threadPitch: 2,
+
     chamfer: true,
     chamferSize: 2,
 
@@ -42,16 +45,17 @@ export default function FitConfigurator() {
   const [view, setView] = useState<FitView>("assembly");
 
   const fit = useMemo(() => resolveFitPair(config), [config]);
-  const lidConfig = useMemo(() => lidToPrimitive(config), [config]);
   const containerGeometry = useMemo(() => buildContainerGeometry(config), [config]);
-  const lidGeometry = useMemo(() => buildPrimitiveGeometry(lidConfig), [lidConfig]);
-  const skirtGeometry = useMemo(() => buildPrimitiveGeometry(lidConfig, { part: "spigot" }), [lidConfig]);
-  const plateGeometry = useMemo(() => buildPrimitiveGeometry(lidConfig, { part: "flange" }), [lidConfig]);
+  const lidGeometry = useMemo(() => buildLidGeometry(config), [config]);
+  const skirtGeometry = useMemo(() => buildLidGeometry(config, { part: "spigot" }), [config]);
+  const plateGeometry = useMemo(() => buildLidGeometry(config, { part: "flange" }), [config]);
   const scadCode = useMemo(() => generateFitScad(config), [config]);
 
   const axis = (value: number) => Math.round(value * 10) / 10;
   const openingLabel = fit.circular
-    ? `Ø${axis(fit.innerHalfW * 2)}`
+    ? fit.tapered
+      ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW - fit.taperDrop) * 2)}`
+      : `Ø${axis((fit.innerHalfW - fit.threadDepth) * 2)}`
     : `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)}`;
   const skirtLabel = fit.circular
     ? `Ø${axis(fit.skirtHalfW * 2)} × ${axis(fit.skirt)} mm`
@@ -102,7 +106,7 @@ export default function FitConfigurator() {
 
   const handleExportLid = () => {
     try {
-      downloadStl(buildPrimitiveGeometry({ ...lidConfig, quality: 2 }), "tampa");
+      downloadStl(buildLidGeometry({ ...config, quality: 2 }), "tampa");
       toastActionSuccess("STL da tampa exportado!");
     } catch (err) {
       console.error(err);
@@ -335,6 +339,53 @@ export default function FitConfigurator() {
                   <span className="text-[10px] text-[var(--workbench-text)] font-mono">{skirtLabel}</span>
                 </div>
 
+                <div className="space-y-2">
+                  <span className="text-[9px] uppercase font-bold text-[var(--on-surface-variant)]">Tipo de Encaixe</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      { id: 'straight', label: 'Reto' },
+                      { id: 'taper', label: 'Cônico' },
+                    ] as { id: "straight" | "taper"; label: string }[]).map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            join: t.id,
+                            // A rosca não acompanha o cone: o encaixe cônico a desliga.
+                            thread: t.id === 'taper' ? false : config.thread,
+                          })
+                        }
+                        className={`py-2 px-2 text-[9px] font-bold uppercase tracking-wider rounded-lg border transition-all ${
+                          (config.join ?? 'straight') === t.id
+                            ? "bg-[#632CE5]/10 border-[#632CE5]/50 text-[#632CE5]"
+                            : "bg-[var(--surface-container-low)] border-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)]"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {fit.tapered ? (
+                  <div className="bg-[var(--surface-container-low)] p-3 rounded-lg border border-[var(--surface-container-high)] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Ponta</span>
+                      <span className="text-[10px] text-[#632CE5] font-mono">Ø{axis(fit.skirtHalfW * 2 - fit.taperDrop * 2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Inclinação</span>
+                      <span className="text-[10px] text-[var(--workbench-text)] font-mono">{axis(fit.taperDrop)} mm</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    A saia Reta tem o mesmo diâmetro do começo ao fim.
+                    {config.shape !== 'cylinder' && ' O Cônico só existe no cilindro.'}
+                  </p>
+                )}
+
                 <NumberSlider
                   label="Espessura da Placa"
                   value={config.lidPlate}
@@ -393,9 +444,59 @@ export default function FitConfigurator() {
               </div>
 
               <div className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[11px] uppercase tracking-[0.2em] text-[var(--on-surface-variant)] font-black flex items-center gap-2">
+                    <Settings className="w-3.5 h-3.5 text-[#632CE5]" />
+                    05. Rosca
+                  </h3>
+                  <Toggle
+                    on={config.thread === true}
+                    onClick={() => setConfig({ ...config, thread: !config.thread })}
+                  />
+                </div>
+
+                {config.shape !== 'cylinder' ? (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    A rosca só existe no cilindro: o filete segue uma hélice, que as faces retas não acompanham.
+                  </p>
+                ) : fit.tapered ? (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    O encaixe Cônico não usa rosca: a saia afina e assenta no funil da abertura. Escolha Reto para roscar.
+                  </p>
+                ) : config.thread ? (
+                  <>
+                    <NumberSlider
+                      label="Passo da Rosca"
+                      value={config.threadPitch ?? 2}
+                      min={1} max={6} step={0.5}
+                      unit="mm"
+                      onChange={(v) => setConfig({ ...config, threadPitch: v })}
+                    />
+                    <div className="bg-[var(--surface-container-low)] p-3 rounded-lg border border-[var(--surface-container-high)] space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Filete</span>
+                        <span className="text-[10px] text-[var(--workbench-text)] font-mono">{axis(fit.threadDepth)} mm</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Rosca na Saia</span>
+                        <span className="text-[10px] text-[var(--workbench-text)] font-mono">{axis(fit.threadLength)} mm</span>
+                      </div>
+                    </div>
+                    <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                      A tampa gira até a placa apoiar na borda. A abertura fica {openingLabel} por causa do filete.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    A saia entra lisa na abertura, só com a folga configurada.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
                 <h3 className="text-[11px] uppercase tracking-[0.2em] text-[var(--on-surface-variant)] font-black flex items-center gap-2">
                   <Settings className="w-3.5 h-3.5 text-[#632CE5]" />
-                  05. Qualidade
+                  06. Qualidade
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[

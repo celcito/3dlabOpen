@@ -35,6 +35,15 @@ export function generateFitScad(config: FitConfig): string {
     lines.push(`RO = ${num(fit.outerHalfW)};`);
     lines.push(`RI = ${num(fit.innerHalfW)};`);
     lines.push(`RS = ${num(fit.skirtHalfW)};`);
+    if (fit.tapered) {
+      lines.push(`TD = ${num(fit.taperDrop)};`);
+      lines.push(`TL = ${num(fit.taperLength)};`);
+    }
+    if (fit.threaded) {
+      lines.push(`P = ${num(fit.threadPitch)};`);
+      lines.push(`T = ${num(fit.threadDepth)};`);
+      lines.push(`TH = ${num(fit.threadLength)};`);
+    }
   } else {
     lines.push(`W = ${num(fit.outerHalfW * 2)};`);
     lines.push(`D = ${num(fit.outerHalfD * 2)};`);
@@ -62,17 +71,43 @@ export function generateFitScad(config: FitConfig): string {
       "        polygon(points = [[0, 0], [r, 0], [r, h - c], [r - c, h], [0, h]]);",
       "}",
       "",
+      ...(fit.threaded
+        ? [
+            "// One helical ridge per turn: the lid adds it, the container cuts it.",
+            "module thread_helix(r, depth, pitch, h) {",
+            "    linear_extrude(height = h, twist = 360 * h / pitch, slices = max(8, ceil(h / pitch * 24)), convexity = 8)",
+            "        translate([r, 0])",
+            "            polygon(points = [[0, -pitch / 4], [depth, 0], [0, pitch / 4]]);",
+            "}",
+            "",
+          ]
+        : []),
       "module container() {",
       "    difference() {",
       "        chamfered_cylinder(RO, H, C);",
       "        translate([0, 0, F])",
-      "            cylinder(h = H - F + 1, r = RI);",
+      `            cylinder(h = H - F + 1, r = ${fit.threaded ? "RI - T" : fit.tapered ? "RI - TD" : "RI"});`,
+      ...(fit.threaded
+        ? ["        translate([0, 0, H - TH])", "            thread_helix(RI - T, T, P, TH);"]
+        : []),
+      ...(fit.tapered
+        ? [
+            "        // Funnel mouth: the opening narrows toward the bottom, like a pencil point.",
+            "        translate([0, 0, H - TL])",
+            "            cylinder(h = TL, r1 = RI - TD, r2 = RI);",
+          ]
+        : []),
       "    }",
       "}",
       "",
       "module lid() {",
       "    union() {",
-      "        bottom_chamfer_cylinder(RS, SKIRT, CL);",
+      ...(fit.tapered
+        ? [`        cylinder(h = SKIRT, r1 = RS - TD, r2 = RS);`]
+        : [
+            `        bottom_chamfer_cylinder(${fit.threaded ? "RS - T" : "RS"}, SKIRT, CL);`,
+            ...(fit.threaded ? ["        thread_helix(RS - T, T, P, SKIRT);"] : []),
+          ]),
       "        translate([0, 0, SKIRT])",
       "            top_chamfer_cylinder(RO, PLATE, CL);",
       "    }",

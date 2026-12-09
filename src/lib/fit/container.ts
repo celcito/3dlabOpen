@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { FitConfig } from "./types";
 import { resolveFitPair } from "./fit";
+import { helixOffset } from "./thread";
 
 interface Pt {
   x: number;
@@ -74,7 +75,41 @@ export function buildContainerGeometry(
   rings.push(ring(chamfer, fit.outerHalfW, fit.outerHalfD));
   if (chamfer > 0) rings.push(ring(fit.height - chamfer, fit.outerHalfW, fit.outerHalfD));
   rings.push(ring(fit.height, fit.outerHalfW, fit.outerHalfD, chamfer));
-  rings.push(ring(fit.height, fit.innerHalfW, fit.innerHalfD));
+
+  if (fit.tapered) {
+    // Funnel mouth: the opening narrows toward the bottom by `taperDrop`, then
+    // the bore keeps that narrower radius down to the floor.
+    const steps = Math.max(4, Math.ceil(fit.taperDrop / 0.1));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const r = fit.innerHalfW - fit.taperDrop * t;
+      rings.push(ring(fit.height - fit.taperLength * t, r, r));
+    }
+    rings.push(ring(fit.floor, fit.innerHalfW - fit.taperDrop, fit.innerHalfW - fit.taperDrop));
+  } else if (fit.threaded) {
+    // Internal thread: the ridge grows inward from the opening and the groove
+    // bottoms out on the plain opening radius, so the bore below it is unchanged.
+    const base = fit.innerHalfW - fit.threadDepth;
+    const length = Math.min(fit.threadLength, fit.height - fit.floor - 0.5);
+    const steps = Math.max(8, Math.ceil((length / fit.threadPitch) * 24));
+    const threadRing = (y: number): Ring => ({
+      y,
+      points: circlePoints(base, segments).map((p) => {
+        const angle = Math.atan2(p.z, p.x);
+        const r = base + helixOffset(fit.threadDepth, fit.threadPitch, angle, fit.height - y);
+        return { x: Math.cos(angle) * r, z: Math.sin(angle) * r };
+      }),
+    });
+    rings.push(threadRing(fit.height));
+    for (let s = 1; s <= steps; s++) {
+      rings.push(threadRing(fit.height - (s / steps) * length));
+    }
+    // Runout below the last ridge: a flat ledge keeps the groove bottom from
+    // touching the plain bore, which would pinch the mesh into coincident faces.
+    rings.push(ring(fit.height - length - 0.2, fit.innerHalfW, fit.innerHalfD));
+  } else {
+    rings.push(ring(fit.height, fit.innerHalfW, fit.innerHalfD));
+  }
   rings.push(ring(fit.floor, fit.innerHalfW, fit.innerHalfD));
 
   const ringVertices = rings.map((r) => r.points.map((p) => new THREE.Vector3(p.x, r.y, p.z)));
