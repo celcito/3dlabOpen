@@ -138,9 +138,9 @@ export function resolveFitPair(config: FitConfig): FitResolution {
   // A thread needs a round opening: the groove follows the helix, not a side face.
   const threaded = circular && config.thread === true && !tapered && !snapped;
   const threadPitch = clamp(config.threadPitch ?? 2, 1, 6);
-  // The ridge grows inward from the opening, so it only has to leave a skirt.
+  // A canaleta é usinada na parede interna: o filete tem de deixar parede.
   const threadDepth = threaded
-    ? Math.min(0.54127 * threadPitch, Math.max(0.25, skirtHalfW - 0.5))
+    ? Math.min(0.54127 * threadPitch, Math.max(0.3, wall - 0.8))
     : 0;
   const threadLength = threaded ? skirt : 0;
 

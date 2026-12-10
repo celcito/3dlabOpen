@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { threadRadiusFactor } from "../fastener/threads";
 
 export interface FitThreadOptions {
   /** Radius at the bottom of the groove (thread root), mm. */
@@ -17,12 +16,25 @@ export interface FitThreadOptions {
 }
 
 /**
+ * Perfil do filete do encaixe: trapézio com cresta plana, mais grosso que a
+ * aresta viva da rosca métrica. A crista plana imprime melhor e a rosca agarra
+ * sem lascar. O filete ocupa meia volta por passo, como antes.
+ */
+export function fitThreadRadiusFactor(t: number): number {
+  const tt = ((t % 1) + 1) % 1;
+  if (tt < 0.18) return tt / 0.18;
+  if (tt < 0.32) return 1;
+  if (tt < 0.5) return 1 - (tt - 0.32) / 0.18;
+  return 0;
+}
+
+/**
  * Radial offset of the helix at one point. Both parts use the same rule, so
  * the lid ridge lands in the container groove. The depth peaks a quarter turn
  * after the start of each turn, over half a pitch.
  */
 export function helixOffset(depth: number, pitch: number, angle: number, y: number): number {
-  return depth * threadRadiusFactor(y / pitch - angle / (Math.PI * 2));
+  return depth * fitThreadRadiusFactor(y / pitch - angle / (Math.PI * 2));
 }
 
 /**

@@ -55,10 +55,10 @@ export default function FitConfigurator() {
   const axis = (value: number) => Math.round(value * 10) / 10;
   const openingLabel = fit.circular
     ? fit.tapered
-      ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW - fit.taperDrop) * 2)}`
+                ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW - fit.taperDrop) * 2)}`
       : fit.snapped
         ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW + fit.snapFlare) * 2)}`
-        : `Ø${axis((fit.innerHalfW - fit.threadDepth) * 2)}`
+        : `Ø${axis(fit.innerHalfW * 2)}`
     : fit.snapped
       ? `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)} → ${axis((fit.innerHalfW + fit.snapFlare) * 2)} × ${axis((fit.innerHalfD + fit.snapFlare) * 2)}`
       : `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)}`;
@@ -544,7 +544,7 @@ export default function FitConfigurator() {
                       </div>
                     </div>
                     <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
-                      A tampa gira até a placa apoiar na borda. A abertura fica {openingLabel} por causa do filete.
+                      A tampa gira até a placa apoiar na borda. O filete corre na canaleta usinada na parede interna, com {axis(fit.threadDepth)} mm de fundura.
                     </p>
                   </>
                 ) : (

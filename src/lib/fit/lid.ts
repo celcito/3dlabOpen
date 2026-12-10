@@ -32,9 +32,9 @@ export function lidToPrimitive(config: FitConfig): PrimitiveConfig {
 
     fit: true,
     fitHeight: fit.skirt,
-    // With a thread the spigot shrinks by the ridge height, so the helix below
-    // brings it back to the skirt size (opening minus the configured clearance).
-    fitClearance: fit.wall + fit.clearance + (fit.threaded ? fit.threadDepth : 0),
+    // A saia fica sempre no raio nominal: com rosca o filete cresce para fora
+    // dela, dentro da canaleta da parede do recipiente.
+    fitClearance: fit.wall + fit.clearance,
 
     groove: false,
     grooveWidth: 2.5,
@@ -269,12 +269,12 @@ export function buildLidGeometry(
   }
   const lid = buildPrimitiveGeometry(lidToPrimitive(config), opts);
   if (!fit.threaded || opts.part === "flange") return lid;
-  // The ridge root sits 0.05 mm above the spigot wall and the crest keeps the
-  // skirt radius: the union has no coincident faces and the fit does not change.
+  // O pé do filete fica 0,05 mm dentro da saia, para a união não ter faces
+  // coincidentes, e a crista chega a uma folga do fundo da canaleta.
   const rootGap = 0.05;
   const thread = buildFitThread({
-    baseRadius: fit.skirtHalfW - fit.threadDepth + rootGap,
-    depth: Math.max(0.05, fit.threadDepth - rootGap),
+    baseRadius: fit.skirtHalfW - rootGap,
+    depth: fit.threadDepth + rootGap,
     pitch: fit.threadPitch,
     length: fit.threadLength,
     segments: Math.max(16, Math.round(64 * (config.quality || 1))),

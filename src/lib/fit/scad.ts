@@ -96,21 +96,23 @@ export function generateFitScad(config: FitConfig): string {
       ...(fit.threaded
         ? [
             "// One helical ridge per turn: the lid adds it, the container cuts it.",
+            "// Flat crest (trapezoid), the same profile as the mesh thread.",
             "module thread_helix(r, depth, pitch, h) {",
             "    linear_extrude(height = h, twist = 360 * h / pitch, slices = max(8, ceil(h / pitch * 24)), convexity = 8)",
             "        translate([r, 0])",
-            "            polygon(points = [[0, -pitch / 4], [depth, 0], [0, pitch / 4]]);",
+            "            polygon(points = [[0, -pitch / 4], [depth, -0.06 * pitch], [depth, 0.06 * pitch], [0, pitch / 4]]);",
             "}",
             "",
           ]
         : []),
       "module container() {",
       "    difference() {",
-      "        chamfered_cylinder(RO, H, C);",
+      // Com rosca a borda fica reta, para a canaleta não cortar o chanfro.
+      `        ${fit.threaded ? "bottom_chamfer_cylinder(RO, H, C)" : "chamfered_cylinder(RO, H, C)"};`,
       "        translate([0, 0, F])",
-      `            cylinder(h = H - F + 1, r = ${fit.threaded ? "RI - T" : fit.tapered ? "RI - TD" : "RI"});`,
+      `            cylinder(h = H - F + 1, r = ${fit.tapered ? "RI - TD" : "RI"});`,
       ...(fit.threaded
-        ? ["        translate([0, 0, H - TH])", "            thread_helix(RI - T, T, P, TH);"]
+        ? ["        // Groove cut into the inner wall, not a thin fin into the opening.", "        translate([0, 0, H - TH])", "            thread_helix(RI, T, P, TH);"]
         : []),
       ...(fit.tapered
         ? [
@@ -162,8 +164,8 @@ export function generateFitScad(config: FitConfig): string {
             ...(fit.tapered
               ? [`        cylinder(h = SKIRT, r1 = RS - TD, r2 = RS);`]
               : [
-                  `        bottom_chamfer_cylinder(${fit.threaded ? "RS - T" : "RS"}, SKIRT, CL);`,
-                  ...(fit.threaded ? ["        thread_helix(RS - T, T, P, SKIRT);"] : []),
+                  "        bottom_chamfer_cylinder(RS, SKIRT, CL);",
+                  ...(fit.threaded ? ["        thread_helix(RS, T, P, SKIRT);"] : []),
                 ]),
             "        translate([0, 0, SKIRT])",
             "            top_chamfer_cylinder(RO, PLATE, CL);",

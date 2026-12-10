@@ -73,8 +73,10 @@ export function buildContainerGeometry(
   const rings: Ring[] = [];
   if (chamfer > 0) rings.push(ring(0, fit.outerHalfW, fit.outerHalfD, chamfer));
   rings.push(ring(chamfer, fit.outerHalfW, fit.outerHalfD));
-  if (chamfer > 0) rings.push(ring(fit.height - chamfer, fit.outerHalfW, fit.outerHalfD));
-  rings.push(ring(fit.height, fit.outerHalfW, fit.outerHalfD, chamfer));
+  // Com rosca a borda fica reta: a canaleta chega à abertura e um chanfro no
+  // topo deixaria o lábio fino demais.
+  if (chamfer > 0 && !fit.threaded) rings.push(ring(fit.height - chamfer, fit.outerHalfW, fit.outerHalfD));
+  rings.push(ring(fit.height, fit.outerHalfW, fit.outerHalfD, fit.threaded ? 0 : chamfer));
 
   if (fit.snapped) {
     // Mouth wall flaring outward, then the groove that holds the lip. Both
@@ -101,16 +103,18 @@ export function buildContainerGeometry(
     }
     rings.push(ring(fit.floor, fit.innerHalfW - fit.taperDrop, fit.innerHalfW - fit.taperDrop));
   } else if (fit.threaded) {
-    // Internal thread: the ridge grows inward from the opening and the groove
-    // bottoms out on the plain opening radius, so the bore below it is unchanged.
-    const base = fit.innerHalfW - fit.threadDepth;
+    // Rosca interna como canaleta usinada na parede: a abertura fica no raio
+    // nominal e a parede ganha material. Uma aleta solta para dentro da abertura
+    // ficava fina e caía na impressão.
     const length = Math.min(fit.threadLength, fit.height - fit.floor - 0.5);
     const steps = Math.max(8, Math.ceil((length / fit.threadPitch) * 24));
+    // Mesma fase da tampa: a coordenada local começa no fundo da rosca.
+    const phase = (y: number) => y - (fit.height - length);
     const threadRing = (y: number): Ring => ({
       y,
-      points: circlePoints(base, segments).map((p) => {
+      points: circlePoints(fit.innerHalfW, segments).map((p) => {
         const angle = Math.atan2(p.z, p.x);
-        const r = base + helixOffset(fit.threadDepth, fit.threadPitch, angle, fit.height - y);
+        const r = fit.innerHalfW + helixOffset(fit.threadDepth, fit.threadPitch, angle, phase(y));
         return { x: Math.cos(angle) * r, z: Math.sin(angle) * r };
       }),
     });
