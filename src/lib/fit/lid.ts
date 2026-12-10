@@ -4,7 +4,7 @@ import type { PrimitiveConfig } from "../primitives/types";
 import type { PrimitiveGeometryOptions } from "../primitives/geometry";
 import { buildPrimitiveGeometry } from "../primitives/geometry";
 import type { FitConfig } from "./types";
-import { resolveFitPair, type FitResolution } from "./fit";
+import { resolveFitPair, snapProfile, type FitResolution } from "./fit";
 import { buildFitThread } from "./thread";
 
 /**
@@ -117,19 +117,7 @@ function buildSkirtCone(fit: FitResolution, segments: number): THREE.BufferGeome
  */
 function buildSnapSkirt(fit: FitResolution, segments: number): THREE.BufferGeometry {
   const base = fit.skirtHalfW;
-  const offset = fit.snapOffset;
-  const lip = fit.snapHeight;
-  const ramp = lip * 0.4;
-  const flat = lip * 0.2;
-  const profile = [
-    { y: 0, r: base - fit.snapTipDrop },
-    { y: Math.min(0.8, offset * 0.5), r: base },
-    { y: offset, r: base },
-    { y: offset + ramp, r: base + fit.snapBead },
-    { y: offset + ramp + flat, r: base + fit.snapBead },
-    { y: offset + lip, r: base },
-    { y: fit.skirt, r: base },
-  ];
+  const profile = snapProfile(fit);
 
   const half = fit.snapSlot / 2;
   const positions: number[] = [];
@@ -140,12 +128,13 @@ function buildSnapSkirt(fit: FitResolution, segments: number): THREE.BufferGeome
   for (const side of [1, -1] as const) {
     const rings: THREE.Vector3[][] = [];
     for (const point of profile) {
-      const edge = Math.asin(Math.min(1, half / point.r));
+      const r = base + point.add;
+      const edge = Math.asin(Math.min(1, half / r));
       const steps = Math.max(4, Math.ceil(segments / 2));
       const ring: THREE.Vector3[] = [];
       for (let i = 0; i <= steps; i++) {
         const a = edge + ((Math.PI - 2 * edge) * i) / steps;
-        ring.push(new THREE.Vector3(Math.cos(a) * point.r, point.y, side * Math.sin(a) * point.r));
+        ring.push(new THREE.Vector3(Math.cos(a) * r, point.y, side * Math.sin(a) * r));
       }
       rings.push(ring);
     }
@@ -193,6 +182,66 @@ function buildSnapSkirt(fit: FitResolution, segments: number): THREE.BufferGeome
 }
 
 /**
+ * Snap skirt for a box: the same side profile, lofted on the rectangle, with
+ * the lip running around the four faces. A slot across the width splits it in
+ * two halves, joined only by the plate.
+ */
+function buildSnapBoxSkirt(fit: FitResolution): THREE.BufferGeometry {
+  const profile = snapProfile(fit);
+  const half = fit.snapSlot / 2;
+  const positions: number[] = [];
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
+
+  for (const side of [1, -1] as const) {
+    const rings: THREE.Vector3[][] = profile.map((point) => {
+      const hw = fit.skirtHalfW + point.add;
+      const hd = fit.skirtHalfD + point.add;
+      const zMin = side === 1 ? half : -hd;
+      const zMax = side === 1 ? hd : -half;
+      return [
+        new THREE.Vector3(hw, point.y, zMin),
+        new THREE.Vector3(hw, point.y, zMax),
+        new THREE.Vector3(-hw, point.y, zMax),
+        new THREE.Vector3(-hw, point.y, zMin),
+      ];
+    });
+    const count = rings[0].length;
+
+    for (let r = 0; r < rings.length - 1; r++) {
+      const low = rings[r];
+      const up = rings[r + 1];
+      for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        tri(low[i], up[i], low[j]);
+        tri(low[j], up[i], up[j]);
+      }
+    }
+
+    const bottom = rings[0];
+    const top = rings[rings.length - 1];
+    const bottomCenter = new THREE.Vector3();
+    const topCenter = new THREE.Vector3();
+    for (const p of bottom) bottomCenter.add(p);
+    for (const p of top) topCenter.add(p);
+    bottomCenter.multiplyScalar(1 / bottom.length);
+    topCenter.multiplyScalar(1 / top.length);
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count;
+      tri(bottomCenter, bottom[i], bottom[j]);
+      tri(topCenter, top[j], top[i]);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  return geometry;
+}
+
+/**
  * Lid mesh: the primitive spigot plus the flange, with the helical ridge on the
  * skirt when the thread is on. The flange never carries the thread.
  */
@@ -205,10 +254,9 @@ export function buildLidGeometry(
     if (fit.snapped) {
       const plate = buildPrimitiveGeometry(lidToPrimitive(config), { ...opts, part: "flange" });
       if (opts.part === "flange") return plate;
-      const skirt = buildSnapSkirt(
-        fit,
-        opts.segments ?? Math.max(16, Math.round(64 * (config.quality || 1)))
-      );
+      const skirt = fit.circular
+        ? buildSnapSkirt(fit, opts.segments ?? Math.max(16, Math.round(64 * (config.quality || 1))))
+        : buildSnapBoxSkirt(fit);
       return opts.part === "spigot" ? skirt : mergeSolids([plate, skirt]);
     }
     const plate = buildPrimitiveGeometry(lidToPrimitive(config), { ...opts, part: "flange" });

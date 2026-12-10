@@ -58,7 +58,9 @@ export default function FitConfigurator() {
       : fit.snapped
         ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW + fit.snapFlare) * 2)}`
         : `Ø${axis((fit.innerHalfW - fit.threadDepth) * 2)}`
-    : `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)}`;
+    : fit.snapped
+      ? `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)} → ${axis((fit.innerHalfW + fit.snapFlare) * 2)} × ${axis((fit.innerHalfD + fit.snapFlare) * 2)}`
+      : `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)}`;
   const skirtLabel = fit.circular
     ? `Ø${axis(fit.skirtHalfW * 2)} × ${axis(fit.skirt)} mm`
     : `${axis(fit.skirtHalfW * 2)} × ${axis(fit.skirtHalfD * 2)} × ${axis(fit.skirt)} mm`;
@@ -375,10 +377,16 @@ export default function FitConfigurator() {
                   <div className="bg-[var(--surface-container-low)] p-3 rounded-lg border border-[var(--surface-container-high)] space-y-1">
                     <div className="flex justify-between">
                       <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Ressalto</span>
-                      <span className="text-[10px] text-[#632CE5] font-mono">Ø{axis((fit.skirtHalfW + fit.snapBead) * 2)}</span>
+                      <span className="text-[10px] text-[#632CE5] font-mono">
+                        {fit.circular
+                          ? `Ø${axis((fit.skirtHalfW + fit.snapBead) * 2)}`
+                          : `${axis((fit.skirtHalfW + fit.snapBead) * 2)} × ${axis((fit.skirtHalfD + fit.snapBead) * 2)}`}
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Corte no Diâmetro</span>
+                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">
+                        {fit.circular ? 'Corte no Diâmetro' : 'Corte na Largura'}
+                      </span>
                       <span className="text-[10px] text-[var(--workbench-text)] font-mono">{axis(fit.snapSlot)} mm</span>
                     </div>
                   </div>
@@ -469,13 +477,13 @@ export default function FitConfigurator() {
                   />
                 </div>
 
-                {config.shape !== 'cylinder' ? (
-                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
-                    A rosca só existe no cilindro: o filete segue uma hélice, que as faces retas não acompanham.
-                  </p>
-                ) : fit.snapped ? (
+                {fit.snapped ? (
                   <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
                     O encaixe Snap não usa rosca: o ressalto entra na parede que abre para fora e assenta na canaleta. Escolha Reto para roscar.
+                  </p>
+                ) : config.shape !== 'cylinder' ? (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    A rosca só existe no cilindro: o filete segue uma hélice, que as faces retas não acompanham.
                   </p>
                 ) : fit.tapered ? (
                   <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">

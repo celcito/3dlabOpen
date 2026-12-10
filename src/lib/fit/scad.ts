@@ -1,5 +1,5 @@
 import type { FitConfig } from "./types";
-import { resolveFitPair } from "./fit";
+import { resolveFitPair, snapProfile } from "./fit";
 import { lidToPrimitive } from "./lid";
 import { resolveChamfer, resolveFit } from "../primitives/geometry";
 
@@ -44,21 +44,6 @@ export function generateFitScad(config: FitConfig): string {
       lines.push(`T = ${num(fit.threadDepth)};`);
       lines.push(`TH = ${num(fit.threadLength)};`);
     }
-    if (fit.snapped) {
-      const flareHeight = Math.min(1.2, fit.height * 0.1);
-      const grooveTop = Math.max(flareHeight + 0.4, fit.skirt - fit.snapOffset - fit.snapHeight);
-      const grooveBottom = Math.max(grooveTop + 0.6, fit.skirt - fit.snapOffset);
-      lines.push(`RB = ${num(fit.snapBead)};`);
-      lines.push(`SO = ${num(fit.snapOffset)};`);
-      lines.push(`SH = ${num(fit.snapHeight)};`);
-      lines.push(`SLOT = ${num(fit.snapSlot)};`);
-      lines.push(`TIP = ${num(fit.snapTipDrop)};`);
-      lines.push(`TIPH = ${num(Math.min(0.8, fit.snapOffset * 0.5))};`);
-      lines.push(`FLARE = ${num(fit.snapFlare)};`);
-      lines.push(`FLARE_H = ${num(flareHeight)};`);
-      lines.push(`GROOVE_T = ${num(grooveTop)};`);
-      lines.push(`GROOVE_B = ${num(grooveBottom)};`);
-    }
   } else {
     lines.push(`W = ${num(fit.outerHalfW * 2)};`);
     lines.push(`D = ${num(fit.outerHalfD * 2)};`);
@@ -66,6 +51,28 @@ export function generateFitScad(config: FitConfig): string {
     lines.push(`ID = ${num(fit.innerHalfD * 2)};`);
     lines.push(`SW = ${num(fit.skirtHalfW * 2)};`);
     lines.push(`SD = ${num(fit.skirtHalfD * 2)};`);
+  }
+  if (fit.snapped) {
+    const flareHeight = Math.min(1.2, fit.height * 0.1);
+    const grooveTop = Math.max(flareHeight + 0.4, fit.skirt - fit.snapOffset - fit.snapHeight);
+    const grooveBottom = Math.max(grooveTop + 0.6, fit.skirt - fit.snapOffset);
+    lines.push(`RB = ${num(fit.snapBead)};`);
+    lines.push(`SO = ${num(fit.snapOffset)};`);
+    lines.push(`SH = ${num(fit.snapHeight)};`);
+    lines.push(`SLOT = ${num(fit.snapSlot)};`);
+    lines.push(`TIP = ${num(fit.snapTipDrop)};`);
+    lines.push(`TIPH = ${num(Math.min(0.8, fit.snapOffset * 0.5))};`);
+    lines.push(`FLARE = ${num(fit.snapFlare)};`);
+    lines.push(`FLARE_H = ${num(flareHeight)};`);
+    lines.push(`GROOVE_T = ${num(grooveTop)};`);
+    lines.push(`GROOVE_B = ${num(grooveBottom)};`);
+    if (!fit.circular) {
+      // Loft rings for the box skirt: height and the half-size with the lip.
+      const profile = snapProfile(fit);
+      lines.push(`PY = [${profile.map((p) => num(p.y)).join(", ")}];`);
+      lines.push(`PW = [${profile.map((p) => num(fit.skirtHalfW + p.add)).join(", ")}];`);
+      lines.push(`PD = [${profile.map((p) => num(fit.skirtHalfD + p.add)).join(", ")}];`);
+    }
   }
   lines.push("");
 
@@ -210,15 +217,58 @@ export function generateFitScad(config: FitConfig): string {
       "        chamfered_box(W, D, H, C);",
       "        translate([-IW / 2, -ID / 2, F])",
       "            cube([IW, ID, H - F + 1]);",
+      ...(fit.snapped
+        ? [
+            "        // Mouth wall flaring outward on the four faces.",
+            "        translate([0, 0, H - FLARE_H])",
+            "            hull() {",
+            "                cube([IW, ID, 0.002], center = true);",
+            "                translate([0, 0, FLARE_H])",
+            "                    cube([IW + 2 * FLARE, ID + 2 * FLARE, 0.002], center = true);",
+            "                translate([0, 0, FLARE_H + 1])",
+            "                    cube([IW + 2 * FLARE, ID + 2 * FLARE, 0.002], center = true);",
+            "            }",
+            "        // Groove that holds the lip after the slot passes the bore.",
+            "        translate([-(IW + 2 * RB) / 2, -(ID + 2 * RB) / 2, H - GROOVE_B])",
+            "            cube([IW + 2 * RB, ID + 2 * RB, GROOVE_B - GROOVE_T]);",
+          ]
+        : []),
       "    }",
       "}",
       "",
+      ...(fit.snapped
+        ? [
+            "// Skirt with the outward lip, lofted on the rectangle.",
+            "module box_snap_skirt() {",
+            "    for (i = [0 : len(PY) - 2])",
+            "        hull() {",
+            "            translate([0, 0, PY[i]]) cube([2 * PW[i], 2 * PD[i], 0.002], center = true);",
+            "            translate([0, 0, PY[i + 1]]) cube([2 * PW[i + 1], 2 * PD[i + 1], 0.002], center = true);",
+            "        }",
+            "}",
+            "",
+          ]
+        : []),
       "module lid() {",
-      "    union() {",
-      "        box_bottom_chamfer(SW, SD, SKIRT, CL);",
-      "        translate([0, 0, SKIRT])",
-      "            box_top_chamfer(W, D, PLATE, CL);",
-      "    }",
+      ...(fit.snapped
+        ? [
+            "    difference() {",
+            "        union() {",
+            "            box_snap_skirt();",
+            "            translate([0, 0, SKIRT])",
+            "                box_top_chamfer(W, D, PLATE, CL);",
+            "        }",
+            "        // Slot across the width: the halves stay joined by the plate.",
+            "        translate([-W / 2 - 1, -SLOT / 2, -1]) cube([W + 2, SLOT, SKIRT + 1]);",
+            "    }",
+          ]
+        : [
+            "    union() {",
+            "        box_bottom_chamfer(SW, SD, SKIRT, CL);",
+            "        translate([0, 0, SKIRT])",
+            "            box_top_chamfer(W, D, PLATE, CL);",
+            "    }",
+          ]),
       "}"
     );
   }

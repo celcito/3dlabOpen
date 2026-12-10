@@ -203,6 +203,61 @@ describe("snap fit", () => {
     expect(bore.some((p) => Math.abs(p.r - (27.5 + fit.snapBead)) < 0.01)).toBe(true);
   });
 
+  it("runs the lip and the slot around a square skirt", () => {
+    const square = { ...base, shape: "square" as const, width: 50, depth: 50, join: "snap" as const };
+    const fit = resolveFitPair(square);
+    expect(fit.snapped).toBe(true);
+    expect(fit.snapBead).toBeGreaterThanOrEqual(0.3);
+    expect(fit.snapBead).toBeLessThanOrEqual(0.6);
+
+    const skirt = buildLidGeometry(square, { part: "spigot" });
+    const s = bbox(skirt);
+    expect(s.x).toBeCloseTo((fit.skirtHalfW + fit.snapBead) * 2, 5);
+    expect(s.z).toBeCloseTo((fit.skirtHalfD + fit.snapBead) * 2, 5);
+    expect(s.maxY).toBeCloseTo(fit.skirt, 5);
+
+    // The slot removes everything inside |z| < slot / 2.
+    const positions = skirt.attributes.position;
+    let minAbsZ = Infinity;
+    for (let i = 0; i < positions.count; i++) {
+      minAbsZ = Math.min(minAbsZ, Math.abs(positions.getZ(i)));
+    }
+    expect(minAbsZ).toBeCloseTo(fit.snapSlot / 2, 6);
+  });
+
+  it("keeps the lip on both axes of a rectangle and the groove in the container", () => {
+    const rect = { ...base, shape: "rectangle" as const, width: 50, depth: 80, join: "snap" as const };
+    const fit = resolveFitPair(rect);
+
+    const s = bbox(buildLidGeometry(rect, { part: "spigot" }));
+    expect(s.x).toBeCloseTo((fit.skirtHalfW + fit.snapBead) * 2, 5);
+    expect(s.z).toBeCloseTo((fit.skirtHalfD + fit.snapBead) * 2, 5);
+
+    const container = buildContainerGeometry(rect);
+    const cs = bbox(container);
+    expect(cs.x).toBeCloseTo(50, 5);
+    expect(cs.z).toBeCloseTo(80, 5);
+    const positions = container.attributes.position;
+    let groove = false;
+    let flare = false;
+    for (let i = 0; i < positions.count; i++) {
+      const x = Math.abs(positions.getX(i));
+      if (Math.abs(x - (fit.innerHalfW + fit.snapBead)) < 1e-6) groove = true;
+      if (Math.abs(x - (fit.innerHalfW + fit.snapFlare)) < 1e-6) flare = true;
+    }
+    expect(groove).toBe(true);
+    expect(flare).toBe(true);
+  });
+
+  it("emits the box lip, the slot and the groove in the SCAD", () => {
+    const scad = generateFitScad({ ...base, shape: "square", width: 50, depth: 50, join: "snap" });
+    expect(scad).toContain("module box_snap_skirt()");
+    expect(scad).toContain("PY = [");
+    expect(scad).toContain("PW = [");
+    expect(scad).toContain("IW + 2 * RB");
+    expect(scad).not.toContain("rotate_extrude");
+  });
+
   it("wins over the thread and emits the lip and the slot in the SCAD", () => {
     const fit = resolveFitPair({ ...snap, thread: true });
     expect(fit.threaded).toBe(false);

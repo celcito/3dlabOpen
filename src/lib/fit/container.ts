@@ -77,17 +77,19 @@ export function buildContainerGeometry(
   rings.push(ring(fit.height, fit.outerHalfW, fit.outerHalfD, chamfer));
 
   if (fit.snapped) {
-    // Mouth wall flaring outward, then the groove that holds the lip.
+    // Mouth wall flaring outward, then the groove that holds the lip. Both
+    // axes grow by the same amount, so the bead runs around the four faces.
     const width = fit.innerHalfW;
+    const depth = fit.innerHalfD;
     const flare = Math.min(1.2, fit.height * 0.1);
     const grooveTop = Math.max(flare + 0.4, fit.skirt - fit.snapOffset - fit.snapHeight);
     const grooveBottom = Math.max(grooveTop + 0.6, fit.skirt - fit.snapOffset);
-    rings.push(ring(fit.height, width + fit.snapFlare, width + fit.snapFlare));
-    rings.push(ring(fit.height - flare, width, width));
-    rings.push(ring(fit.height - grooveTop, width, width));
-    rings.push(ring(fit.height - grooveTop, width + fit.snapBead, width + fit.snapBead));
-    rings.push(ring(fit.height - grooveBottom, width + fit.snapBead, width + fit.snapBead));
-    rings.push(ring(fit.height - grooveBottom, width, width));
+    rings.push(ring(fit.height, width + fit.snapFlare, depth + fit.snapFlare));
+    rings.push(ring(fit.height - flare, width, depth));
+    rings.push(ring(fit.height - grooveTop, width, depth));
+    rings.push(ring(fit.height - grooveTop, width + fit.snapBead, depth + fit.snapBead));
+    rings.push(ring(fit.height - grooveBottom, width + fit.snapBead, depth + fit.snapBead));
+    rings.push(ring(fit.height - grooveBottom, width, depth));
   } else if (fit.tapered) {
     // Funnel mouth: the opening narrows toward the bottom by `taperDrop`, then
     // the bore keeps that narrower radius down to the floor.
