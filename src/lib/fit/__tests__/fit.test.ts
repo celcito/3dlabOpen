@@ -131,6 +131,17 @@ describe("lid geometry", () => {
     expect(flangeSize.y).toBeCloseTo(4, 5);
   });
 
+  it("keeps the skirt radius on a small thick-walled cylinder", () => {
+    // Ø10 with a 2.5 mm wall gives a 2.9 mm fit clearance, well over the old
+    // 40% of radius cap, which made the skirt wider than the opening.
+    const small: FitConfig = { ...base, diameter: 10, wall: 2.5, clearance: 0.4, lidSkirt: 5 };
+    const fit = resolveFitPair(small);
+    expect(fit.skirtHalfW).toBeCloseTo(2.1, 5);
+
+    const skirt = Math.max(...radii(buildLidGeometry(small, { part: "spigot" })).map((p) => p.r));
+    expect(skirt).toBeCloseTo(fit.skirtHalfW, 2);
+  });
+
   it("stacks the skirt and the plate into the lid height", () => {
     const config = lidToPrimitive(base);
     const s = bbox(buildPrimitiveGeometry(config));
