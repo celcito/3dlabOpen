@@ -44,7 +44,13 @@ function isRateLimited(error: unknown): boolean {
   return status === 429 || /429|RESOURCE_EXHAUSTED|rate limit|quota/i.test(errorMessage(error));
 }
 
-async function generateOpenAIImage(prompt: string, aspectRatio: string): Promise<string> {
+function parseDataUrl(image: string): { mimeType: string; base64Data: string } | null {
+  const match = image.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return { mimeType: match[1], base64Data: match[2] };
+}
+
+async function generateOpenAIImage(prompt: string, aspectRatio: string, referenceImage?: string): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY not configured");
 
@@ -53,21 +59,46 @@ async function generateOpenAIImage(prompt: string, aspectRatio: string): Promise
     : aspectRatio === "16:9" || aspectRatio === "4:3"
     ? "1536x1024"
     : "1024x1024";
-  const response = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1",
-      prompt,
-      n: 1,
-      size,
-      quality: "medium",
-      output_format: "png",
-    }),
-  });
+  const model = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1";
+  const reference = referenceImage ? parseDataUrl(referenceImage) : null;
+
+  let response: Response;
+  if (reference) {
+    // With a reference photo we must use the edit endpoint, otherwise the
+    // generated image ignores the person in the photo.
+    const form = new FormData();
+    form.append("model", model);
+    form.append("prompt", prompt);
+    form.append("n", "1");
+    form.append("size", size);
+    form.append("quality", "medium");
+    form.append(
+      "image",
+      new Blob([new Uint8Array(Buffer.from(reference.base64Data, "base64"))], { type: reference.mimeType }),
+      "reference.png",
+    );
+    response = await fetch("https://api.openai.com/v1/images/edits", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+    });
+  } else {
+    response = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        prompt,
+        n: 1,
+        size,
+        quality: "medium",
+        output_format: "png",
+      }),
+    });
+  }
   if (!response.ok) {
     const detail = await response.text();
     throw new Error(`OpenAI image API failed (${response.status}): ${detail.slice(0, 500)}`);
@@ -155,12 +186,15 @@ Return only the optimized prompt.`;
   app.post("/api/ai-figures/generate-image", async (req, res) => {
     let enhancedPrompt = "";
     let fallbackAspectRatio = "1:1";
+    let referenceImage: string | undefined;
     try {
-      const { prompt, aspectRatio = "1:1", model = "gemini-3.1-flash-lite-image", physicalFormat = "statue" } = req.body;
+      const { prompt, aspectRatio = "1:1", model = "gemini-3.1-flash-lite-image", physicalFormat = "statue", image, mode } = req.body;
       fallbackAspectRatio = aspectRatio;
       if (!prompt) {
         return res.status(400).json({ error: "Prompt is required" });
       }
+      const reference = typeof image === "string" ? parseDataUrl(image) : null;
+      if (reference) referenceImage = image;
 
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ error: "Gemini API key is not configured" });
@@ -177,7 +211,11 @@ Return only the optimized prompt.`;
 
       // We append description details to get a high-quality 3D printing/resin model style preview
        enhancedPrompt = "";
-      if (physicalFormat === "articulated") {
+      if (mode === "packaging") {
+        // The client already sends a full packaging prompt: keep it as is so the
+        // retail box composition is not replaced by a studio pedestal render.
+        enhancedPrompt = prompt;
+      } else if (physicalFormat === "articulated") {
         enhancedPrompt = `3D print-in-place articulated sensory flexi fidget toy of: ${prompt}. Showcasing flexible segmented interlocking joints, flat bottom, resting on a plain dark studio table surface, realistic plastic material, high quality render.`;
       } else if (physicalFormat === "articulated_keychain") {
         enhancedPrompt = `3D print-in-place articulated sensory fidget keychain toy of: ${prompt}. Combining flexible wiggling joint segments with a sturdy connector loop ring integrated on top of its head, pocket-sized, flat bottom, resting on a plain dark studio tabletop, realistic plastic material, high quality render.`;
@@ -189,14 +227,20 @@ Return only the optimized prompt.`;
         enhancedPrompt = `3D digital sculpture of: ${prompt}. Centered composition, plain neutral dark studio background, displayed on a pedestal or base, realistic materials, intricate fine details, optimized for 3D printing, high quality render.`;
       }
 
+      const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
+      if (reference) {
+        parts.push({ inlineData: { mimeType: reference.mimeType, data: reference.base64Data } });
+        parts.push({
+          text: `${enhancedPrompt} Keep the same character as the reference image: same face, hair, colors and outfit.`,
+        });
+      } else {
+        parts.push({ text: enhancedPrompt });
+      }
+
       const response = await ai.models.generateContent({
         model,
         contents: {
-          parts: [
-            {
-              text: enhancedPrompt,
-            },
-          ],
+          parts,
         },
         config: {
           imageConfig: {
@@ -227,7 +271,7 @@ Return only the optimized prompt.`;
       let fallbackErrorMessage = "";
       if (geminiStatus(error) === 429 && process.env.OPENAI_API_KEY) {
         try {
-          const fallbackImageUrl = await generateOpenAIImage(enhancedPrompt, fallbackAspectRatio);
+          const fallbackImageUrl = await generateOpenAIImage(enhancedPrompt, fallbackAspectRatio, referenceImage);
           console.warn("Gemini image quota reached; image generated with OpenAI fallback");
           return res.json({ imageUrl: fallbackImageUrl, provider: "openai", fallback: true });
         } catch (fallbackError: any) {

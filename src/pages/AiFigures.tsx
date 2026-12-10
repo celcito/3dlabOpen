@@ -35,7 +35,9 @@ export default function AiFigures() {
     isGeneratingImage, setIsGeneratingImage, generatedImage, setGeneratedImage,
     aspectRatio, setAspectRatio, loadingStep, uploadedImage, setUploadedImage,
     isAnalyzingImage, setIsAnalyzingImage, analysisResult, setAnalysisResult,
-    selectedStyle, setSelectedStyle, isDragActive, setIsDragActive, activeTab, setActiveTab,
+    selectedStyle, setSelectedStyle, packagingStyle, setPackagingStyle, packagingImage, setPackagingImage,
+    isGeneratingPackaging, setIsGeneratingPackaging,
+    isDragActive, setIsDragActive, activeTab, setActiveTab,
     physicalFormat, setPhysicalFormat, isExporting3D, setIsExporting3D, export3DSuccess,
     setExport3DSuccess, export3DError, setExport3DError, exportedFileInfo, setExportedFileInfo,
     savedTemplates, setSavedTemplates, newTemplateName, setNewTemplateName, saveSuccess, setSaveSuccess,
@@ -225,6 +227,7 @@ export default function AiFigures() {
     reader.onloadend = () => {
       setUploadedImage(reader.result as string);
       setAnalysisResult("");
+      setPackagingImage("");
     };
     reader.readAsDataURL(file);
   };
@@ -254,6 +257,7 @@ export default function AiFigures() {
     setIsAnalyzingImage(true);
     setError("");
     setAnalysisResult("");
+    setPackagingImage("");
 
     try {
       const response = await fetch("/api/ai-figures/analyze-image", {
@@ -306,6 +310,74 @@ export default function AiFigures() {
     } finally {
       setIsAnalyzingImage(false);
     }
+  };
+
+  // Packaging templates: {subject} is replaced by the figure description.
+  const packagingPrompts: Record<"funko" | "nendoroid" | "blister", { label: string; desc: string }> = {
+    funko: { label: "Funko Pop", desc: "Vinil, cabeça grande e caixa com janela" },
+    nendoroid: { label: "Nendoroid", desc: "Anime premium com blister e acessórios" },
+    blister: { label: "Blister Retrô", desc: "Cartela ilustrada anos 80/90" },
+  };
+
+  const packagingText: Record<"funko" | "nendoroid" | "blister", (subject: string) => string> = {
+    funko: (subject) =>
+      `A 3D vinyl collectible figure in Chibi Funko Pop style of ${subject}, oversized head, cute big black eyes, inside a retail collectible cardboard window box packaging. The box has vibrant purple and black graphic design, a bold title with the character name printed on the top, a clear plastic display window showing the full figure, and a small "LIMITED EDITION" sticker on the corner. Studio product photography, softbox lighting, subtle reflections on the plastic window, clean neutral background, 8k resolution, Unreal Engine 5 render style.`,
+    nendoroid: (subject) =>
+      `Product shot of an official Japanese Nendoroid-style Chibi action figure of ${subject} sealed inside its glossy retail window box. Inside the clear molded plastic blister, the cute chibi figure is posed with extra interchangeable accessories. The packaging features colorful anime-inspired typography with the character name, Japanese text details, and a shiny holographic authenticity seal. Placed on a sleek wooden desk, bright studio lighting, macro photography, sharp focus, realistic plastic and cardboard textures.`,
+    blister: (subject) =>
+      `A cute Chibi-style collectible toy figure of ${subject} sealed inside a classic vintage blister pack packaging. The figure is encased in a molded clear thermoformed plastic bubble mounted on a thick illustrated cardboard backing card. The backing card features retro comic book art, vibrant colors, and a bold header logo with the character name. Studio lighting, realistic light glare on the curved plastic bubble, isolated on a clean light gray background, hyper-detailed, photorealistic.`,
+  };
+
+  // Generates a second image: the same figure sealed in a retail package.
+  const handleGeneratePackaging = async () => {
+    const subjectSource = result || prompt;
+    if (!subjectSource && !generatedImage && !uploadedImage) {
+      setError("Envie uma foto ou gere um bonequinho primeiro.");
+      return;
+    }
+
+    setIsGeneratingPackaging(true);
+    setError("");
+
+    try {
+      const subject = generatedImage
+        ? "the exact collectible figure shown in the reference image, keeping the same character, colors, outfit and pose"
+        : subjectSource || "the person in the reference photo, stylized as a cute chibi collectible character";
+
+      const response = await fetch("/api/ai-figures/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: packagingText[packagingStyle](subject),
+          aspectRatio: "3:4",
+          physicalFormat,
+          mode: "packaging",
+          image: generatedImage || uploadedImage || undefined,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível gerar a imagem com embalagem.");
+      }
+
+      setPackagingImage(data.imageUrl);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsGeneratingPackaging(false);
+    }
+  };
+
+  const handleDownloadPackaging = () => {
+    if (!packagingImage) return;
+    const link = document.createElement("a");
+    link.href = packagingImage;
+    link.download = `vertice-figurine-packaging-${Date.now()}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const aspectRatios = [
@@ -640,7 +712,7 @@ export default function AiFigures() {
                             className="w-full h-full object-cover"
                           />
                           <button
-                            onClick={() => { setUploadedImage(null); setAnalysisResult(""); }}
+                            onClick={() => { setUploadedImage(null); setAnalysisResult(""); setPackagingImage(""); }}
                             className="absolute inset-0 bg-white/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs font-bold text-red-400 cursor-pointer"
                           >
                             Remover
@@ -722,6 +794,51 @@ export default function AiFigures() {
                       {isAnalyzingImage ? "Analisando Traços & Renderizando..." : "Analisar Foto e Criar Bonequinho"}
                     </button>
                   </div>
+                </div>
+
+                {/* Packaging */}
+                <div className="bg-white border border-[var(--surface-container-high)] p-6 rounded-lg space-y-5">
+                  <div>
+                    <label className="text-[10px] uppercase text-[#632CE5] font-black tracking-widest flex items-center">
+                      <span>03. Embalagem do Bonequinho / Packaging</span>
+                      <HelpTooltip text="Gere uma segunda imagem separada: o mesmo bonequinho já dentro de uma embalagem de loja." />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {(Object.keys(packagingPrompts) as Array<keyof typeof packagingPrompts>).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setPackagingStyle(key)}
+                        className={`text-left p-4 rounded-lg border transition-all cursor-pointer relative flex flex-col justify-between h-24 bg-white ${
+                          packagingStyle === key
+                            ? "border-[#632CE5] shadow-[0_0_15px_rgba(124,58,237,0.15)] text-[#632CE5]"
+                            : "border-[var(--surface-container-high)] text-zinc-400 hover:border-[var(--surface-container-high)]"
+                        }`}
+                      >
+                        <span className="text-[10px] font-black uppercase tracking-wider">{packagingPrompts[key].label}</span>
+                        <span className="text-[8px] text-zinc-500 leading-relaxed font-medium">{packagingPrompts[key].desc}</span>
+                        {packagingStyle === key && (
+                          <div className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[#632CE5]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGeneratePackaging}
+                    disabled={isGeneratingPackaging || isAnalyzingImage || (!generatedImage && !uploadedImage && !result && !prompt)}
+                    className="w-full bg-white text-black font-black uppercase text-[10px] py-3.5 px-6 tracking-widest hover:bg-[#632CE5] hover:text-black transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded cursor-pointer"
+                  >
+                    {isGeneratingPackaging ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-black" />
+                    ) : (
+                      <Layers className="w-4 h-4 text-black" />
+                    )}
+                    {isGeneratingPackaging ? "Montando a Embalagem..." : "Gerar Imagem com Embalagem"}
+                  </button>
                 </div>
 
                 {/* Analysis result */}
@@ -917,6 +1034,51 @@ export default function AiFigures() {
                 </div>
               )}
             </div>
+
+            {/* BONECO NA EMBALAGEM / FIGURE IN PACKAGING */}
+            {(packagingImage || isGeneratingPackaging) && (
+              <div className="bg-white border border-[var(--surface-container-high)] rounded-lg p-6 space-y-4">
+                <h3 className="text-[10px] uppercase text-zinc-400 font-bold tracking-widest border-b border-[var(--surface-container-high)] pb-3 flex items-center">
+                  <span>Boneco na Embalagem / Figure in Packaging</span>
+                  <HelpTooltip text="Imagem separada do bonequinho dentro da embalagem escolhida, pronta para mostrar ou vender." />
+                </h3>
+
+                <div className="relative bg-white border border-[var(--surface-container-high)] rounded-lg overflow-hidden flex items-center justify-center min-h-[260px] shadow-inner">
+                  {isGeneratingPackaging ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                      <div className="w-14 h-14 rounded-full border-4 border-[var(--surface-container-high)] border-t-[#632CE5] animate-spin" />
+                      <p className="text-[10px] text-[#632CE5] font-medium">Montando a embalagem...</p>
+                    </div>
+                  ) : (
+                    <img
+                      src={packagingImage}
+                      alt="Boneco na embalagem"
+                      referrerPolicy="no-referrer"
+                      className="max-w-full max-h-[420px] rounded object-contain shadow-2xl"
+                    />
+                  )}
+                </div>
+
+                {packagingImage && (
+                  <div className="flex gap-3">
+                    <button
+                      onClick={handleDownloadPackaging}
+                      className="flex-1 bg-[var(--surface-container-high)] hover:bg-[var(--workbench-viewport)] text-zinc-300 hover:text-[var(--workbench-text)] border border-[var(--surface-container-high)] py-2.5 rounded font-bold uppercase text-[9px] tracking-widest transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Baixar Embalagem
+                    </button>
+                    <button
+                      onClick={handleGeneratePackaging}
+                      disabled={isGeneratingPackaging}
+                      className="bg-transparent border border-[var(--surface-container-high)] hover:border-[var(--surface-container-high)] text-zinc-500 hover:text-zinc-300 p-2.5 rounded transition-all cursor-pointer"
+                      title="Gerar outra variação"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* EXPORTADOR DE MALHA 3D / 3D MESH EXPORTER */}
             <div className="bg-white border border-[var(--surface-container-high)] rounded-lg p-6 space-y-4">

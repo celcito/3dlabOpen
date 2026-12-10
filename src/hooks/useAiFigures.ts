@@ -38,6 +38,9 @@ export function useAiFigures() {
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
   const [analysisResult, setAnalysisResult] = useState("");
   const [selectedStyle, setSelectedStyle] = useState<"rpg" | "chibi" | "cyberpunk" | "classic">("rpg");
+  const [packagingStyle, setPackagingStyle] = useState<"funko" | "nendoroid" | "blister">("funko");
+  const [packagingImage, setPackagingImage] = useState("");
+  const [isGeneratingPackaging, setIsGeneratingPackaging] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const [activeTab, setActiveTab] = useState<"text" | "photo" | "lineart">("text");
   const [physicalFormat, setPhysicalFormat] = useState<"statue" | "articulated" | "keychain" | "articulated_keychain" | "drawing_plate">("statue");
@@ -68,7 +71,9 @@ export function useAiFigures() {
     isGeneratingImage, setIsGeneratingImage, generatedImage, setGeneratedImage,
     aspectRatio, setAspectRatio, loadingStep, uploadedImage, setUploadedImage,
     isAnalyzingImage, setIsAnalyzingImage, analysisResult, setAnalysisResult,
-    selectedStyle, setSelectedStyle, isDragActive, setIsDragActive, activeTab, setActiveTab,
+    selectedStyle, setSelectedStyle, packagingStyle, setPackagingStyle, packagingImage, setPackagingImage,
+    isGeneratingPackaging, setIsGeneratingPackaging,
+    isDragActive, setIsDragActive, activeTab, setActiveTab,
     physicalFormat, setPhysicalFormat, isExporting3D, setIsExporting3D, export3DSuccess,
     setExport3DSuccess, export3DError, setExport3DError, exportedFileInfo, setExportedFileInfo,
     savedTemplates, setSavedTemplates, newTemplateName, setNewTemplateName, saveSuccess, setSaveSuccess,
