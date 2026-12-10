@@ -172,6 +172,48 @@ describe("tapered fit", () => {
   });
 });
 
+describe("snap fit", () => {
+  const snap = { ...base, join: "snap" as const };
+
+  it("puts an outward lip on the skirt and a slot across the diameter", () => {
+    const fit = resolveFitPair(snap);
+    expect(fit.snapped).toBe(true);
+    expect(fit.snapBead).toBeCloseTo(0.6, 5);
+    expect(fit.snapSlot).toBeCloseTo(1.2, 5);
+
+    const skirt = radii(buildLidGeometry(snap, { part: "spigot" })).filter((p) => p.r > 0.5);
+    expect(Math.max(...skirt.map((p) => p.r))).toBeCloseTo(27.7, 1);
+    // The slot removes everything inside |z| < slot / 2 near the lip.
+    const lip = radii(buildLidGeometry(snap, { part: "spigot" })).filter((p) => p.r > 27.3);
+    const positions = buildLidGeometry(snap, { part: "spigot" }).attributes.position;
+    let minAbsZ = Infinity;
+    for (let i = 0; i < positions.count; i++) {
+      if (Math.abs(positions.getY(i)) < 9 && Math.hypot(positions.getX(i), positions.getZ(i)) > 1) {
+        minAbsZ = Math.min(minAbsZ, Math.abs(positions.getZ(i)));
+      }
+    }
+    expect(lip.length).toBeGreaterThan(0);
+    expect(minAbsZ).toBeGreaterThanOrEqual(0.59);
+  });
+
+  it("opens the mouth outward and cuts the groove at the lip depth", () => {
+    const fit = resolveFitPair(snap);
+    const bore = radii(buildContainerGeometry(snap)).filter((p) => p.r > 0.5);
+    expect(bore.some((p) => Math.abs(p.r - (27.5 + fit.snapFlare)) < 0.01 && p.y > fit.height - 1.3)).toBe(true);
+    expect(bore.some((p) => Math.abs(p.r - (27.5 + fit.snapBead)) < 0.01)).toBe(true);
+  });
+
+  it("wins over the thread and emits the lip and the slot in the SCAD", () => {
+    const fit = resolveFitPair({ ...snap, thread: true });
+    expect(fit.threaded).toBe(false);
+    const scad = generateFitScad(snap);
+    expect(scad).toContain("RB = 0.6;");
+    expect(scad).toContain("SLOT = 1.2;");
+    expect(scad).toContain("module snap_skirt()");
+    expect(scad).toContain("cube([2 * RO + 2, SLOT, SKIRT + 1]);");
+  });
+});
+
 describe("generateFitScad", () => {
   it("emits both modules with the resolved numbers", () => {
     const scad = generateFitScad(base);

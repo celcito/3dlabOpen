@@ -76,7 +76,19 @@ export function buildContainerGeometry(
   if (chamfer > 0) rings.push(ring(fit.height - chamfer, fit.outerHalfW, fit.outerHalfD));
   rings.push(ring(fit.height, fit.outerHalfW, fit.outerHalfD, chamfer));
 
-  if (fit.tapered) {
+  if (fit.snapped) {
+    // Mouth wall flaring outward, then the groove that holds the lip.
+    const width = fit.innerHalfW;
+    const flare = Math.min(1.2, fit.height * 0.1);
+    const grooveTop = Math.max(flare + 0.4, fit.skirt - fit.snapOffset - fit.snapHeight);
+    const grooveBottom = Math.max(grooveTop + 0.6, fit.skirt - fit.snapOffset);
+    rings.push(ring(fit.height, width + fit.snapFlare, width + fit.snapFlare));
+    rings.push(ring(fit.height - flare, width, width));
+    rings.push(ring(fit.height - grooveTop, width, width));
+    rings.push(ring(fit.height - grooveTop, width + fit.snapBead, width + fit.snapBead));
+    rings.push(ring(fit.height - grooveBottom, width + fit.snapBead, width + fit.snapBead));
+    rings.push(ring(fit.height - grooveBottom, width, width));
+  } else if (fit.tapered) {
     // Funnel mouth: the opening narrows toward the bottom by `taperDrop`, then
     // the bore keeps that narrower radius down to the floor.
     const steps = Math.max(4, Math.ceil(fit.taperDrop / 0.1));

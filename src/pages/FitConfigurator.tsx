@@ -55,7 +55,9 @@ export default function FitConfigurator() {
   const openingLabel = fit.circular
     ? fit.tapered
       ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW - fit.taperDrop) * 2)}`
-      : `Ø${axis((fit.innerHalfW - fit.threadDepth) * 2)}`
+      : fit.snapped
+        ? `Ø${axis(fit.innerHalfW * 2)} → Ø${axis((fit.innerHalfW + fit.snapFlare) * 2)}`
+        : `Ø${axis((fit.innerHalfW - fit.threadDepth) * 2)}`
     : `${axis(fit.innerHalfW * 2)} × ${axis(fit.innerHalfD * 2)}`;
   const skirtLabel = fit.circular
     ? `Ø${axis(fit.skirtHalfW * 2)} × ${axis(fit.skirt)} mm`
@@ -341,19 +343,20 @@ export default function FitConfigurator() {
 
                 <div className="space-y-2">
                   <span className="text-[9px] uppercase font-bold text-[var(--on-surface-variant)]">Tipo de Encaixe</span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {([
                       { id: 'straight', label: 'Reto' },
                       { id: 'taper', label: 'Cônico' },
-                    ] as { id: "straight" | "taper"; label: string }[]).map((t) => (
+                      { id: 'snap', label: 'Snap' },
+                    ] as { id: "straight" | "taper" | "snap"; label: string }[]).map((t) => (
                       <button
                         key={t.id}
                         onClick={() =>
                           setConfig({
                             ...config,
                             join: t.id,
-                            // A rosca não acompanha o cone: o encaixe cônico a desliga.
-                            thread: t.id === 'taper' ? false : config.thread,
+                            // A rosca não acompanha o cone nem o Snap.
+                            thread: t.id === 'straight' ? config.thread : false,
                           })
                         }
                         className={`py-2 px-2 text-[9px] font-bold uppercase tracking-wider rounded-lg border transition-all ${
@@ -368,7 +371,18 @@ export default function FitConfigurator() {
                   </div>
                 </div>
 
-                {fit.tapered ? (
+                {fit.snapped ? (
+                  <div className="bg-[var(--surface-container-low)] p-3 rounded-lg border border-[var(--surface-container-high)] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Ressalto</span>
+                      <span className="text-[10px] text-[#632CE5] font-mono">Ø{axis((fit.skirtHalfW + fit.snapBead) * 2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Corte no Diâmetro</span>
+                      <span className="text-[10px] text-[var(--workbench-text)] font-mono">{axis(fit.snapSlot)} mm</span>
+                    </div>
+                  </div>
+                ) : fit.tapered ? (
                   <div className="bg-[var(--surface-container-low)] p-3 rounded-lg border border-[var(--surface-container-high)] space-y-1">
                     <div className="flex justify-between">
                       <span className="text-[9px] text-[var(--on-surface-variant)] font-bold uppercase">Ponta</span>
@@ -458,6 +472,10 @@ export default function FitConfigurator() {
                 {config.shape !== 'cylinder' ? (
                   <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
                     A rosca só existe no cilindro: o filete segue uma hélice, que as faces retas não acompanham.
+                  </p>
+                ) : fit.snapped ? (
+                  <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">
+                    O encaixe Snap não usa rosca: o ressalto entra na parede que abre para fora e assenta na canaleta. Escolha Reto para roscar.
                   </p>
                 ) : fit.tapered ? (
                   <p className="text-[9px] text-[var(--on-surface-variant)] leading-relaxed">

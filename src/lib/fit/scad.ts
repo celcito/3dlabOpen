@@ -44,6 +44,21 @@ export function generateFitScad(config: FitConfig): string {
       lines.push(`T = ${num(fit.threadDepth)};`);
       lines.push(`TH = ${num(fit.threadLength)};`);
     }
+    if (fit.snapped) {
+      const flareHeight = Math.min(1.2, fit.height * 0.1);
+      const grooveTop = Math.max(flareHeight + 0.4, fit.skirt - fit.snapOffset - fit.snapHeight);
+      const grooveBottom = Math.max(grooveTop + 0.6, fit.skirt - fit.snapOffset);
+      lines.push(`RB = ${num(fit.snapBead)};`);
+      lines.push(`SO = ${num(fit.snapOffset)};`);
+      lines.push(`SH = ${num(fit.snapHeight)};`);
+      lines.push(`SLOT = ${num(fit.snapSlot)};`);
+      lines.push(`TIP = ${num(fit.snapTipDrop)};`);
+      lines.push(`TIPH = ${num(Math.min(0.8, fit.snapOffset * 0.5))};`);
+      lines.push(`FLARE = ${num(fit.snapFlare)};`);
+      lines.push(`FLARE_H = ${num(flareHeight)};`);
+      lines.push(`GROOVE_T = ${num(grooveTop)};`);
+      lines.push(`GROOVE_B = ${num(grooveBottom)};`);
+    }
   } else {
     lines.push(`W = ${num(fit.outerHalfW * 2)};`);
     lines.push(`D = ${num(fit.outerHalfD * 2)};`);
@@ -97,20 +112,56 @@ export function generateFitScad(config: FitConfig): string {
             "            cylinder(h = TL, r1 = RI - TD, r2 = RI);",
           ]
         : []),
+      ...(fit.snapped
+        ? [
+            "        // Mouth wall flaring outward.",
+            "        translate([0, 0, H - FLARE_H])",
+            "            cylinder(h = FLARE_H + 1, r1 = RI, r2 = RI + FLARE);",
+            "        // Groove that holds the lip after the slot passes the bore.",
+            "        translate([0, 0, H - GROOVE_B])",
+            "            cylinder(h = GROOVE_B - GROOVE_T, r = RI + RB);",
+          ]
+        : []),
       "    }",
       "}",
       "",
+      ...(fit.snapped
+        ? [
+            "// Skirt with the outward lip, like the pencil base.",
+            "module snap_skirt() {",
+            "    rotate_extrude($fn = 96)",
+            "        polygon(points = [[0, 0], [RS - TIP, 0], [RS, TIPH], [RS, SO],",
+            "            [RS + RB, SO + SH * 0.4], [RS + RB, SO + SH * 0.6], [RS, SO + SH],",
+            "            [RS, SKIRT], [0, SKIRT]]);",
+            "}",
+            "",
+          ]
+        : []),
       "module lid() {",
-      "    union() {",
-      ...(fit.tapered
-        ? [`        cylinder(h = SKIRT, r1 = RS - TD, r2 = RS);`]
+      ...(fit.snapped
+        ? [
+            "    difference() {",
+            "        union() {",
+            "            snap_skirt();",
+            "            translate([0, 0, SKIRT])",
+            "                top_chamfer_cylinder(RO, PLATE, CL);",
+            "        }",
+            "        // Slot across the diameter: the halves stay joined by the plate.",
+            "        translate([-RO - 1, -SLOT / 2, -1]) cube([2 * RO + 2, SLOT, SKIRT + 1]);",
+            "    }",
+          ]
         : [
-            `        bottom_chamfer_cylinder(${fit.threaded ? "RS - T" : "RS"}, SKIRT, CL);`,
-            ...(fit.threaded ? ["        thread_helix(RS - T, T, P, SKIRT);"] : []),
+            "    union() {",
+            ...(fit.tapered
+              ? [`        cylinder(h = SKIRT, r1 = RS - TD, r2 = RS);`]
+              : [
+                  `        bottom_chamfer_cylinder(${fit.threaded ? "RS - T" : "RS"}, SKIRT, CL);`,
+                  ...(fit.threaded ? ["        thread_helix(RS - T, T, P, SKIRT);"] : []),
+                ]),
+            "        translate([0, 0, SKIRT])",
+            "            top_chamfer_cylinder(RO, PLATE, CL);",
+            "    }",
           ]),
-      "        translate([0, 0, SKIRT])",
-      "            top_chamfer_cylinder(RO, PLATE, CL);",
-      "    }",
       "}"
     );
   } else {

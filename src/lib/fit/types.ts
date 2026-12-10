@@ -1,7 +1,10 @@
 export type FitShape = "cylinder" | "square" | "rectangle";
 
-/** Straight skirt (constant radius) or tapered skirt (thinner tip, like a pencil point). */
-export type FitJoin = "straight" | "taper";
+/**
+ * Straight skirt, tapered skirt (thinner tip, like a pencil point) or snap
+ * skirt (outward lip cut by a slot, like the pencil base).
+ */
+export type FitJoin = "straight" | "taper" | "snap";
 
 /**
  * Lid + container pair. Every size comes from the container's OUTSIDE
@@ -30,7 +33,7 @@ export interface FitConfig {
   /** Clearance per side between the skirt and the container wall, mm. */
   clearance: number;
 
-  /** Conical seat: the skirt is thinner at the bottom and sits in a funnel mouth. Cylinders only. */
+  /** Conical seat or snap lip: cylinders only. */
   join?: FitJoin;
 
   /** Screw thread between the lid skirt and the container opening (cylinders only). */

@@ -29,6 +29,20 @@ export interface FitResolution {
   taperLength: number;
   /** Radial drop from the skirt root to its thinner tip, mm. */
   taperDrop: number;
+  /** True when the skirt carries an outward lip split by a slot. Cylinders only. */
+  snapped: boolean;
+  /** Radial height of the snap lip over the skirt, mm. */
+  snapBead: number;
+  /** Distance from the skirt tip to the start of the lip, mm. */
+  snapOffset: number;
+  /** Length of the lip along the skirt, mm. */
+  snapHeight: number;
+  /** Width of the slot cut across the diameter, mm. */
+  snapSlot: number;
+  /** Chamfer that narrows the very tip, mm. */
+  snapTipDrop: number;
+  /** Radial widening of the container mouth, mm. */
+  snapFlare: number;
   /** True when the lid and the container get a screw thread. Cylinders only. */
   threaded: boolean;
   /** Thread pitch, mm per turn. */
@@ -80,8 +94,20 @@ export function resolveFitPair(config: FitConfig): FitResolution {
   const taperLength = tapered ? skirt : 0;
   const taperDrop = tapered ? Math.min(skirt / 5, Math.max(0.2, skirtHalfW - 0.5)) : 0;
 
+  // Snap lip: the skirt flares outward and a slot splits it across the
+  // diameter, so the lip can pass the bore and rest in the groove.
+  const snapped = circular && config.join === "snap";
+  const snapBead = snapped ? Math.min(0.6, Math.max(0.3, skirtHalfW * 0.025)) : 0;
+  const snapSlot = snapped ? Math.min(1.2, skirtHalfW * 0.5) : 0;
+  const snapOffset = snapped ? Math.min(2, skirt * 0.3) : 0;
+  const snapHeight = snapped
+    ? Math.min(2, Math.max(0.6, skirt * 0.22), Math.max(0.4, skirt - snapOffset - 0.3))
+    : 0;
+  const snapTipDrop = snapped ? Math.min(0.5, Math.max(0.2, snapOffset * 0.4)) : 0;
+  const snapFlare = snapped ? 0.4 : 0;
+
   // A thread needs a round opening: the groove follows the helix, not a side face.
-  const threaded = circular && config.thread === true && !tapered;
+  const threaded = circular && config.thread === true && !tapered && !snapped;
   const threadPitch = clamp(config.threadPitch ?? 2, 1, 6);
   // The ridge grows inward from the opening, so it only has to leave a skirt.
   const threadDepth = threaded
@@ -107,6 +133,13 @@ export function resolveFitPair(config: FitConfig): FitResolution {
     tapered,
     taperLength,
     taperDrop,
+    snapped,
+    snapBead,
+    snapOffset,
+    snapHeight,
+    snapSlot,
+    snapTipDrop,
+    snapFlare,
     threaded,
     threadPitch,
     threadDepth,
