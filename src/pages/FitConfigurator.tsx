@@ -30,7 +30,7 @@ export default function FitConfigurator() {
 
     lidPlate: 4,
     lidSkirt: 10,
-    clearance: 0.4,
+    clearance: 0.2,
 
     join: "straight",
     thread: false,
@@ -635,7 +635,7 @@ export default function FitConfigurator() {
                   <Settings className="w-4 h-4 text-[#632CE5] shrink-0 mt-0.5" />
                   <div className="text-[10px] text-[var(--on-surface-variant)] leading-relaxed">
                     <strong className="text-[#632CE5] block mb-1">Dica de folga</strong>
-                    Folgas abaixo de 0,3 mm costumam ficar apertadas em FDM. Para PETG, use 0,4 - 0,6 mm por lado.
+                    O padrão de 0,2 mm por lado deixa o encaixe justo. Se ficar apertado, aumente para 0,3 - 0,5 mm. Para PETG, use 0,4 - 0,6 mm por lado.
                   </div>
                 </div>
               </div>
