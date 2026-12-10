@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Grid, Center } from "@react-three/drei";
 import * as THREE from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
+import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toastExportError, toastActionSuccess } from "@/lib/toast";
 import {
   Settings2, Download, Code, Play, Settings,
@@ -118,6 +119,40 @@ export default function FitConfigurator() {
     }
   };
 
+  /** Junta as malhas com os mesmos atributos para exportar num só STL. */
+  const mergeForExport = (geometries: THREE.BufferGeometry[]) => {
+    const prepared = geometries.map((geometry) => {
+      const plain = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+      for (const name of Object.keys(plain.attributes)) {
+        if (name !== "position" && name !== "normal") plain.deleteAttribute(name);
+      }
+      return plain;
+    });
+    const merged = BufferGeometryUtils.mergeGeometries(prepared, false) ?? prepared[0];
+    merged.computeVertexNormals();
+    merged.computeBoundingBox();
+    return merged;
+  };
+
+  const handleExportSet = () => {
+    try {
+      const container = buildContainerGeometry({ ...config, quality: 2 });
+      const lid = buildLidGeometry({ ...config, quality: 2 });
+      container.computeBoundingBox();
+      lid.computeBoundingBox();
+      const cb = container.boundingBox!;
+      const lb = lid.boundingBox!;
+      // As duas peças lado a lado no plano da mesa, com uma folga entre elas.
+      const gap = Math.max(4, fit.wall * 2);
+      lid.translate(cb.max.x + gap - lb.min.x, -lb.min.y, -(lb.min.z + lb.max.z) / 2);
+      downloadStl(mergeForExport([container, lid]), "conjunto");
+      toastActionSuccess("STL do conjunto exportado!");
+    } catch (err) {
+      console.error(err);
+      toastExportError();
+    }
+  };
+
   const handleExportContainer = () => {
     try {
       downloadStl(buildContainerGeometry({ ...config, quality: 2 }), "recipiente");
@@ -198,7 +233,7 @@ export default function FitConfigurator() {
                 <div className="bg-white p-4 rounded-xl border border-[var(--surface-container-high)]">
                   <h4 className="text-[12px] font-black text-[var(--workbench-text)] mb-2">4. Renderize e exporte</h4>
                   <p className="text-[10px] text-[var(--on-surface-variant)] leading-relaxed">
-                    No preview você alterna entre conjunto, tampa, recipiente e vista explodida. Exporte cada peça em STL ou o par completo em OpenSCAD.
+                    No preview você alterna entre conjunto, tampa, recipiente e vista explodida. Exporte cada peça em STL, as duas juntas num só STL ou o par completo em OpenSCAD.
                   </p>
                 </div>
               </div>
@@ -546,7 +581,14 @@ export default function FitConfigurator() {
 
               <div className="pt-4 border-t border-[var(--surface-container-high)] pb-10">
                 <div className="flex flex-col gap-2">
-                  <button onClick={handleExportLid} className="btn-primary">
+                  <button onClick={handleExportSet} className="btn-primary">
+                    <Download className="w-4 h-4 group-hover:-translate-y-1 transition-transform" />
+                    Download STL do Conjunto
+                  </button>
+                  <button
+                    onClick={handleExportLid}
+                    className="w-full bg-[var(--surface-container-low)] text-[var(--workbench-text)] py-3 rounded-xl font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-3 hover:bg-[var(--outline-variant)] transition-all group"
+                  >
                     <Download className="w-4 h-4 group-hover:-translate-y-1 transition-transform" />
                     Download STL da Tampa
                   </button>
