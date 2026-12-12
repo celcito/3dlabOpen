@@ -333,6 +333,37 @@ export const PencilTopperControls: React.FC<PencilTopperControlsProps> = ({
           04. Base & Espessura
         </SectionTitle>
 
+        <div className="space-y-1.5">
+          <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+            Formato da Base
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'letters', label: 'Silhueta das Letras' },
+                { id: 'pill', label: 'Pílula Comprida' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => onChange({ ...config, baseStyle: option.id })}
+                className={`p-2 rounded-lg border text-[9px] font-black uppercase transition-all cursor-pointer ${
+                  config.baseStyle === option.id
+                    ? 'border-[#632CE5] bg-[#632CE5]/10 text-[#632CE5]'
+                    : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] text-zinc-600 leading-snug">
+            A silhueta segue o contorno do nome, com um reforço redondo no furo. A pílula mantém
+            uma base comprida por trás das letras.
+          </p>
+        </div>
+
         <RangeControl
           label="Borda / Contorno da Base"
           unit="mm"

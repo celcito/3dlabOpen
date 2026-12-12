@@ -93,6 +93,7 @@ export const DEFAULT_PENCIL_CONFIG: PencilTopperConfig = {
   symbolId: 'none',
   symbolPosition: 'left',
   symbolGap: autoSymbolGapMm(16),
+  baseStyle: 'letters',
   outlineSize: 1.6,
   baseWallThickness: 2.1,
   reliefThickness: 2.0,

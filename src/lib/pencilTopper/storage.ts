@@ -50,6 +50,7 @@ export function loadSavedPencilConfig(): PencilTopperConfig {
         typeof parsed.symbolGap === 'number' && Number.isFinite(parsed.symbolGap)
           ? Math.min(SYMBOL_GAP_MAX, Math.max(SYMBOL_GAP_MIN, parsed.symbolGap))
           : autoSymbolGapMm(typeof parsed.letterHeight === 'number' ? parsed.letterHeight : DEFAULT_PENCIL_CONFIG.letterHeight),
+      baseStyle: parsed.baseStyle === 'pill' ? 'pill' : DEFAULT_PENCIL_CONFIG.baseStyle,
       holeShape: parsed.holeShape || DEFAULT_PENCIL_CONFIG.holeShape,
       holeOrientation: 'horizontal',
       baseColor: typeof parsed.baseColor === 'string' && parsed.baseColor.startsWith('#') ? parsed.baseColor : DEFAULT_PENCIL_CONFIG.baseColor,

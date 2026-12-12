@@ -44,6 +44,8 @@ export interface PencilTopperConfig {
   customSvgData?: string;
   customIconUrl?: string;
 
+  /** Formato da base: 'letters' = só a silhueta das letras; 'pill' = pílula comprida atrás do nome. */
+  baseStyle: 'letters' | 'pill';
   outlineSize: number;
   baseWallThickness: number;
   reliefThickness: number;
