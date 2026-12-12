@@ -1,7 +1,8 @@
 import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { FitConfig } from "../types";
-import { resolveFitPair } from "../fit";
+import { resolveFitPair, type FitResolution } from "../fit";
+import { helixOffset } from "../thread";
 import { lidToPrimitive, buildLidGeometry } from "../lid";
 import { buildContainerGeometry } from "../container";
 import { generateFitScad } from "../scad";
@@ -277,6 +278,82 @@ describe("snap fit", () => {
     expect(scad).toContain("SLOT = 1.2;");
     expect(scad).toContain("module snap_skirt()");
     expect(scad).toContain("cube([2 * RO + 2, SLOT, SKIRT + 1]);");
+  });
+});
+
+describe("thread fit", () => {
+  // Folga justa do configurador. A altura não fecha um número inteiro de
+  // voltas com o passo, para uma fase trocada não passar despercebida.
+  const threaded: FitConfig = {
+    ...base,
+    containerHeight: 40.5,
+    clearance: 0.2,
+    thread: true,
+    threadPitch: 2.5,
+  };
+  // O pé do filete da tampa fica 0,05 mm dentro da saia (ver lid.ts).
+  const rootGap = 0.05;
+
+  // Raio da crista da tampa: pé dentro da saia mais a altura do filete.
+  const lidRidge = (fit: FitResolution, angle: number, phase: number) =>
+    fit.skirtHalfW - rootGap + helixOffset(fit.threadDepth + rootGap, fit.threadPitch, angle, phase);
+
+  // Raio do fundo da canaleta do recipiente: a abertura mais a hélice.
+  const containerGroove = (fit: FitResolution, angle: number, phase: number) =>
+    fit.innerHalfW + helixOffset(fit.threadDepth, fit.threadPitch, angle, phase);
+
+  it("keeps a radial gap along the whole helix", () => {
+    const fit = resolveFitPair(threaded);
+    expect(fit.threaded).toBe(true);
+    expect(fit.threadDepth).toBeCloseTo(0.54127 * fit.threadPitch, 5);
+
+    // Pontos em várias voltas da hélice e em vários ângulos.
+    const phases = [0.3, 1.1, 2.4, 4.9, 7.6, 9.8];
+    for (const phase of phases) {
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const gap = containerGroove(fit, angle, phase) - lidRidge(fit, angle, phase);
+        // A crista da tampa fica a uma folga radial do fundo da canaleta, nunca
+        // encostada e nunca mais funda que a folga mais o pé do filete.
+        expect(gap).toBeGreaterThanOrEqual(fit.clearance - 1e-6);
+        expect(gap).toBeLessThanOrEqual(fit.clearance + rootGap + 1e-6);
+      }
+    }
+  });
+
+  it("builds the groove and the ridge on the same helix phase", () => {
+    const fit = resolveFitPair(threaded);
+
+    // Canaleta: cada vértice do fundo segue a hélice esperada.
+    const container = buildContainerGeometry(threaded);
+    const cp = container.attributes.position;
+    let groovePoints = 0;
+    for (let i = 0; i < cp.count; i++) {
+      const r = Math.hypot(cp.getX(i), cp.getZ(i));
+      const y = cp.getY(i);
+      if (y < fit.height - fit.threadLength - 1e-6) continue;
+      if (r <= fit.innerHalfW + 0.01 || r > fit.innerHalfW + fit.threadDepth + 1e-6) continue;
+      groovePoints++;
+      const angle = Math.atan2(cp.getZ(i), cp.getX(i));
+      const phase = y - (fit.height - fit.threadLength);
+      expect(r).toBeCloseTo(containerGroove(fit, angle, phase), 4);
+    }
+    expect(groovePoints).toBeGreaterThan(0);
+
+    // Filete: cada vértice acima da saia segue a mesma hélice.
+    const lid = buildLidGeometry(threaded);
+    const lp = lid.attributes.position;
+    let ridgePoints = 0;
+    for (let i = 0; i < lp.count; i++) {
+      const r = Math.hypot(lp.getX(i), lp.getZ(i));
+      const y = lp.getY(i);
+      if (y < -1e-6 || y > fit.threadLength - 1e-6) continue;
+      if (r <= fit.skirtHalfW + 0.01) continue;
+      ridgePoints++;
+      const angle = Math.atan2(lp.getZ(i), lp.getX(i));
+      expect(r).toBeCloseTo(lidRidge(fit, angle, y), 4);
+    }
+    expect(ridgePoints).toBeGreaterThan(0);
   });
 });
 
