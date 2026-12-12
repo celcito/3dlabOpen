@@ -367,7 +367,7 @@ export const PencilTopperControls: React.FC<PencilTopperControlsProps> = ({
         <RangeControl
           label="Borda / Contorno da Base"
           unit="mm"
-          min="1.0"
+          min="0.2"
           max="6.0"
           step="0.2"
           number={config.outlineSize}

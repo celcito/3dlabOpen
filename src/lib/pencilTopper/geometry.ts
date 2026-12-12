@@ -62,7 +62,7 @@ export async function generatePencilTopperModel(
 
   const textHeightPx = targetFontHeightPx;
   // Borda da base = outlineSize puro; "Espessura da Fonte" engorda só as letras em relevo.
-  const outlinePx = Math.max(1.5, config.outlineSize) * pxPerMm;
+  const outlinePx = Math.max(0.2, config.outlineSize) * pxPerMm;
   // SEGA: os filetes internos do logo têm 0,25–0,65 mm e estão abertos nas pontas —
   // qualquer dilatação os fecha (o punchMask só restaura contadores fechados). Sem dilatação.
   const reliefDilationMm = config.fontFamily === 'SEGA LOGO FONT' ? 0 : (fontScale - 0.5) * 0.4;
