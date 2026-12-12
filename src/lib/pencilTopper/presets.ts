@@ -88,7 +88,7 @@ export const DEFAULT_PENCIL_CONFIG: PencilTopperConfig = {
   text: 'Milene',
   fontFamily: 'Pacifico',
   letterHeight: 16,
-  letterSpacing: 1.8,
+  letterSpacing: 0,
   fontWeightScale: 1.0,
   symbolId: 'none',
   symbolPosition: 'left',

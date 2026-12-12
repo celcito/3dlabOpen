@@ -46,7 +46,7 @@ export async function generatePencilTopperModel(
   const fontStyle = `${fontWeight} ${targetFontHeightPx}px "${config.fontFamily}", sans-serif`;
   mctx.font = fontStyle;
 
-  const letterSpacingMm = Math.max(0.0, config.letterSpacing ?? 1.8);
+  const letterSpacingMm = Math.max(0.0, config.letterSpacing ?? 0);
   const letterSpacingPx = letterSpacingMm * pxPerMm;
   let textWidthPx = 0;
   const charOffsets: number[] = [];
@@ -141,30 +141,12 @@ export async function generatePencilTopperModel(
 
   const orientation = config.holeOrientation || 'horizontal';
 
-  if (orientation === 'horizontal') {
-    const capLeft = contentStartXPx - outlinePx;
-    const capRight = contentStartXPx + totalContentWidthPx + outlinePx;
-    const capWidth = capRight - capLeft;
-    const capHeight = socketOuterRadiusPx * 2;
-    const capY = tunnelCenterYPx - capHeight / 2;
-    ctx.beginPath();
-    ctx.roundRect(capLeft, capY, capWidth, capHeight, socketOuterRadiusPx);
-    ctx.fill();
-  } else if (orientation === 'vertical') {
-    const textCenterX = contentStartXPx + totalContentWidthPx / 2;
-    const capTop = centerY - textHeightPx * 0.6;
-    const capBottom = centerY + textHeightPx * 0.6;
-    const capWidth = socketOuterRadiusPx * 2;
-    const capHeight = capBottom - capTop;
-    ctx.beginPath();
-    ctx.roundRect(textCenterX - capWidth / 2, capTop, capWidth, capHeight, socketOuterRadiusPx);
-    ctx.fill();
-  } else {
-    const textCenterX = contentStartXPx + totalContentWidthPx / 2;
-    ctx.beginPath();
-    ctx.arc(textCenterX, centerY, socketOuterRadiusPx, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // A base é só a silhueta das letras. O furo do lápis leva um reforço redondo
+  // centrado no texto, senão o furo corta o nome e a peça parte.
+  const bossCenterXPx = textStartXPx + textWidthPx / 2;
+  ctx.beginPath();
+  ctx.arc(bossCenterXPx, tunnelCenterYPx, socketOuterRadiusPx, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.lineWidth = outlinePx * 2;
   ctx.font = fontStyle;
@@ -233,7 +215,8 @@ export async function generatePencilTopperModel(
 
   baseExtrudeGeom.computeBoundingBox();
   const bbBaseInit = baseExtrudeGeom.boundingBox || new THREE.Box3();
-  const centerMmX = (bbBaseInit.min.x + bbBaseInit.max.x) / 2;
+  // O furo fica centrado no reforço redondo da base (centro do texto).
+  const centerMmX = (bossCenterXPx - canvasWidth / 2) * mmPerPixel;
   const centerTunnelMmY = -(tunnelCenterYPx - canvasHeight / 2) * mmPerPixel;
   const totalLengthMm = bbBaseInit.max.x - bbBaseInit.min.x;
   const totalHeightMm = bbBaseInit.max.y - bbBaseInit.min.y;
