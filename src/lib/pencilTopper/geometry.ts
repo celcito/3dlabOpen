@@ -69,6 +69,13 @@ export async function generatePencilTopperModel(
 
   const innerRadiusMm = effectiveDiameter / 2;
   const socketOuterRadiusMm = innerRadiusMm + Math.max(1.5, config.baseWallThickness);
+  // Na silhueta o reforço do furo segue a borda da base: com contorno fino ele deixa
+  // de aparecer como um tubo em volta do nome.
+  const bossOuterRadiusMm =
+    config.baseStyle === 'letters'
+      ? innerRadiusMm + Math.max(0.2, config.outlineSize)
+      : socketOuterRadiusMm;
+  const bossOuterRadiusPx = bossOuterRadiusMm * pxPerMm;
   const socketOuterRadiusPx = socketOuterRadiusMm * pxPerMm;
 
   const baseHeightMm = Math.max(config.socketHeight || 12.5, socketOuterRadiusMm * 2);
@@ -173,7 +180,7 @@ export async function generatePencilTopperModel(
   } else {
     // A base é só a silhueta das letras. O reforço evita que o furo parta o nome.
     ctx.beginPath();
-    ctx.arc(bossCenterXPx, tunnelCenterYPx, socketOuterRadiusPx, 0, Math.PI * 2);
+    ctx.arc(bossCenterXPx, tunnelCenterYPx, bossOuterRadiusPx, 0, Math.PI * 2);
     ctx.fill();
   }
 

@@ -374,15 +374,17 @@ export const PencilTopperControls: React.FC<PencilTopperControlsProps> = ({
           onChange={(value) => onChange({ ...config, outlineSize: value })}
         />
 
-        <RangeControl
-          label="Espessura da Parede da Base"
-          unit="mm"
-          min="1.0"
-          max="4.5"
-          step="0.2"
-          number={config.baseWallThickness}
-          onChange={(value) => onChange({ ...config, baseWallThickness: value })}
-        />
+        {config.baseStyle === 'pill' && (
+          <RangeControl
+            label="Espessura da Parede da Base"
+            unit="mm"
+            min="1.0"
+            max="4.5"
+            step="0.2"
+            number={config.baseWallThickness}
+            onChange={(value) => onChange({ ...config, baseWallThickness: value })}
+          />
+        )}
 
         <RangeControl
           label="Espessura das Letras em Relevo"
