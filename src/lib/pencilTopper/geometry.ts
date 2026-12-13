@@ -69,11 +69,11 @@ export async function generatePencilTopperModel(
 
   const innerRadiusMm = effectiveDiameter / 2;
   const socketOuterRadiusMm = innerRadiusMm + Math.max(1.5, config.baseWallThickness);
-  // Na silhueta o reforço do furo segue a borda da base: com contorno fino ele deixa
-  // de aparecer como um tubo em volta do nome.
+  // Na silhueta o reforço do furo segue a borda da base. Abaixo de 1,5 mm fica o tubo
+  // mínimo que segura o lápis: com contorno 0 o furo não pode ficar sem parede.
   const bossOuterRadiusMm =
     config.baseStyle === 'letters'
-      ? innerRadiusMm + Math.max(0.2, config.outlineSize)
+      ? innerRadiusMm + Math.max(1.5, config.outlineSize)
       : socketOuterRadiusMm;
   const bossOuterRadiusPx = bossOuterRadiusMm * pxPerMm;
   const socketOuterRadiusPx = socketOuterRadiusMm * pxPerMm;
