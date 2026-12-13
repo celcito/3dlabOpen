@@ -28,6 +28,8 @@ export interface PenHolderConfig {
   extraHeight?: number;
   /** Largura mínima de cada célula (mm); letras estreitas se juntam à vizinha. */
   minCellWidth?: number;
+  /** Divisões (células) do layout 'tray': 0 = automático (uma por letra), 1..12 = número fixo. */
+  divisions?: number;
 
   baseColor: string;
   reliefColor: string;
