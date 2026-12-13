@@ -49,7 +49,8 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
 
   const metrics = computeHolderMetrics(config);
   const wallMargin = Number(metrics.cavityMarginMm.toFixed(1));
-  const multipleBodies = dimensions.bodyCount > 1;
+  const isTray = (config.layout ?? 'tray') === 'tray';
+  const multipleBodies = !isTray && dimensions.bodyCount > 1;
 
   return (
     <aside className="w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-l border-[var(--surface-container-high)] overflow-y-auto p-6 space-y-8 scrollbar-hide shrink-0 select-none">
@@ -182,6 +183,8 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
               number={config.extraHeight ?? 30} onChange={(value) => onChange({ ...config, extraHeight: value })} />
             <RangeControl label="Largura mín. da célula" unit="mm" min="6" max="30" step="1"
               number={config.minCellWidth ?? 10} onChange={(value) => onChange({ ...config, minCellWidth: value })} />
+            <RangeControl label="Divisões (0 = automático)" unit="células" min="0" max="12" step="1"
+              number={config.divisions ?? 0} onChange={(value) => onChange({ ...config, divisions: Math.round(value) })} />
           </>
         )}
 
@@ -226,7 +229,7 @@ export const PenHolderControls: React.FC<PenHolderControlsProps> = ({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-[9px] uppercase font-bold text-zinc-600">
-              Cascas disjuntas
+              {isTray ? 'Divisões' : 'Cascas disjuntas'}
             </span>
             <span className="text-[10px] font-mono font-bold text-[#632CE5]">
               {dimensions.bodyCount || 1}

@@ -23,6 +23,7 @@ export const DEFAULT_PEN_HOLDER_CONFIG: PenHolderConfig = {
   wallThickness: 2.0,
   floorThickness: 3,
   layout: 'tray',
+  divisions: 0,
   baseColor: '#F4F4F5',
   reliefColor: '#8B5CF6',
 };

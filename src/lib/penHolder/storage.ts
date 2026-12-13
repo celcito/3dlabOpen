@@ -77,6 +77,7 @@ export function loadSavedPenHolderConfig(): PenHolderConfig {
       trayDepth: parsed.trayDepth == null ? undefined : clamp(parsed.trayDepth, 15, 80, 15),
       extraHeight: parsed.extraHeight == null ? undefined : clamp(parsed.extraHeight, 0, 80, 30),
       minCellWidth: parsed.minCellWidth == null ? undefined : clamp(parsed.minCellWidth, 6, 30, 10),
+      divisions: parsed.divisions == null ? undefined : Math.round(clamp(parsed.divisions, 0, 12, 0)),
       cupHeight: clamp(parsed.cupHeight, CUP_HEIGHT_MIN, CUP_HEIGHT_MAX, def.cupHeight),
       wallThickness: clamp(parsed.wallThickness, CUP_WALL_MIN, CUP_WALL_MAX, def.wallThickness),
       floorThickness: clamp(parsed.floorThickness, CUP_FLOOR_MIN, CUP_FLOOR_MAX, def.floorThickness),

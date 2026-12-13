@@ -33,6 +33,67 @@ function fillHoles(solid: Uint8Array, w: number, h: number): void {
   for (let i = 0; i < solid.length; i++) if (!outside[i]) solid[i] = 1;
 }
 
+/** Distância (chamfer 3-4) de cada pixel vazio até a letra mais próxima: ~3 unidades por pixel. Serve para dilatar a silhueta em mm exatos. */
+function distanceToSolid(solid: Uint8Array, w: number, h: number): Uint16Array {
+  const INF = 60000;
+  const d = new Uint16Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = solid[i] ? 0 : INF;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!d[i]) continue;
+      let v = d[i];
+      if (x > 0) v = Math.min(v, d[i - 1] + 3);
+      if (y > 0) {
+        v = Math.min(v, d[i - w] + 3);
+        if (x > 0) v = Math.min(v, d[i - w - 1] + 4);
+        if (x < w - 1) v = Math.min(v, d[i - w + 1] + 4);
+      }
+      d[i] = v;
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (!d[i]) continue;
+      let v = d[i];
+      if (x < w - 1) v = Math.min(v, d[i + 1] + 3);
+      if (y < h - 1) {
+        v = Math.min(v, d[i + w] + 3);
+        if (x < w - 1) v = Math.min(v, d[i + w + 1] + 4);
+        if (x > 0) v = Math.min(v, d[i + w - 1] + 4);
+      }
+      d[i] = v;
+    }
+  }
+  return d;
+}
+
+/**
+ * Suaviza a borda (voto 3×3): tira o serrilhado da dilatação por pixels sem mudar o tamanho da peça.
+ * Com ≥6 vizinhos o pixel fica sólido, com ≤3 fica vazio; empates mantêm o valor.
+ */
+function smoothMask(solid: Uint8Array, w: number, h: number, passes: number): Uint8Array {
+  let src = solid;
+  for (let p = 0; p < passes; p++) {
+    const out = src.slice();
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const row = i + dy * w;
+          n += src[row - 1] + src[row] + src[row + 1];
+        }
+        if (n >= 6) out[i] = 1;
+        else if (n <= 3) out[i] = 0;
+      }
+    }
+    src = out;
+  }
+  return src;
+}
+
 /** Distância ao fundo (chamfer 3-4): ~3 unidades por pixel. Serve para "encolher" a silhueta pela espessura da parede. */
 function chamferDistance(solid: Uint8Array, w: number, h: number): Uint16Array {
   const INF = 60000;
@@ -144,7 +205,7 @@ function toImageData(solid: Uint8Array, w: number, h: number): ImageData {
  * até a célula ter largura mínima para uma caneta.
  */
 function planCells(
-  occupied: Uint8Array, letterGapsPx: number[], dividerPx: number, minCellPx: number
+  occupied: Uint8Array, letterGapsPx: number[], dividerPx: number, minCellPx: number, targetCells = 0
 ): Array<[number, number]> {
   const runs: Array<[number, number]> = [];
   let start = -1;
@@ -176,7 +237,28 @@ function planCells(
     }
     for (const m of merged) if (m[1] - m[0] >= minCellPx * 0.8) cells.push(m);
   }
-  return cells;
+  return resplitCells(cells, dividerPx, targetCells);
+}
+
+/**
+ * Redivide o miolo em exatamente `target` células de largura parecida (0 = divisões automáticas,
+ * uma por letra). Cada corte tira `dividerPx` de material, a mesma divisória usada no modo automático.
+ */
+function resplitCells(
+  cells: Array<[number, number]>, dividerPx: number, target: number
+): Array<[number, number]> {
+  if (target <= 0 || cells.length === 0) return cells;
+  const start = cells[0][0];
+  const end = cells[cells.length - 1][1];
+  if (target === 1) return [[start, end]];
+  const half = Math.round(dividerPx / 2);
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < target; i++) {
+    const a = Math.round(start + ((end - start) * i) / target) + (i > 0 ? half : 0);
+    const b = Math.round(start + ((end - start) * (i + 1)) / target) - (i < target - 1 ? half : 0);
+    if (b > a) out.push([a, b]);
+  }
+  return out;
 }
 
 /**
@@ -260,10 +342,16 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
     return ctx.getImageData(0, 0, w, h);
   };
 
-  // 1) Silhueta externa sólida (nome dilatado, sem furos)
-  const silData = draw(outlinePx * 2);
-  const sil = new Uint8Array(w * h);
-  for (let i = 0; i < sil.length; i++) sil[i] = silData.data[i * 4 + 3] > 120 ? 1 : 0;
+  // 1) Silhueta externa sólida: dilatação da letra em mm exatos + suavização da borda
+  // (o traço do canvas arredondava os cantos e deixava o contorno irregular).
+  const glyphData = draw(1);
+  const glyph = new Uint8Array(w * h);
+  for (let i = 0; i < glyph.length; i++) glyph[i] = glyphData.data[i * 4 + 3] > 120 ? 1 : 0;
+  const outDist = distanceToSolid(glyph, w, h);
+  const reachPx = outlinePx * 3;
+  let sil = new Uint8Array(w * h);
+  for (let i = 0; i < sil.length; i++) sil[i] = outDist[i] <= reachPx ? 1 : 0;
+  sil = smoothMask(sil, w, h, 2);
   fillHoles(sil, w, h);
   // Fendas entre letras mais estreitas que 2 paredes não comportam divisória nem impressão: fecha.
   closeNarrowGaps(sil, w, h, Math.round(Math.max(4, 2 * Math.max(CUP_WALL_MIN, config.wallThickness) + 1.5) * density));
@@ -272,8 +360,11 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   // Corpo traseiro/células mais alto que a frente: o nome fica na altura normal, as paredes sobem para caber canetas.
   const tall = raiseTop(sil, w, h, extraPx);
 
-  // 2) Nome fiel (com contraformas) para o relevo
-  const name = extractContoursFromImageData(draw(1), mmPerPx, cx, cy, 0.2);
+  // 2) Nome fiel (com contraformas) para o relevo, com a mesma suavização de borda.
+  const nameData = draw(1);
+  const nameMask = new Uint8Array(w * h);
+  for (let i = 0; i < nameMask.length; i++) nameMask[i] = nameData.data[i * 4 + 3] > 120 ? 1 : 0;
+  const name = extractContoursFromImageData(toImageData(smoothMask(nameMask, w, h, 1), w, h), mmPerPx, cx, cy, 0.2);
 
   // 3) Células: contorno encolhido pela parede -> colunas ocupadas acima do fundo
   const wall = Math.max(CUP_WALL_MIN, config.wallThickness);
@@ -291,7 +382,7 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   }
   const letterGaps = offsets.slice(1).map(o => startX + o - spacingPx / 2);
   const minCellPx = Math.max(4, config.minCellWidth ?? 10) * density;
-  const cells = planCells(occupied, letterGaps, wallPx, minCellPx);
+  const cells = planCells(occupied, letterGaps, wallPx, minCellPx, config.divisions ?? 0);
 
   // 4) Miolo: silhueta menos as células (acima do fundo) = paredes + divisórias + fundo
   const core = tall.slice();
