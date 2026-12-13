@@ -7,7 +7,13 @@ import { autoSymbolGapMm } from './presets';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from '../keychain/bevel';
 import { csgSubtract, csgUnion } from '../fastener/boolean';
-import { buildReinforcementTube, TUBE_OUTLINE_THRESHOLD_MM, TUBE_WALL_MM } from './reinforcementTube';
+import {
+  buildReinforcementTube,
+  tubeSpanPx,
+  TUBE_END_INSET_MM,
+  TUBE_OUTLINE_THRESHOLD_MM,
+  TUBE_WALL_MM,
+} from './reinforcementTube';
 
 export interface GeneratedPencilTopper {
   baseMesh: THREE.Mesh;
@@ -311,13 +317,23 @@ export async function generatePencilTopperModel(
     holeGeom.translate(centerMmX, centerTunnelMmY, baseHeightMm / 2);
   }
 
+  const tubeRadiusMm = innerRadiusMm + TUBE_WALL_MM;
+  const tubeSpan = useTube
+    ? tubeSpanPx(
+        baseImgData.data,
+        canvasWidth,
+        tunnelCenterYPx - tubeRadiusMm * pxPerMm,
+        tunnelCenterYPx + tubeRadiusMm * pxPerMm,
+        TUBE_END_INSET_MM * pxPerMm
+      )
+    : null;
   const tubeGeom = useTube
     ? buildReinforcementTube({
-        startX: bbBaseInit.min.x,
-        endX: bbBaseInit.max.x,
+        startX: tubeSpan ? (tubeSpan.start - canvasWidth / 2) * mmPerPixel : bbBaseInit.min.x,
+        endX: tubeSpan ? (tubeSpan.end - canvasWidth / 2) * mmPerPixel : bbBaseInit.max.x,
         centerY: centerTunnelMmY,
         centerZ: baseHeightMm / 2,
-        outerRadius: innerRadiusMm + TUBE_WALL_MM,
+        outerRadius: tubeRadiusMm,
         bedZ: -baseBevelThickness,
       })
     : null;

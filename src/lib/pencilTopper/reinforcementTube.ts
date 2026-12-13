@@ -5,6 +5,43 @@ export const TUBE_OUTLINE_THRESHOLD_MM = 1.5;
 /** Parede do tubo em volta do furo (mm). */
 export const TUBE_WALL_MM = 1.5;
 
+/** Quanto cada ponta do tubo entra no traço da primeira e da última letra (mm). */
+export const TUBE_END_INSET_MM = 1;
+
+/**
+ * Pontas do tubo em pixels, medidas na silhueta só na faixa de altura que o tubo
+ * ocupa. A mediana ignora caudas e arabescos (como a entrada do "M"), que fariam
+ * o tubo sobrar para fora da letra. Devolve null se a faixa estiver vazia.
+ */
+export function tubeSpanPx(
+  rgba: Uint8ClampedArray,
+  width: number,
+  yTop: number,
+  yBottom: number,
+  insetPx: number
+): { start: number; end: number } | null {
+  const height = rgba.length / 4 / width;
+  const firsts: number[] = [];
+  const lasts: number[] = [];
+  for (let y = Math.max(0, Math.floor(yTop)); y <= Math.min(height - 1, Math.ceil(yBottom)); y++) {
+    let first = -1;
+    let last = -1;
+    for (let x = 0; x < width; x++) {
+      if (rgba[(y * width + x) * 4 + 3] <= 128) continue;
+      if (first < 0) first = x;
+      last = x;
+    }
+    if (first < 0) continue;
+    firsts.push(first);
+    lasts.push(last + 1);
+  }
+  if (firsts.length === 0) return null;
+  const median = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  const start = median(firsts) + insetPx;
+  const end = median(lasts) - insetPx;
+  return end > start ? { start, end } : null;
+}
+
 export interface ReinforcementTubeParams {
   startX: number;
   endX: number;

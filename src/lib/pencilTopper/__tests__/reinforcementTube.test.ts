@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildReinforcementTube } from '../reinforcementTube';
+import { buildReinforcementTube, tubeSpanPx } from '../reinforcementTube';
 import { countBoundaryEdges, signedVolume } from '../../fastener/threads';
 
 describe('tubo de reforço (ponteira)', () => {
@@ -27,5 +27,23 @@ describe('tubo de reforço (ponteira)', () => {
   it('é uma malha fechada com volume positivo', () => {
     expect(countBoundaryEdges(tube)).toBe(0);
     expect(signedVolume(tube)).toBeGreaterThan(0);
+  });
+});
+
+describe('pontas do tubo', () => {
+  it('ignoram uma cauda fina que sai da primeira letra', () => {
+    const width = 40;
+    const data = new Uint8ClampedArray(width * 10 * 4);
+    const fill = (x0: number, x1: number, y: number) => {
+      for (let x = x0; x < x1; x++) data[(y * width + x) * 4 + 3] = 255;
+    };
+    for (let y = 0; y < 10; y++) fill(10, 30, y);
+    fill(2, 10, 1);
+
+    expect(tubeSpanPx(data, width, 0, 9, 2)).toEqual({ start: 12, end: 28 });
+  });
+
+  it('devolve null sem nada na faixa', () => {
+    expect(tubeSpanPx(new Uint8ClampedArray(400), 10, 0, 9, 1)).toBeNull();
   });
 });
