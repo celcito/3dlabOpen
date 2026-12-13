@@ -201,6 +201,29 @@ export async function generatePencilTopperModel(
 
   const baseImgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
   punchMask(baseImgData, counterMask);
+  // Os contadores das letras (furos do "e", "o"...) não podem abrir vãos no reforço:
+  // com contorno fino o furo da letra cai dentro do tubo e a peça perde sustentação.
+  // Volta-se a encher o disco do reforço depois do punch.
+  if (config.baseStyle === 'letters') {
+    const data = baseImgData.data;
+    const r2 = bossOuterRadiusPx * bossOuterRadiusPx;
+    const x0 = Math.max(0, Math.floor(bossCenterXPx - bossOuterRadiusPx));
+    const x1 = Math.min(canvasWidth - 1, Math.ceil(bossCenterXPx + bossOuterRadiusPx));
+    const y0 = Math.max(0, Math.floor(tunnelCenterYPx - bossOuterRadiusPx));
+    const y1 = Math.min(canvasHeight - 1, Math.ceil(tunnelCenterYPx + bossOuterRadiusPx));
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - tunnelCenterYPx;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - bossCenterXPx;
+        if (dx * dx + dy * dy > r2) continue;
+        const i = (y * canvasWidth + x) * 4;
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 255;
+      }
+    }
+  }
   const mmPerPixel = 1 / pxPerMm;
   const baseContours = extractContoursFromImageData(baseImgData, mmPerPixel, canvasWidth / 2, canvasHeight / 2, 0.07, { resimplifyMm: 0.03 });
   const baseShapes = buildThreeShapes(baseContours.outer, baseContours.holes);
