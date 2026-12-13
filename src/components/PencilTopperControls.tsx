@@ -359,8 +359,9 @@ export const PencilTopperControls: React.FC<PencilTopperControlsProps> = ({
             ))}
           </div>
           <p className="text-[9px] text-zinc-600 leading-snug">
-            A silhueta segue o contorno do nome, com um reforço redondo no furo. A pílula mantém
-            uma base comprida por trás das letras.
+            A silhueta segue o contorno do nome, com um reforço redondo no furo. Com borda abaixo
+            de 1,5 mm, um tubo horizontal reforça o encaixe. A pílula mantém uma base comprida
+            por trás das letras.
           </p>
         </div>
 
