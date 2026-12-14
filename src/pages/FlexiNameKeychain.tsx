@@ -9,11 +9,10 @@ import type { FlexiNameConfig } from '../types/flexiName';
 import {
   generateFlexiNameModel,
   loadFlexiNameFont,
-  makeBarGeometry,
+  makeBlockGeometry,
   planFlexiLinks,
-  type FlexiLinkPlan,
+  type FlexiBlockPlan,
 } from '../lib/flexiName/geometry';
-import { barHeightMm, linkTabMm } from '../lib/flexiName/layout';
 import { exportToBinarySTL, downloadBlob } from '../lib/pencilTopper/stlExporter';
 import { toastExportError } from '@/lib/toast';
 
@@ -125,7 +124,7 @@ export default function FlexiNameKeychain() {
             </h1>
           </div>
           <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
-            Cada letra é um bloco articulado do nome.
+            Cada letra fica dentro de um bloco articulado do nome.
           </p>
         </header>
 
@@ -268,35 +267,39 @@ function RangeRow({
 
 function Scene({ config, font }: { config: FlexiNameConfig; font: Font }) {
   const links = useMemo(() => planFlexiLinks(config, font), [config, font]);
-  const barH = barHeightMm(config.pinDiameter);
-  const tab = linkTabMm(config.pinDiameter);
   const thickness = config.bodyThickness;
+  const blockHeight = links[0]?.height ?? 0;
+  const jointY = blockHeight / 2;
+  const embed = Math.max(2, config.pinDiameter);
+  const pinLength = config.jointGap + 2 * embed;
   const loopHoleR = config.loopHoleDiameter / 2;
 
   const color = useMemo(() => new THREE.Color(config.baseColor), [config.baseColor]);
+  const blocks = useMemo(
+    () => links.map((link) => makeBlockGeometry(link, thickness)),
+    [links, thickness]
+  );
 
   return (
     <Center top>
       <group>
-        {links.map((link: FlexiLinkPlan, index: number) => (
+        {links.map((link: FlexiBlockPlan, index: number) => (
           <group key={`${link.char}-${index}`}>
-            <mesh geometry={link.letter} castShadow receiveShadow>
+            <mesh geometry={blocks[index]} castShadow receiveShadow>
               <meshStandardMaterial color={color} roughness={0.4} metalness={0.15} />
             </mesh>
-            <mesh geometry={makeBarGeometry(link, barH, thickness)} castShadow receiveShadow>
+            <mesh geometry={link.letter} castShadow receiveShadow>
               <meshStandardMaterial color={color} roughness={0.4} metalness={0.15} />
             </mesh>
           </group>
         ))}
 
         {links.slice(0, -1).map((link, index) => {
-          const next = links[index + 1];
-          const jointX = link.x + link.barWidth + config.jointGap / 2;
-          const pinLength = Math.max(1, next.x - (link.x + link.barWidth) + tab * 1.6);
+          const jointX = link.x + link.width + config.jointGap / 2;
           return (
             <mesh
               key={`pino-${index}`}
-              position={[jointX, barH / 2, thickness / 2]}
+              position={[jointX, jointY, thickness / 2]}
               rotation={[0, 0, Math.PI / 2]}
               castShadow
             >
@@ -310,7 +313,7 @@ function Scene({ config, font }: { config: FlexiNameConfig; font: Font }) {
           <mesh
             position={[
               links[0].x + 1.4 - (loopHoleR + config.loopWallThickness),
-              Math.max(barH / 2, loopHoleR + config.loopWallThickness),
+              blockHeight / 2,
               thickness / 2,
             ]}
             castShadow

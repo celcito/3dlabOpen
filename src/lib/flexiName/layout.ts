@@ -1,37 +1,37 @@
-/** Altura mínima da barra que liga as letras (mm). */
-export const MIN_BAR_HEIGHT_MM = 5;
+/** Margem mínima do bloco em volta da letra (mm). */
+export const MIN_BLOCK_PADDING_MM = 2.5;
 
-/** Altura da barra: o pino tem de caber com parede em volta. */
-export function barHeightMm(pinDiameter: number): number {
-  return Math.max(MIN_BAR_HEIGHT_MM, pinDiameter + 2);
+/** Margem do bloco em volta da letra: garante parede para o relevo e a dobradiça. */
+export function blockPaddingMm(pinDiameter: number): number {
+  return Math.max(MIN_BLOCK_PADDING_MM, pinDiameter * 0.8);
 }
 
-/** Ponta da barra que sobra de cada lado da letra (mm), onde fica a dobradiça. */
-export function linkTabMm(pinDiameter: number): number {
-  return pinDiameter * 1.2 + 0.8;
+/** Altura da letra em relevo por cima do bloco (mm). */
+export function reliefDepthMm(thickness: number): number {
+  return Math.max(0.6, Math.min(1.4, thickness * 0.35));
 }
 
 /**
- * Devolve o X do canto esquerdo da tinta de cada letra.
- * Cada letra tem uma barra com `tab` mm em cada ponta e um `gap` até à seguinte.
+ * Devolve o X do canto esquerdo de cada bloco.
+ * Cada bloco já inclui a sua margem e fica a `gap` mm do seguinte.
  */
-export function layoutLinks(widths: number[], tab: number, gap: number): number[] {
+export function layoutBlocks(widths: number[], gap: number): number[] {
   const xs: number[] = [];
   let cursor = 0;
   for (const width of widths) {
-    xs.push(cursor + tab);
-    cursor += width + 2 * tab + gap;
+    xs.push(cursor);
+    cursor += width + gap;
   }
   return xs;
 }
 
-/** X do eixo da dobradiça entre uma letra e a seguinte. */
-export function jointXMm(x: number, width: number, tab: number, gap: number): number {
-  return x + width + tab + gap / 2;
+/** X do eixo da dobradiça entre um bloco e o seguinte. */
+export function jointXMm(x: number, width: number, gap: number): number {
+  return x + width + gap / 2;
 }
 
-/** Comprimento total do nome, da ponta esquerda da primeira barra à direita da última. */
-export function totalLengthMm(widths: number[], tab: number, gap: number): number {
+/** Comprimento total do nome, da esquerda do primeiro bloco à direita do último. */
+export function totalLengthMm(widths: number[], gap: number): number {
   if (widths.length === 0) return 0;
-  return widths.reduce((sum, width) => sum + width + 2 * tab, 0) + gap * (widths.length - 1);
+  return widths.reduce((sum, width) => sum + width, 0) + gap * (widths.length - 1);
 }

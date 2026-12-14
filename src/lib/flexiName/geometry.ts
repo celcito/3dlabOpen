@@ -4,10 +4,14 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { subtract, union } from '../../../lib/csg';
 import type { FlexiNameConfig, GeneratedFlexiName } from '../../types/flexiName';
-import { barHeightMm, layoutLinks, linkTabMm } from './layout';
+import { blockPaddingMm, layoutBlocks, reliefDepthMm } from './layout';
 
 const FONT_URL = '/roboto-three.json';
 const MAX_LETTERS = 14;
+const MAX_CORNER_RADIUS_MM = 2.4;
+const LOOP_OVERLAP_MM = 1.4;
+/** Quanto a letra entra no bloco, para o relevo ficar numa só peça (mm). */
+const RELIEF_EMBED_MM = 0.6;
 
 let fontPromise: Promise<Font> | null = null;
 
@@ -47,59 +51,76 @@ function letterScale(font: Font, letterHeight: number): number {
   return letterHeight / (height > 1e-3 ? height : 0.71);
 }
 
-function makeLetter(
-  char: string,
-  font: Font,
-  scale: number,
-  thickness: number
-): { geom: THREE.BufferGeometry; width: number } {
-  const geom = new TextGeometry(char, {
+interface Ink {
+  geometry: THREE.BufferGeometry;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** Letra extrudida com a linha de base em y = 0. */
+function makeInk(char: string, font: Font, scale: number, depth: number): Ink {
+  const geometry = new TextGeometry(char, {
     font,
     size: scale,
-    depth: thickness,
+    depth,
     curveSegments: 8,
     bevelEnabled: false,
   });
-  geom.computeBoundingBox();
-  const bb = geom.boundingBox!;
-  const width = Math.max(0.2, bb.max.x - bb.min.x);
-  // Canto inferior esquerdo da tinta na origem; a barra fica por baixo.
-  geom.translate(-bb.min.x, -bb.min.y, 0);
-  return { geom, width };
+  geometry.computeBoundingBox();
+  const bb = geometry.boundingBox!;
+  return { geometry, minX: bb.min.x, maxX: bb.max.x, minY: bb.min.y, maxY: bb.max.y };
 }
 
-export interface FlexiLinkPlan {
+export interface FlexiBlockPlan {
   char: string;
-  /** Canto esquerdo da barra (mm). */
+  /** Canto esquerdo do bloco (mm). */
   x: number;
-  /** Comprimento da barra, incluindo as duas pontas (mm). */
-  barWidth: number;
-  /** Letra já posicionada sobre a barra. */
+  /** Largura do bloco, com a margem em volta da letra (mm). */
+  width: number;
+  /** Altura do bloco, igual em todas as peças (mm). */
+  height: number;
+  /** Letra em relevo por cima do bloco, pronta para a prévia. */
   letter: THREE.BufferGeometry;
 }
 
 /**
- * Distribui as letras numa linha. Devolve o que a prévia e a exportação
- * precisam: a letra pronta e a barra onde a dobradiça entra.
+ * Distribui as letras em blocos do mesmo tamanho.
+ * A letra fica sempre dentro do bloco: a margem em volta é igual dos dois lados.
  */
-export function planFlexiLinks(config: FlexiNameConfig, font: Font): FlexiLinkPlan[] {
+export function planFlexiLinks(config: FlexiNameConfig, font: Font): FlexiBlockPlan[] {
   const chars = Array.from(normalizeName(config.text));
   if (chars.length === 0) return [];
 
   const scale = letterScale(font, config.letterHeight);
-  const barH = barHeightMm(config.pinDiameter);
-  const tab = linkTabMm(config.pinDiameter);
-  const built = chars.map((char) => ({ char, ...makeLetter(char, font, scale, config.bodyThickness) }));
-  const xs = layoutLinks(built.map((item) => item.width), tab, config.jointGap);
+  const pad = blockPaddingMm(config.pinDiameter);
+  const thickness = config.bodyThickness;
+  const relief = reliefDepthMm(thickness);
+  const inks = chars.map((char) => ({ char, ink: makeInk(char, font, scale, relief) }));
 
-  return built.map((item, index) => {
-    // A letra assenta em cima da barra.
-    item.geom.translate(xs[index], barH, 0);
+  // Linha de base comum: a letra mais alta e a mais funda cabem no bloco.
+  const ascent = Math.max(config.letterHeight, ...inks.map((item) => item.ink.maxY));
+  const descent = Math.max(0, ...inks.map((item) => -item.ink.minY));
+  const height = ascent + descent + 2 * pad;
+  const baselineY = pad + descent;
+
+  const widths = inks.map(
+    (item) => Math.max(0.2, item.ink.maxX - item.ink.minX) + 2 * pad
+  );
+  const xs = layoutBlocks(widths, config.jointGap);
+
+  return inks.map((item, index) => {
+    const left = xs[index] + pad - item.ink.minX;
+    // A letra nasce dentro do bloco e sai para fora: o relevo fica ligado à peça.
+    const letter = makeInk(item.char, font, scale, relief + RELIEF_EMBED_MM).geometry;
+    letter.translate(left, baselineY, thickness - RELIEF_EMBED_MM);
     return {
       char: item.char,
-      x: xs[index] - tab,
-      barWidth: item.width + 2 * tab,
-      letter: item.geom,
+      x: xs[index],
+      width: widths[index],
+      height,
+      letter,
     };
   });
 }
@@ -112,27 +133,28 @@ function pegCylinder(radius: number, length: number, fromX: number, y: number, z
   return geom;
 }
 
-/** Barra da letra: fita chata com pontas redondas, da espessura pedida. */
-export function makeBarGeometry(
-  plan: FlexiLinkPlan,
-  barH: number,
-  thickness: number
-): THREE.BufferGeometry {
-  const radius = barH / 2;
-  const straight = Math.max(0.01, plan.barWidth / 2 - radius);
+/** Bloco da letra: retângulo de cantos redondos, da espessura pedida. */
+export function makeBlockGeometry(plan: FlexiBlockPlan, thickness: number): THREE.BufferGeometry {
+  const w = plan.width;
+  const h = plan.height;
+  const r = Math.max(0.01, Math.min(MAX_CORNER_RADIUS_MM, w / 2 - 0.01, h / 2 - 0.01));
   const shape = new THREE.Shape();
-  shape.moveTo(-straight, -radius);
-  shape.lineTo(straight, -radius);
-  shape.absarc(straight, 0, radius, -Math.PI / 2, Math.PI / 2, false);
-  shape.lineTo(-straight, radius);
-  shape.absarc(-straight, 0, radius, Math.PI / 2, (Math.PI * 3) / 2, false);
-  const bar = new THREE.ExtrudeGeometry(shape, {
+  shape.moveTo(r, 0);
+  shape.lineTo(w - r, 0);
+  shape.absarc(w - r, r, r, -Math.PI / 2, 0, false);
+  shape.lineTo(w, h - r);
+  shape.absarc(w - r, h - r, r, 0, Math.PI / 2, false);
+  shape.lineTo(r, h);
+  shape.absarc(r, h - r, r, Math.PI / 2, Math.PI, false);
+  shape.lineTo(0, r);
+  shape.absarc(r, r, r, Math.PI, (Math.PI * 3) / 2, false);
+  const geom = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
     bevelEnabled: false,
     curveSegments: 24,
   });
-  bar.translate(plan.x + plan.barWidth / 2, barH / 2, 0);
-  return bar;
+  geom.translate(plan.x, 0, 0);
+  return geom;
 }
 
 function geometryVolumeMm3(geometry: THREE.BufferGeometry): number {
@@ -152,8 +174,8 @@ function geometryVolumeMm3(geometry: THREE.BufferGeometry): number {
 }
 
 /**
- * Gera as peças finais: cada letra com a sua barra, as dobradiças
- * pino/encaixe do Flexi Creator e a argola opcional.
+ * Gera as peças finais: um bloco por letra, com a letra em relevo no topo,
+ * as dobradiças pino/encaixe e a argola opcional.
  */
 export async function generateFlexiNameModel(
   config: FlexiNameConfig,
@@ -163,43 +185,44 @@ export async function generateFlexiNameModel(
   const plans = planFlexiLinks(config, font);
   if (plans.length === 0) throw new Error('Escreva o nome do chaveiro.');
 
-  const barH = barHeightMm(config.pinDiameter);
-  const tab = linkTabMm(config.pinDiameter);
   const thickness = config.bodyThickness;
-  const solids = plans.map((plan) => union(plan.letter, makeBarGeometry(plan, barH, thickness)));
+  const blockHeight = plans[0].height;
+  const solids = plans.map((plan) =>
+    union(makeBlockGeometry(plan, thickness), plan.letter)
+  );
 
-  // Dobradiças: pino na letra da esquerda, encaixe na da direita.
+  // Dobradiças: pino no bloco da esquerda, encaixe no da direita.
   const tolerance = Math.max(0.15, config.pinDiameter * 0.08);
-  const embed = tab * 0.8;
+  const embed = Math.max(2, config.pinDiameter);
+  const jointY = blockHeight / 2;
   for (let i = 0; i < plans.length - 1; i++) {
-    const rightEnd = plans[i].x + plans[i].barWidth;
-    const pegStart = rightEnd - config.pinDiameter;
-    const pegLength = config.jointGap + config.pinDiameter + embed;
+    const rightEnd = plans[i].x + plans[i].width;
+    const pegLength = config.jointGap + 2 * embed;
+    const pegStart = rightEnd - embed;
     const peg = pegCylinder(
       config.pinDiameter / 2,
       pegLength,
       pegStart,
-      barH / 2,
+      jointY,
       thickness / 2
     );
     const socket = pegCylinder(
       config.pinDiameter / 2 + tolerance,
       pegLength + tolerance,
       pegStart,
-      barH / 2,
+      jointY,
       thickness / 2
     );
     solids[i] = union(solids[i], peg);
     solids[i + 1] = subtract(solids[i + 1], socket);
   }
 
-  // Argola na ponta esquerda da primeira letra.
+  // Argola na ponta esquerda do primeiro bloco.
   if (config.loopEnabled) {
     const holeR = config.loopHoleDiameter / 2;
     const outerR = holeR + config.loopWallThickness;
-    const cx = plans[0].x + 1.4 - outerR;
-    // Centro na altura que deixa a argola apoiada na mesa, sem saltar para baixo da barra.
-    const cy = Math.max(barH / 2, outerR);
+    const cx = plans[0].x + LOOP_OVERLAP_MM - outerR;
+    const cy = blockHeight / 2;
     const disc = new THREE.CylinderGeometry(outerR, outerR, thickness, 48);
     disc.rotateX(Math.PI / 2);
     disc.translate(cx, cy, thickness / 2);
