@@ -21,6 +21,7 @@ export default defineConfig({
       "src/lib/pencilPersonal/**/*.test.ts",
       "src/lib/pencilTopper/**/*.test.ts",
       "src/lib/penHolder/**/*.test.ts",
+      "src/lib/flexiName/**/*.test.ts",
       "src/lib/estojoBorracha/**/*.test.ts",
       "src/lib/thermoform/**/*.test.ts",
       "src/lib/cakeTopper/**/*.test.ts",

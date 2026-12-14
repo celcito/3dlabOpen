@@ -41,6 +41,7 @@ const PuzzleGenerator = lazy(() => import("./pages/PuzzleGenerator"));
 const CakeTopperCreator = lazy(() => import("./pages/CakeTopperCreator"));
 const PencilTopperCreator = lazy(() => import("./pages/PencilTopperCreator"));
 const KeychainCreator = lazy(() => import("./pages/KeychainCreator"));
+const FlexiNameKeychain = lazy(() => import("./pages/FlexiNameKeychain"));
 const PenHolderCreator = lazy(() => import("./pages/PenHolderCreator"));
 const EstojoBorrachaCreator = lazy(() => import("./pages/EstojoBorrachaCreator"));
 const ThermoformCreator = lazy(() => import("./pages/ThermoformCreator"));
@@ -59,6 +60,7 @@ const NAV_ITEMS = [
   { to: "/pencil-topper", icon: Pencil, label: "Ponteira de Lápis", description: "Clips 2 Cores p/ Lápis/Caneta" },
   { to: "/personalizar-lapis", icon: PenTool, label: "Personalizar Lápis", description: "Nome gravado na face hexagonal" },
   { to: "/chaveiro", icon: KeyRound, label: "Chaveiro com Nome", description: "Nome em relevo + argola" },
+  { to: "/chaveiro-flexi", icon: Waves, label: "Chaveiro Flexi", description: "Nome articulado, letra a letra" },
   { to: "/porta-canetas", icon: PenLine, label: "Porta Canetas", description: "Silhueta do nome extrudada + aro colorido" },
   { to: "/estojo-borracha", icon: NotebookPen, label: "Estojo Borracha", description: "Porta de enrolar print-in-place, 4 peças" },
   { to: "/termoformados", icon: Shapes, label: "Kit Termoformado", description: "Molde + prensa + folha a partir de SVG" },
@@ -228,6 +230,7 @@ export default function App() {
           <Route path="/pencil-topper" element={<PencilTopperCreator />} />
           <Route path="/personalizar-lapis" element={<PencilPersonalizer />} />
           <Route path="/chaveiro" element={<KeychainCreator />} />
+          <Route path="/chaveiro-flexi" element={<FlexiNameKeychain />} />
           <Route path="/porta-canetas" element={<PenHolderCreator />} />
           <Route path="/estojo-borracha" element={<EstojoBorrachaCreator />} />
           <Route path="/termoformados" element={<ThermoformCreator />} />
