@@ -6,9 +6,14 @@ export function blockPaddingMm(pinDiameter: number): number {
   return Math.max(MIN_BLOCK_PADDING_MM, pinDiameter * 0.8);
 }
 
-/** Altura da letra em relevo por cima do bloco (mm). */
-export function reliefDepthMm(thickness: number): number {
-  return Math.max(0.6, Math.min(1.4, thickness * 0.35));
+/**
+ * Degrau (mm) entre as camadas do relevo.
+ * O contorno extra não pode passar da margem do bloco, senão a letra encosta na borda.
+ */
+export function reliefLayerStepMm(layerCount: number, step: number, pad: number): number {
+  if (layerCount <= 1) return 0;
+  const maxExtraMm = Math.max(0, pad - 0.6);
+  return Math.min(Math.max(0.2, step), maxExtraMm / (layerCount - 1));
 }
 
 /**

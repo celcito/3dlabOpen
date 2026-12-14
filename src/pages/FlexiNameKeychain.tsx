@@ -1,330 +1,127 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Center, Grid, OrbitControls } from '@react-three/drei';
-import * as THREE from 'three';
-import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
-import { Download, KeyRound, Link as LinkIcon, Loader2, Type, Waves } from 'lucide-react';
-import type { Model3DDimensions } from '../types/flexiName';
-import type { FlexiNameConfig } from '../types/flexiName';
-import {
-  generateFlexiNameModel,
-  loadFlexiNameFont,
-  makeBlockGeometry,
-  planFlexiLinks,
-  type FlexiBlockPlan,
-} from '../lib/flexiName/geometry';
+import { useCallback, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type { FlexiNameConfig, Model3DDimensions } from '../types/flexiName';
+import { generateFlexiNameModel } from '../lib/flexiName/geometry';
 import { exportToBinarySTL, downloadBlob } from '../lib/pencilTopper/stlExporter';
-import { toastExportError } from '@/lib/toast';
+import { exportKeychain3MF } from '../lib/keychain/threeMfExporter';
+import { FlexiNameCanvas } from '../components/FlexiNameCanvas';
+import { FlexiNameControls } from '../components/FlexiNameControls';
+
+const EMPTY_DIMENSIONS: Model3DDimensions = {
+  dimX: 0,
+  dimY: 0,
+  dimZ: 0,
+  volumeCm3: 0,
+  weightGrams: 0,
+  printTimeMinutes: 0,
+};
+
+const FLEXI_3MF_META = {
+  application: '3D Lab Open Chaveiro Flexi Personalizado 3D Parametrico',
+};
 
 const DEFAULT_CONFIG: FlexiNameConfig = {
   text: 'Nome',
-  letterHeight: 18,
-  bodyThickness: 4,
+  fontFamily: 'Montserrat',
+  letterHeight: 16,
+  bodyThickness: 3,
+  reliefThickness: 2,
+  baseColor: '#111827',
+  reliefColor: '#FBBF24',
+  reliefColor2: '#F9FAFB',
+  reliefColor3: '#632CE5',
+  nameLayerCount: 1,
+  nameLayerStep: 0.6,
   jointGap: 0.5,
   pinDiameter: 3.2,
   loopEnabled: true,
   loopHoleDiameter: 5,
   loopWallThickness: 2,
-  baseColor: '#632CE5',
 };
+
+function safeName(config: FlexiNameConfig): string {
+  return config.text.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 16) || 'Chaveiro_Flexi';
+}
 
 export default function FlexiNameKeychain() {
   const [config, setConfig] = useState<FlexiNameConfig>(DEFAULT_CONFIG);
-  const [font, setFont] = useState<Font | null>(null);
-  const [dimensions, setDimensions] = useState<Model3DDimensions | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState('');
+  const [dimensions, setDimensions] = useState<Model3DDimensions>(EMPTY_DIMENSIONS);
+  const [exporting, setExporting] = useState<'stl' | '3mf' | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    loadFlexiNameFont()
-      .then((loaded) => alive && setFont(loaded))
-      .catch(() => alive && setError('Não foi possível carregar a fonte das letras.'));
-    return () => {
-      alive = false;
-    };
+  const handleChange = useCallback((newConfig: FlexiNameConfig) => {
+    setConfig(newConfig);
   }, []);
 
-  const update = useCallback((patch: Partial<FlexiNameConfig>) => {
-    setConfig((current) => ({ ...current, ...patch }));
-  }, []);
+  // Deixa o rótulo "Gerando…" aparecer antes do CSG bloquear a main thread.
+  const waitForPaint = () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+      setTimeout(resolve, 250);
+    });
 
-  const handleExport = useCallback(async () => {
+  const handleDownloadSTL = useCallback(async () => {
     if (exporting) return;
-    setExporting(true);
-    setError('');
-    await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    flushSync(() => setExporting('stl'));
+    await waitForPaint();
     try {
       const model = await generateFlexiNameModel(config);
-      setDimensions(model.dimensions);
-      const buffer = exportToBinarySTL(model.links.map((link) => link.geometry));
-      const safe = config.text.replace(/[^a-zA-Z0-9]/g, '') || 'Nome';
-      downloadBlob(new Blob([buffer], { type: 'model/stl' }), `Chaveiro_Flexi_${safe}.stl`);
+      const geometries = model.links.flatMap((link) => [
+        link.block,
+        ...link.relief.map((layer) => layer.geometry),
+      ]);
+      const buffer = exportToBinarySTL(geometries);
+      downloadBlob(
+        new Blob([buffer], { type: 'model/stl' }),
+        `Chaveiro_Flexi_${safeName(config)}.stl`
+      );
     } catch (err) {
-      console.error('Erro ao exportar o chaveiro flexi:', err);
-      setError(err instanceof Error ? err.message : 'Falha ao gerar o modelo.');
-      toastExportError();
+      console.error('Erro ao exportar STL do chaveiro flexi:', err);
     } finally {
-      setExporting(false);
+      setExporting(null);
+    }
+  }, [config, exporting]);
+
+  const handleDownload3MF = useCallback(async () => {
+    if (exporting) return;
+    flushSync(() => setExporting('3mf'));
+    await waitForPaint();
+    try {
+      const model = await generateFlexiNameModel(config);
+      const layers = model.links.flatMap((link) => [
+        { geometry: link.block, color: config.baseColor, name: link.name },
+        ...link.relief.map((layer) => ({
+          geometry: layer.geometry,
+          color: layer.color,
+          name: layer.name,
+        })),
+      ]);
+      const filename = `Chaveiro_Flexi_${safeName(config)}.3mf`;
+      const blob = await exportKeychain3MF(layers, filename, FLEXI_3MF_META.application);
+      downloadBlob(blob, filename);
+    } catch (err) {
+      console.error('Erro ao exportar 3MF do chaveiro flexi:', err);
+    } finally {
+      setExporting(null);
     }
   }, [config, exporting]);
 
   return (
     <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-[var(--workbench-viewport)]">
-      <div className="workbench-viewport flex-1 relative">
-        <div className="absolute inset-0">
-          <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 60, 110], fov: 40 }}>
-            <color attach="background" args={['#F3F4EE']} />
-            <ambientLight intensity={0.6} />
-            <directionalLight position={[40, 80, 60]} intensity={1.1} castShadow />
-            <pointLight position={[-40, 40, -30]} intensity={0.4} />
-            <OrbitControls makeDefault enableDamping dampingFactor={0.08} />
-            <Grid
-              infiniteGrid
-              fadeDistance={220}
-              cellColor="#D6D3E0"
-              sectionColor="#B9B3C9"
-              cellSize={5}
-              sectionSize={25}
-              position={[0, -0.1, 0]}
-            />
-            {font ? <Scene config={config} font={font} /> : null}
-          </Canvas>
-        </div>
-
-        <div className="absolute top-6 left-6 pointer-events-none">
-          <div className="bg-white/80 backdrop-blur-md border border-[var(--surface-container-high)] p-4 rounded-xl space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-[#632CE5] animate-pulse" />
-              <span className="text-[10px] font-black text-[var(--workbench-text)] uppercase tracking-widest">
-                Nome articulado
-              </span>
-            </div>
-            <div className="text-[16px] font-black text-[var(--workbench-text)] uppercase tracking-tighter">
-              {config.text.trim() ? config.text.trim().slice(0, 14) : 'Sem letras'}
-            </div>
-          </div>
-        </div>
-
-        {font === null && !error && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest text-zinc-500">
-            <Loader2 className="w-4 h-4 animate-spin" /> A carregar letras
-          </div>
-        )}
+      <div className="flex-1 min-w-0">
+        <FlexiNameCanvas
+          config={config}
+          dimensions={dimensions}
+          onDimensionsChange={setDimensions}
+        />
       </div>
-
-      <aside className="w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-l border-[var(--surface-container-high)] overflow-y-auto p-6 space-y-8 scrollbar-hide shrink-0">
-        <header>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-[#632CE5]/10 border border-[#632CE5]/20 flex items-center justify-center">
-              <KeyRound className="w-6 h-6 text-[#632CE5]" />
-            </div>
-            <h1 className="text-xl font-black uppercase tracking-tighter text-[var(--workbench-text)]">
-              Chaveiro Flexi
-            </h1>
-          </div>
-          <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
-            Cada letra fica dentro de um bloco articulado do nome.
-          </p>
-        </header>
-
-        <section className="space-y-4">
-          <h3 className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-black flex items-center gap-2">
-            <Type className="w-3.5 h-3.5 text-[#632CE5]" /> Nome
-          </h3>
-          <input
-            type="text"
-            value={config.text}
-            onChange={(event) => update({ text: event.target.value })}
-            maxLength={14}
-            placeholder="Nome"
-            className="w-full px-3 py-2 rounded-lg border border-[var(--surface-container-high)] bg-white text-sm font-bold text-[var(--workbench-text)] outline-none focus:border-[#632CE5]"
-          />
-          <p className="text-[9px] text-zinc-500 leading-snug">
-            Os espaços são ignorados: cada letra é uma peça e as peças ficam ligadas em cadeia.
-          </p>
-        </section>
-
-        <section className="space-y-5 pt-4 border-t border-[var(--surface-container-high)]">
-          <h3 className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-black flex items-center gap-2">
-            <Waves className="w-3.5 h-3.5 text-[#632CE5]" /> Dimensões (mm)
-          </h3>
-          <RangeRow label="Altura da letra" unit="mm" min={10} max={30} step={1}
-            value={config.letterHeight} onChange={(value) => update({ letterHeight: value })} />
-          <RangeRow label="Espessura" unit="mm" min={2} max={6} step={0.2}
-            value={config.bodyThickness} onChange={(value) => update({ bodyThickness: value })} />
-        </section>
-
-        <section className="space-y-5 pt-4 border-t border-[var(--surface-container-high)]">
-          <h3 className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-black flex items-center gap-2">
-            <LinkIcon className="w-3.5 h-3.5 text-[#632CE5]" /> Dobradiças
-          </h3>
-          <RangeRow label="Folga entre letras" unit="mm" min={0.2} max={1.2} step={0.05}
-            value={config.jointGap} onChange={(value) => update({ jointGap: value })} />
-          <RangeRow label="Diâmetro do pino" unit="mm" min={2} max={5} step={0.1}
-            value={config.pinDiameter} onChange={(value) => update({ pinDiameter: value })} />
-          <p className="text-[9px] text-zinc-500 leading-snug">
-            O pino fica na letra da esquerda e o encaixe na da direita, com folga para rodar
-            depois de imprimir.
-          </p>
-        </section>
-
-        <section className="space-y-5 pt-4 border-t border-[var(--surface-container-high)]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-black">Argola</h3>
-            <button
-              type="button"
-              onClick={() => update({ loopEnabled: !config.loopEnabled })}
-              className={`w-10 h-5 rounded-full transition-colors relative ${config.loopEnabled ? 'bg-[#632CE5]' : 'bg-zinc-300'}`}
-              aria-label="Ligar ou desligar a argola"
-            >
-              <span
-                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${config.loopEnabled ? 'left-[22px]' : 'left-0.5'}`}
-              />
-            </button>
-          </div>
-          {config.loopEnabled && (
-            <>
-              <RangeRow label="Diâmetro do furo" unit="mm" min={3} max={6} step={0.5}
-                value={config.loopHoleDiameter} onChange={(value) => update({ loopHoleDiameter: value })} />
-              <RangeRow label="Parede da argola" unit="mm" min={1.5} max={4} step={0.1}
-                value={config.loopWallThickness} onChange={(value) => update({ loopWallThickness: value })} />
-            </>
-          )}
-        </section>
-
-        <section className="pt-4 border-t border-[var(--surface-container-high)] space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[9px] uppercase font-bold text-zinc-600">Cor</span>
-            <input
-              type="color"
-              value={config.baseColor}
-              onChange={(event) => update({ baseColor: event.target.value })}
-              className="w-10 h-7 rounded border border-[var(--surface-container-high)] bg-transparent"
-              aria-label="Cor do chaveiro"
-            />
-          </div>
-          {dimensions && (
-            <div className="grid grid-cols-2 gap-2 text-[10px] font-mono font-bold text-[#632CE5]">
-              <span>{dimensions.dimX} × {dimensions.dimY} × {dimensions.dimZ} mm</span>
-              <span>{dimensions.weightGrams} g</span>
-            </div>
-          )}
-          {error && <p className="text-[10px] font-bold text-red-600">{error}</p>}
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={exporting}
-            className="btn-primary w-full disabled:opacity-60"
-          >
-            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            {exporting ? 'A gerar…' : 'Download STL'}
-          </button>
-        </section>
-      </aside>
-    </div>
-  );
-}
-
-function RangeRow({
-  label,
-  unit,
-  min,
-  max,
-  step,
-  value,
-  onChange,
-}: {
-  label: string;
-  unit: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <div className="flex justify-between">
-        <label className="text-[9px] uppercase font-bold text-zinc-600">{label}</label>
-        <span className="text-[10px] font-mono text-[#632CE5]">
-          {value}
-          {unit}
-        </span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(parseFloat(event.target.value))}
-        className="w-full accent-[#632CE5] h-1.5 bg-[var(--workbench-viewport)] rounded-lg appearance-none cursor-pointer"
+      <FlexiNameControls
+        config={config}
+        onChange={handleChange}
+        dimensions={dimensions}
+        onQuickDownloadSTL={handleDownloadSTL}
+        onQuickDownload3MF={handleDownload3MF}
+        exporting={exporting}
       />
     </div>
-  );
-}
-
-function Scene({ config, font }: { config: FlexiNameConfig; font: Font }) {
-  const links = useMemo(() => planFlexiLinks(config, font), [config, font]);
-  const thickness = config.bodyThickness;
-  const blockHeight = links[0]?.height ?? 0;
-  const jointY = blockHeight / 2;
-  const embed = Math.max(2, config.pinDiameter);
-  const pinLength = config.jointGap + 2 * embed;
-  const loopHoleR = config.loopHoleDiameter / 2;
-
-  const color = useMemo(() => new THREE.Color(config.baseColor), [config.baseColor]);
-  const blocks = useMemo(
-    () => links.map((link) => makeBlockGeometry(link, thickness)),
-    [links, thickness]
-  );
-
-  return (
-    <Center top>
-      <group>
-        {links.map((link: FlexiBlockPlan, index: number) => (
-          <group key={`${link.char}-${index}`}>
-            <mesh geometry={blocks[index]} castShadow receiveShadow>
-              <meshStandardMaterial color={color} roughness={0.4} metalness={0.15} />
-            </mesh>
-            <mesh geometry={link.letter} castShadow receiveShadow>
-              <meshStandardMaterial color={color} roughness={0.4} metalness={0.15} />
-            </mesh>
-          </group>
-        ))}
-
-        {links.slice(0, -1).map((link, index) => {
-          const jointX = link.x + link.width + config.jointGap / 2;
-          return (
-            <mesh
-              key={`pino-${index}`}
-              position={[jointX, jointY, thickness / 2]}
-              rotation={[0, 0, Math.PI / 2]}
-              castShadow
-            >
-              <cylinderGeometry args={[config.pinDiameter / 2, config.pinDiameter / 2, pinLength, 20]} />
-              <meshStandardMaterial color="#F4F4F5" roughness={0.3} />
-            </mesh>
-          );
-        })}
-
-        {config.loopEnabled && links.length > 0 && (
-          <mesh
-            position={[
-              links[0].x + 1.4 - (loopHoleR + config.loopWallThickness),
-              blockHeight / 2,
-              thickness / 2,
-            ]}
-            castShadow
-          >
-            <torusGeometry
-              args={[loopHoleR + config.loopWallThickness / 2, config.loopWallThickness / 2, 12, 40]}
-            />
-            <meshStandardMaterial color={color} roughness={0.4} metalness={0.15} />
-          </mesh>
-        )}
-      </group>
-    </Center>
   );
 }

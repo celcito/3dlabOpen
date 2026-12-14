@@ -1,79 +1,115 @@
 import * as THREE from 'three';
-import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
-import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
-import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { subtract, union } from '../../../lib/csg';
-import type { FlexiNameConfig, GeneratedFlexiName } from '../../types/flexiName';
-import { blockPaddingMm, layoutBlocks, reliefDepthMm } from './layout';
+import type {
+  FlexiLink,
+  FlexiNameConfig,
+  GeneratedFlexiName,
+} from '../../types/flexiName';
+import { blockPaddingMm, layoutBlocks, reliefLayerStepMm } from './layout';
+import {
+  buildThreeShapes,
+  computeEnclosedEmptyMask,
+  extractContoursFromImageData,
+  punchMask,
+  type Point2D,
+} from '../pencilTopper/contourExtractor';
+import { ensureGoogleFont } from '../fonts/googleFonts';
+import { flattenBottomBevel } from '../keychain/bevel';
 
-const FONT_URL = '/roboto-three.json';
+/** Mesma resolução do Chaveiro com Nome: 1 px = 0,05 mm. */
+const pxPerMm = 20;
+const mmPerPixel = 1 / pxPerMm;
 const MAX_LETTERS = 14;
 const MAX_CORNER_RADIUS_MM = 2.4;
 const LOOP_OVERLAP_MM = 1.4;
-/** Quanto a letra entra no bloco, para o relevo ficar numa só peça (mm). */
-const RELIEF_EMBED_MM = 0.6;
-
-let fontPromise: Promise<Font> | null = null;
-
-/** Carrega (uma vez) a fonte usada nas letras. */
-export function loadFlexiNameFont(): Promise<Font> {
-  if (!fontPromise) {
-    fontPromise = new Promise<Font>((resolve, reject) => {
-      new FontLoader().load(
-        FONT_URL,
-        resolve,
-        undefined,
-        () => reject(new Error('Falha ao carregar a fonte das letras'))
-      );
-    });
-  }
-  return fontPromise;
-}
 
 /** Sem espaços nem quebras: cada letra é uma peça. */
 export function normalizeName(text: string): string {
   return text.replace(/\s+/g, '').slice(0, MAX_LETTERS);
 }
 
-/** Escala que faz a altura das maiúsculas ser `letterHeight` mm. */
-function letterScale(font: Font, letterHeight: number): number {
-  const probe = new TextGeometry('H', {
-    font,
-    size: 1,
-    depth: 0.01,
-    curveSegments: 4,
-    bevelEnabled: false,
-  });
-  probe.computeBoundingBox();
-  const bb = probe.boundingBox;
-  const height = bb ? bb.max.y - bb.min.y : 0.71;
-  probe.dispose();
-  return letterHeight / (height > 1e-3 ? height : 0.71);
+/** Estilo da fonte do canvas, igual ao do Chaveiro com Nome. */
+async function resolveFontStyle(config: FlexiNameConfig): Promise<string> {
+  const fontPx = Math.max(10, config.letterHeight) * pxPerMm;
+  try {
+    await ensureGoogleFont(config.fontFamily);
+    if (typeof document !== 'undefined' && document.fonts) {
+      await document.fonts.load(`${fontPx}px "${config.fontFamily}"`);
+      await document.fonts.load(`bold ${fontPx}px "${config.fontFamily}"`);
+    }
+  } catch {
+    // fica a fonte do sistema
+  }
+  return `${fontPx}px "${config.fontFamily}", sans-serif`;
 }
 
-interface Ink {
-  geometry: THREE.BufferGeometry;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
+interface LetterCanvas {
+  width: number;
+  height: number;
+  /** X do centro da letra no canvas. */
+  originX: number;
+  /** Y da linha de base no canvas. */
+  baselineY: number;
 }
 
-/** Letra extrudida com a linha de base em y = 0. */
-function makeInk(char: string, font: Font, scale: number, depth: number): Ink {
-  const geometry = new TextGeometry(char, {
-    font,
-    size: scale,
-    depth,
-    curveSegments: 8,
-    bevelEnabled: false,
-  });
-  geometry.computeBoundingBox();
-  const bb = geometry.boundingBox!;
-  return { geometry, minX: bb.min.x, maxX: bb.max.x, minY: bb.min.y, maxY: bb.max.y };
+/** Área de desenho de uma letra, com margem para o traço e para os descendentes. */
+function letterCanvas(fontPx: number): LetterCanvas {
+  const margin = Math.ceil(fontPx * 0.5) + 8;
+  return {
+    width: Math.ceil(fontPx * 1.5) + margin * 2,
+    height: Math.ceil(fontPx * 2) + margin * 2,
+    originX: Math.ceil(fontPx * 1.5) / 2 + margin,
+    baselineY: margin + fontPx * 1.25,
+  };
 }
 
-export interface FlexiBlockPlan {
+/** Desenha a letra no canvas; `dilationMm` > 0 engorda o traço (camada do contorno). */
+function drawLetter(
+  ctx: CanvasRenderingContext2D,
+  char: string,
+  fontStyle: string,
+  size: LetterCanvas,
+  dilationMm: number
+): void {
+  ctx.clearRect(0, 0, size.width, size.height);
+  ctx.font = fontStyle;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#000000';
+  ctx.strokeStyle = '#000000';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  if (dilationMm > 0.01) {
+    ctx.lineWidth = dilationMm * 2 * pxPerMm;
+    ctx.strokeText(char, size.originX, size.baselineY);
+  }
+  ctx.fillText(char, size.originX, size.baselineY);
+}
+
+function contoursBox(contours: Point2D[][]): THREE.Box2 {
+  const box = new THREE.Box2(
+    new THREE.Vector2(Infinity, Infinity),
+    new THREE.Vector2(-Infinity, -Infinity)
+  );
+  for (const contour of contours) {
+    for (const point of contour) {
+      box.min.x = Math.min(box.min.x, point.x);
+      box.min.y = Math.min(box.min.y, point.y);
+      box.max.x = Math.max(box.max.x, point.x);
+      box.max.y = Math.max(box.max.y, point.y);
+    }
+  }
+  if (!Number.isFinite(box.min.x)) return new THREE.Box2();
+  return box;
+}
+
+export interface FlexiReliefPlan {
+  color: string;
+  shapes: THREE.Shape[];
+  box: THREE.Box2;
+}
+
+export interface FlexiLetterPlan {
   char: string;
   /** Canto esquerdo do bloco (mm). */
   x: number;
@@ -81,46 +117,99 @@ export interface FlexiBlockPlan {
   width: number;
   /** Altura do bloco, igual em todas as peças (mm). */
   height: number;
-  /** Letra em relevo por cima do bloco, pronta para a prévia. */
-  letter: THREE.BufferGeometry;
+  /** Deslocamento da letra para dentro do bloco (mm). */
+  shiftX: number;
+  /** Linha de base da letra dentro do bloco (mm). */
+  shiftY: number;
+  /** Camadas do relevo, da base (mais larga) para o topo. */
+  layers: FlexiReliefPlan[];
 }
 
 /**
- * Distribui as letras em blocos do mesmo tamanho.
- * A letra fica sempre dentro do bloco: a margem em volta é igual dos dois lados.
+ * Desenha cada letra num canvas, como o Chaveiro com Nome, e devolve as camadas
+ * do relevo já posicionadas dentro do bloco da letra.
  */
-export function planFlexiLinks(config: FlexiNameConfig, font: Font): FlexiBlockPlan[] {
+export function planFlexiLetters(config: FlexiNameConfig, fontStyle: string): FlexiLetterPlan[] {
   const chars = Array.from(normalizeName(config.text));
   if (chars.length === 0) return [];
 
-  const scale = letterScale(font, config.letterHeight);
+  const fontPx = Math.max(10, config.letterHeight) * pxPerMm;
+  const size = letterCanvas(fontPx);
   const pad = blockPaddingMm(config.pinDiameter);
-  const thickness = config.bodyThickness;
-  const relief = reliefDepthMm(thickness);
-  const inks = chars.map((char) => ({ char, ink: makeInk(char, font, scale, relief) }));
+  const layerCount = Math.min(3, Math.max(1, Math.round(config.nameLayerCount)));
+  const step = reliefLayerStepMm(layerCount, config.nameLayerStep, pad);
+  const colors = [
+    config.reliefColor3 ?? '#632CE5',
+    config.reliefColor2 ?? '#F9FAFB',
+    config.reliefColor,
+  ].slice(3 - layerCount);
 
-  // Linha de base comum: a letra mais alta e a mais funda cabem no bloco.
-  const ascent = Math.max(config.letterHeight, ...inks.map((item) => item.ink.maxY));
-  const descent = Math.max(0, ...inks.map((item) => -item.ink.minY));
+  const perChar = chars.map((char) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Falha ao inicializar Canvas 2D');
+
+    // Contadores (buracos das letras) vêm da letra sem dilatação.
+    drawLetter(ctx, char, fontStyle, size, 0);
+    const counterMask = computeEnclosedEmptyMask(
+      ctx.getImageData(0, 0, size.width, size.height)
+    );
+
+    const layers: FlexiReliefPlan[] = [];
+    for (let index = 0; index < layerCount; index++) {
+      const dilationMm = step * (layerCount - 1 - index);
+      drawLetter(ctx, char, fontStyle, size, dilationMm);
+      const imgData = ctx.getImageData(0, 0, size.width, size.height);
+      punchMask(imgData, counterMask);
+      const contours = extractContoursFromImageData(
+        imgData,
+        mmPerPixel,
+        size.originX,
+        size.baselineY,
+        0.06,
+        { resimplifyMm: 0.02 }
+      );
+      const shapes = buildThreeShapes(contours.outer, contours.holes);
+      layers.push({ color: colors[index], shapes, box: contoursBox(contours.outer) });
+    }
+    return { char, layers };
+  }).filter((item) => item.layers.some((layer) => layer.shapes.length > 0));
+
+  if (perChar.length === 0) return [];
+
+  // Linha de base comum: o bloco tem a altura da letra mais alta e da mais funda.
+  let ascent = 0;
+  let descent = 0;
+  for (const item of perChar) {
+    for (const layer of item.layers) {
+      ascent = Math.max(ascent, layer.box.max.y);
+      descent = Math.max(descent, -layer.box.min.y);
+    }
+  }
+  if (ascent <= 0) ascent = Math.max(1, config.letterHeight);
   const height = ascent + descent + 2 * pad;
-  const baselineY = pad + descent;
+  const baseY = pad + descent;
 
-  const widths = inks.map(
-    (item) => Math.max(0.2, item.ink.maxX - item.ink.minX) + 2 * pad
-  );
+  const widths = perChar.map((item) => {
+    const widest = Math.max(...item.layers.map((layer) => layer.box.max.x - layer.box.min.x));
+    return Math.max(0.2, widest) + 2 * pad;
+  });
   const xs = layoutBlocks(widths, config.jointGap);
 
-  return inks.map((item, index) => {
-    const left = xs[index] + pad - item.ink.minX;
-    // A letra nasce dentro do bloco e sai para fora: o relevo fica ligado à peça.
-    const letter = makeInk(item.char, font, scale, relief + RELIEF_EMBED_MM).geometry;
-    letter.translate(left, baselineY, thickness - RELIEF_EMBED_MM);
+  return perChar.map((item, index) => {
+    // A camada mais larga (base) fica centrada no bloco.
+    const baseBox = item.layers[0].box;
+    const centerX = (baseBox.min.x + baseBox.max.x) / 2;
     return {
       char: item.char,
       x: xs[index],
       width: widths[index],
       height,
-      letter,
+      shiftX: xs[index] + widths[index] / 2 - centerX,
+      shiftY: baseY,
+      layers: item.layers,
     };
   });
 }
@@ -134,7 +223,11 @@ function pegCylinder(radius: number, length: number, fromX: number, y: number, z
 }
 
 /** Bloco da letra: retângulo de cantos redondos, da espessura pedida. */
-export function makeBlockGeometry(plan: FlexiBlockPlan, thickness: number): THREE.BufferGeometry {
+export function makeBlockGeometry(
+  plan: FlexiLetterPlan,
+  thickness: number,
+  bevelThickness: number
+): THREE.BufferGeometry {
   const w = plan.width;
   const h = plan.height;
   const r = Math.max(0.01, Math.min(MAX_CORNER_RADIUS_MM, w / 2 - 0.01, h / 2 - 0.01));
@@ -150,10 +243,14 @@ export function makeBlockGeometry(plan: FlexiBlockPlan, thickness: number): THRE
   shape.absarc(r, r, r, Math.PI, (Math.PI * 3) / 2, false);
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
-    bevelEnabled: false,
+    bevelEnabled: true,
+    bevelThickness,
+    bevelSize: Math.min(0.3, bevelThickness),
+    bevelSegments: 4,
     curveSegments: 24,
   });
-  geom.translate(plan.x, 0, 0);
+  // Corpo apoiado na mesa: z mínimo = 0.
+  geom.translate(plan.x, 0, bevelThickness);
   return geom;
 }
 
@@ -174,47 +271,66 @@ function geometryVolumeMm3(geometry: THREE.BufferGeometry): number {
 }
 
 /**
- * Gera as peças finais: um bloco por letra, com a letra em relevo no topo,
- * as dobradiças pino/encaixe e a argola opcional.
+ * Gera as peças finais: um bloco articulado por letra, com a letra em relevo
+ * por cima (igual ao Chaveiro com Nome), as dobradiças pino/encaixe e a argola.
  */
 export async function generateFlexiNameModel(
-  config: FlexiNameConfig,
-  fontOverride?: Font
+  config: FlexiNameConfig
 ): Promise<GeneratedFlexiName> {
-  const font = fontOverride ?? (await loadFlexiNameFont());
-  const plans = planFlexiLinks(config, font);
+  const fontStyle = await resolveFontStyle(config);
+  const plans = planFlexiLetters(config, fontStyle);
   if (plans.length === 0) throw new Error('Escreva o nome do chaveiro.');
 
-  const thickness = config.bodyThickness;
+  const thickness = Math.max(1.5, config.bodyThickness);
+  const reliefThickness = Math.max(0.8, config.reliefThickness);
+  const letterHeight = config.letterHeight || 15;
   const blockHeight = plans[0].height;
-  const solids = plans.map((plan) =>
-    union(makeBlockGeometry(plan, thickness), plan.letter)
+
+  // Chanfros iguais aos do Chaveiro com Nome.
+  const baseBevelThickness = Math.min(0.4, letterHeight * 0.025);
+  const reliefBevelThickness = Math.min(0.3, letterHeight * 0.02);
+  const bodyTopZ = thickness + 2 * baseBevelThickness;
+
+  const layers = plans[0].layers.length;
+  const layerDepth = reliefThickness / layers;
+  const layerBevelThickness = Math.min(reliefBevelThickness, layerDepth * 0.5);
+  const layerExtrudeDepth = layerDepth - layerBevelThickness;
+
+  const blocks = plans.map((plan) => makeBlockGeometry(plan, thickness, baseBevelThickness));
+  const reliefGeoms = plans.map((plan) =>
+    plan.layers.map((layer, layerIndex) => {
+      const geom = new THREE.ExtrudeGeometry(layer.shapes, {
+        depth: layerExtrudeDepth,
+        bevelEnabled: true,
+        bevelThickness: layerBevelThickness,
+        bevelSize: Math.min(0.25, letterHeight * 0.017),
+        bevelSegments: 4,
+      });
+      flattenBottomBevel(geom);
+      geom.translate(plan.shiftX, plan.shiftY, bodyTopZ + layerIndex * layerDepth);
+      return geom;
+    })
   );
 
   // Dobradiças: pino no bloco da esquerda, encaixe no da direita.
   const tolerance = Math.max(0.15, config.pinDiameter * 0.08);
   const embed = Math.max(2, config.pinDiameter);
   const jointY = blockHeight / 2;
+  const jointZ = (thickness + 2 * baseBevelThickness) / 2;
   for (let i = 0; i < plans.length - 1; i++) {
     const rightEnd = plans[i].x + plans[i].width;
     const pegLength = config.jointGap + 2 * embed;
     const pegStart = rightEnd - embed;
-    const peg = pegCylinder(
-      config.pinDiameter / 2,
-      pegLength,
-      pegStart,
-      jointY,
-      thickness / 2
-    );
+    const peg = pegCylinder(config.pinDiameter / 2, pegLength, pegStart, jointY, jointZ);
     const socket = pegCylinder(
       config.pinDiameter / 2 + tolerance,
       pegLength + tolerance,
       pegStart,
       jointY,
-      thickness / 2
+      jointZ
     );
-    solids[i] = union(solids[i], peg);
-    solids[i + 1] = subtract(solids[i + 1], socket);
+    blocks[i] = union(blocks[i], peg);
+    blocks[i + 1] = subtract(blocks[i + 1], socket);
   }
 
   // Argola na ponta esquerda do primeiro bloco.
@@ -225,25 +341,27 @@ export async function generateFlexiNameModel(
     const cy = blockHeight / 2;
     const disc = new THREE.CylinderGeometry(outerR, outerR, thickness, 48);
     disc.rotateX(Math.PI / 2);
-    disc.translate(cx, cy, thickness / 2);
+    disc.translate(cx, cy, thickness / 2 + baseBevelThickness);
     const hole = new THREE.CylinderGeometry(holeR, holeR, thickness + 6, 32);
     hole.rotateX(Math.PI / 2);
-    hole.translate(cx, cy, thickness / 2);
-    solids[0] = subtract(union(solids[0], disc), hole);
+    hole.translate(cx, cy, thickness / 2 + baseBevelThickness);
+    blocks[0] = subtract(union(blocks[0], disc), hole);
   }
 
+  const everything = [...blocks, ...reliefGeoms.flat()];
   const box = new THREE.Box3();
-  for (const geom of solids) {
+  for (const geom of everything) {
     geom.computeBoundingBox();
     box.union(geom.boundingBox!);
   }
-  const centerX = (box.min.x + box.max.x) / 2;
+  const center = new THREE.Vector3();
+  box.getCenter(center);
   const minZ = box.min.z;
-  for (const geom of solids) geom.translate(-centerX, 0, -minZ);
+  for (const geom of everything) geom.translate(-center.x, -center.y, -minZ);
 
   const totalBox = new THREE.Box3();
   let volumeMm3 = 0;
-  for (const geom of solids) {
+  for (const geom of everything) {
     geom.computeBoundingBox();
     totalBox.union(geom.boundingBox!);
     volumeMm3 += geometryVolumeMm3(geom);
@@ -253,18 +371,29 @@ export async function generateFlexiNameModel(
   const volumeCm3 = Math.max(0.5, Number((volumeMm3 / 1000).toFixed(1)));
   const weightGrams = Number((volumeCm3 * 1.24).toFixed(1));
 
-  return {
-    links: plans.map((plan, index) => ({
-      name: `Letra_${index + 1}_${plan.char}`,
-      geometry: solids[index],
+  const layerCount = layers;
+  const links: FlexiLink[] = plans.map((plan, index) => ({
+    name: `Bloco_${index + 1}_${plan.char}`,
+    block: blocks[index],
+    relief: plan.layers.map((layer, layerIndex) => ({
+      name:
+        layerIndex === layerCount - 1
+          ? `Nome_em_Relevo_${plan.char}`
+          : `Camada_${layerIndex + 1}_do_Nome_${plan.char}`,
+      geometry: reliefGeoms[index][layerIndex],
+      color: layer.color,
     })),
+  }));
+
+  return {
+    links,
     dimensions: {
       dimX: Number(size.x.toFixed(1)),
       dimY: Number(size.y.toFixed(1)),
       dimZ: Number(size.z.toFixed(1)),
       volumeCm3,
       weightGrams,
-      printTimeMinutes: Math.max(10, Math.round(weightGrams * 2.8 + 8)),
+      printTimeMinutes: Math.max(12, Math.round(weightGrams * 2.8 + 8)),
     },
   };
 }

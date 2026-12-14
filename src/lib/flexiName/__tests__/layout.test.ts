@@ -3,20 +3,21 @@ import {
   blockPaddingMm,
   jointXMm,
   layoutBlocks,
-  reliefDepthMm,
+  reliefLayerStepMm,
   totalLengthMm,
 } from '../layout';
 
 describe('layouts do chaveiro flexi', () => {
   it('dá margem ao bloco em volta da letra', () => {
     expect(blockPaddingMm(1)).toBeCloseTo(2.5);
+    expect(blockPaddingMm(4)).toBeCloseTo(3.2);
     expect(blockPaddingMm(5)).toBeCloseTo(4);
   });
 
-  it('dá ao relevo uma altura razoável', () => {
-    expect(reliefDepthMm(2)).toBeCloseTo(0.7);
-    expect(reliefDepthMm(4)).toBeCloseTo(1.4);
-    expect(reliefDepthMm(6)).toBeCloseTo(1.4);
+  it('não deixa o contorno extra passar da margem do bloco', () => {
+    expect(reliefLayerStepMm(1, 0.6, 3)).toBe(0);
+    expect(reliefLayerStepMm(2, 0.6, 3)).toBeCloseTo(0.6);
+    expect(reliefLayerStepMm(3, 1.5, 3)).toBeCloseTo(1.2);
   });
 
   it('espaça os blocos pela largura e pela folga', () => {
