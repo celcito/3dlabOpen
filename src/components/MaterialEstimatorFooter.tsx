@@ -11,29 +11,18 @@ import {
   Check,
   Coins,
 } from 'lucide-react';
-import { GeneratedModelData } from '../types';
-import { GeneratedMedalData } from '../types/medal';
 import { GeneratedDraftingData } from '../types/drafting';
-import { AppMode } from './Header';
 import {
   FILAMENT_PRESETS,
-  calculateInterlockModelVolumeCm3,
-  calculateMedalModelVolumeCm3,
   calculateDraftingModelVolumeCm3,
   estimateFilamentConsumption,
 } from '../utils/volumeCalculator';
 
 interface MaterialEstimatorFooterProps {
-  activeMode: AppMode;
-  interlockData: GeneratedModelData | null;
-  medalData: GeneratedMedalData | null;
   draftingData?: GeneratedDraftingData | null;
 }
 
 export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = ({
-  activeMode,
-  interlockData,
-  medalData,
   draftingData = null,
 }) => {
   // Density and infill configuration state
@@ -62,14 +51,8 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
 
   // Compute active solid volume in cm³
   const solidVolumeCm3 = useMemo(() => {
-    if (activeMode === 'interlock') {
-      return calculateInterlockModelVolumeCm3(interlockData);
-    } else if (activeMode === 'medal') {
-      return calculateMedalModelVolumeCm3(medalData);
-    } else {
-      return calculateDraftingModelVolumeCm3(draftingData);
-    }
-  }, [activeMode, interlockData, medalData, draftingData]);
+    return calculateDraftingModelVolumeCm3(draftingData);
+  }, [draftingData]);
 
   // Active density
   const activeDensity = useMemo(() => {
@@ -97,12 +80,7 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
     return p ? p.name : 'Personalizado';
   }, [selectedPresetId]);
 
-  const modeAccentClass =
-    activeMode === 'medal'
-      ? 'text-amber-400'
-      : activeMode === 'drafting'
-      ? 'text-emerald-400'
-      : 'text-sky-400';
+  const modeAccentClass = 'text-emerald-400';
 
   return (
     <footer className="relative border-t border-neutral-800/80 bg-neutral-950/95 px-3 sm:px-4 py-2 flex items-center justify-between z-20 shrink-0 select-none text-xs">
@@ -110,13 +88,7 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
       <div className="flex items-center gap-2 sm:gap-3">
         <div className={`flex items-center gap-1.5 text-[11px] font-bold ${modeAccentClass}`}>
           <Box className="w-3.5 h-3.5" />
-          <span className="hidden xs:inline">
-            {activeMode === 'medal'
-              ? 'Medalha 3D'
-              : activeMode === 'drafting'
-              ? 'Réguas & Stencil'
-              : 'Letra com Encaixe'}
-          </span>
+          <span className="hidden xs:inline">Réguas & Stencil</span>
         </div>
 
         <span className="text-neutral-700 hidden xs:inline">·</span>

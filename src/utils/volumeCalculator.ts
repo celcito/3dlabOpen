@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { GeneratedModelData } from '../types';
-import { GeneratedMedalData } from '../types/medal';
 import { GeneratedDraftingData } from '../types/drafting';
 
 export interface FilamentPreset {
@@ -83,68 +81,6 @@ export function calculateGeometryVolumeMm3(geometry: THREE.BufferGeometry): numb
  */
 export function calculateGeometryVolumeCm3(geometry: THREE.BufferGeometry): number {
   return calculateGeometryVolumeMm3(geometry) / 1000.0;
-}
-
-/**
- * Computes the total solid volume in cm³ for the Interlock model (Letra + Nome).
- */
-export function calculateInterlockModelVolumeCm3(modelData: GeneratedModelData | null): number {
-  if (!modelData) return 0;
-
-  let totalCm3 = 0;
-  if (modelData.initialGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(modelData.initialGeometry);
-  }
-  if (modelData.nameGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(modelData.nameGeometry);
-  }
-
-  // Safety fallback if geometry was empty
-  if (totalCm3 <= 0 && modelData.dimensions) {
-    const d = modelData.dimensions;
-    totalCm3 = ((d.x * d.y * d.z) / 1000.0) * 0.28;
-  }
-
-  return Math.max(0, totalCm3);
-}
-
-/**
- * Computes the total solid volume in cm³ for the Medal model.
- */
-export function calculateMedalModelVolumeCm3(medalData: GeneratedMedalData | null): number {
-  if (!medalData) return 0;
-
-  if (medalData.combinedGeometry) {
-    const vol = calculateGeometryVolumeCm3(medalData.combinedGeometry);
-    if (vol > 0) return vol;
-  }
-
-  let totalCm3 = 0;
-  if (medalData.baseGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(medalData.baseGeometry);
-  }
-  if (medalData.rimGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(medalData.rimGeometry);
-  }
-  if (medalData.loopGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(medalData.loopGeometry);
-  }
-  if (medalData.textGeometry) {
-    totalCm3 += calculateGeometryVolumeCm3(medalData.textGeometry);
-  }
-  if (medalData.artLayers) {
-    for (const l of medalData.artLayers) {
-      if (l.geometry) totalCm3 += calculateGeometryVolumeCm3(l.geometry);
-    }
-  }
-
-  // Fallback using dimensions if needed
-  if (totalCm3 <= 0 && medalData.dimensions) {
-    const d = medalData.dimensions;
-    totalCm3 = ((d.x * d.y * d.z) / 1000.0) * 0.45;
-  }
-
-  return Math.max(0, totalCm3);
 }
 
 /**
