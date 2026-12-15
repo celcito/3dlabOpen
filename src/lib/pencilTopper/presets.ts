@@ -68,6 +68,11 @@ export const PRESET_SYMBOLS: PresetSymbol[] = [
   { id: 'gradcap', name: 'Formatura', emoji: '🎓' },
   { id: 'bone', name: 'Osso', emoji: '🦴' },
   { id: 'fish', name: 'Peixinho', emoji: '🐟' },
+  { id: 'tree', name: 'Árvore', emoji: '🎄' },
+  { id: 'bell', name: 'Sino', emoji: '🔔' },
+  { id: 'gift', name: 'Presente', emoji: '🎁' },
+  { id: 'snowman', name: 'Boneco de Neve', emoji: '⛄' },
+  { id: 'santaHat', name: 'Papai Noel', emoji: '🎅' },
 ];
 
 export const SYMBOL_GAP_MIN = 0;
@@ -88,11 +93,12 @@ export const DEFAULT_PENCIL_CONFIG: PencilTopperConfig = {
   text: 'Milene',
   fontFamily: 'Pacifico',
   letterHeight: 16,
-  letterSpacing: 1.8,
+  letterSpacing: 0,
   fontWeightScale: 1.0,
   symbolId: 'none',
   symbolPosition: 'left',
   symbolGap: autoSymbolGapMm(16),
+  baseStyle: 'letters',
   outlineSize: 1.6,
   baseWallThickness: 2.1,
   reliefThickness: 2.0,

@@ -153,6 +153,7 @@ export async function buildTextShapes(config: PencilPersonalConfig): Promise<Tex
 
   // No mínimo do controle (0,5x) o contorno some e sobra só o glifo; em 1x, 0,6 mm de cada lado.
   const outlinePx = (fontScale - 0.5) * 1.2 * PX_PER_MM;
+  const offsetMm = outlinePx / PX_PER_MM;
   const paddingPx = Math.ceil(outlinePx * 2 + 12);
 
   const canvasWidth = Math.ceil(totalContentWidthPx + paddingPx * 2);

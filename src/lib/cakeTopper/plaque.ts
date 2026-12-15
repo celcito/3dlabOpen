@@ -8,7 +8,7 @@ import {
 } from "./cakeTopperGeometry";
 
 /** Estilo visual da plaquinha de topo de bolo. */
-export type PlaqueStyle = "placa" | "nome-silhueta" | "nome-placa";
+export type PlaqueStyle = "placa" | "nome-silhueta" | "nome-placa" | "bicho";
 
 /** Uma plaquinha da coleção: placa com texto OU estilo chaveiro (silhueta/placa). */
 export interface Plaque {
@@ -29,7 +29,7 @@ export interface PlaquePart {
   color: string;
 }
 
-export const PLAQUE_STYLES: PlaqueStyle[] = ["placa", "nome-silhueta", "nome-placa"];
+export const PLAQUE_STYLES: PlaqueStyle[] = ["placa", "nome-silhueta", "nome-placa", "bicho"];
 
 export function isPlaqueStyle(value: unknown): value is PlaqueStyle {
   return typeof value === "string" && (PLAQUE_STYLES as string[]).includes(value);
@@ -83,7 +83,7 @@ export function defaultPlaque(style: PlaqueStyle = "placa"): Plaque {
 
 /** Label padrão derivado do texto/nome da plaquinha (fallback `plaquinha-N`). */
 export function derivePlaqueLabel(plaque: Pick<Plaque, "style" | "topper" | "name">, index: number): string {
-  const raw = plaque.style === "placa" ? plaque.topper.text : plaque.name.text;
+  const raw = plaque.style === "placa" || plaque.style === "bicho" ? plaque.topper.text : plaque.name.text;
   const cleaned = raw.trim().replace(/\s+/g, "-").slice(0, 24);
   return cleaned || `plaquinha-${index + 1}`;
 }

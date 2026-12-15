@@ -211,6 +211,8 @@ export interface ContourExtractOptions {
   minAreaMm2?: number;
   /** Tolerância (mm) da re-simplificação pós-Chaikin. Menor = curvas mais fiéis e menos facetadas. Padrão: 0.05. */
   resimplifyMm?: number;
+  /** Passadas de Chaikin. Mais passadas = contorno mais liso (cantos mais arredondados). Padrão: 2. */
+  chaikinIterations?: number;
 }
 
 export function extractContoursFromImageData(
@@ -222,6 +224,7 @@ export function extractContoursFromImageData(
   options: ContourExtractOptions = {}
 ): { outer: Point2D[][]; holes: Point2D[][] } {
   const chaikin = options.chaikin ?? true;
+  const chaikinIterations = Math.max(1, options.chaikinIterations ?? 2);
   const resimplifyMm = options.resimplifyMm;
   const minContourLength = options.minContourLength ?? 6;
   const fixedMinArea = options.minAreaMm2;
@@ -331,13 +334,15 @@ export function extractContoursFromImageData(
         holes.push(poly);
       } else {
         const holeArea = Math.abs(polygonArea(poly));
-        holes.push(chaikinSmooth(poly, holeArea < 1.0 ? 1 : 2, resimplifyMm));
+        holes.push(
+          chaikinSmooth(poly, holeArea < 1.0 ? 1 : chaikinIterations, resimplifyMm)
+        );
       }
     } else {
       if (!chaikin) {
         outer.push(poly);
       } else {
-        outer.push(chaikinSmooth(poly, 2, resimplifyMm));
+        outer.push(chaikinSmooth(poly, chaikinIterations, resimplifyMm));
       }
     }
   }

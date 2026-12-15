@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import type { ThermoformConfig, ThermoformKitDimensions } from '../types/thermoform';
+import type { ThermoformConfig, ThermoformFillStyle, ThermoformKitDimensions } from '../types/thermoform';
 import {
   BASE_THICKNESS_MAX,
   BASE_THICKNESS_MIN,
@@ -19,6 +19,10 @@ import {
   FLANGE_THICKNESS_MIN,
   FLOOR_THICKNESS_MAX,
   FLOOR_THICKNESS_MIN,
+  GRID_BAR_MAX,
+  GRID_BAR_MIN,
+  GRID_PITCH_MAX,
+  GRID_PITCH_MIN,
   RIM_HEIGHT_MAX,
   RIM_HEIGHT_MIN,
   RIM_WIDTH_MAX,
@@ -33,6 +37,40 @@ import {
   activeStemPathData,
 } from '../lib/thermoform/presets';
 import { Download, Shapes, Ruler, Layers, Palette, Upload, X } from 'lucide-react';
+import { ThermoformTextField } from './ThermoformTextField';
+
+const FILL_OPTIONS: { value: ThermoformFillStyle; label: string }[] = [
+  { value: 'solid', label: 'Sólido' },
+  { value: 'grid', label: 'Grade' },
+  { value: 'holes', label: 'Furos' },
+];
+
+const FillSelect: React.FC<{
+  label: string;
+  value: ThermoformFillStyle;
+  onChange: (value: ThermoformFillStyle) => void;
+}> = ({ label, value, onChange }) => (
+  <div className="space-y-1">
+    <span className="text-[9px] uppercase font-bold text-zinc-600">{label}</span>
+    <div className="grid grid-cols-3 gap-1">
+      {FILL_OPTIONS.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          aria-pressed={value === o.value}
+          className={`p-1.5 rounded border text-[10px] font-bold uppercase transition-colors ${
+            value === o.value
+              ? 'border-[#632CE5] bg-[#632CE5]/10 text-[#632CE5]'
+              : 'border-[var(--workbench-line)] text-zinc-600 hover:border-[#632CE5]/50'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 interface ThermoformControlsProps {
   config: ThermoformConfig;
@@ -40,6 +78,7 @@ interface ThermoformControlsProps {
   dimensions: ThermoformKitDimensions;
   onQuickDownloadSTL: () => void;
   onQuickDownload3MF: () => void;
+  onQuickDownloadSVG: () => void;
   exporting?: 'stl' | '3mf' | null;
 }
 
@@ -49,6 +88,7 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
   dimensions,
   onQuickDownloadSTL,
   onQuickDownload3MF,
+  onQuickDownloadSVG,
   exporting = null,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +165,7 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
             <Upload className="w-3.5 h-3.5" />
             Importar SVG (maior contorno)
           </button>
+          <ThermoformTextField config={config} onChange={onChange} />
           {config.svgPathData && (
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#632CE5]/10 border border-[#632CE5]/30">
               <span className="text-[9px] font-black uppercase text-[#632CE5] truncate">
@@ -271,6 +312,49 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
           )}
         </div>
 
+        {(config.parts.mold || config.parts.folha) && (
+          <div className="space-y-3 p-3 rounded-lg border border-[var(--workbench-line)]">
+            <span className="text-[9px] uppercase font-bold text-zinc-600">Preenchimento (peças aquecidas)</span>
+            {config.parts.mold && (
+              <FillSelect
+                label="Molde (laje)"
+                value={config.moldFill}
+                onChange={(value) => onChange({ ...config, moldFill: value })}
+              />
+            )}
+            {config.parts.folha && (
+              <FillSelect
+                label="Folha (piso)"
+                value={config.folhaFill}
+                onChange={(value) => onChange({ ...config, folhaFill: value })}
+              />
+            )}
+            {((config.parts.mold && config.moldFill !== 'solid') ||
+              (config.parts.folha && config.folhaFill !== 'solid')) && (
+              <div className="grid grid-cols-2 gap-2">
+                <RangeControl
+                  label="Passo"
+                  unit="mm"
+                  min={String(GRID_PITCH_MIN)}
+                  max={String(GRID_PITCH_MAX)}
+                  step="0.5"
+                  number={config.gridPitch}
+                  onChange={(value) => onChange({ ...config, gridPitch: value })}
+                />
+                <RangeControl
+                  label="Barra"
+                  unit="mm"
+                  min={String(GRID_BAR_MIN)}
+                  max={String(GRID_BAR_MAX)}
+                  step="0.2"
+                  number={config.gridBar}
+                  onChange={(value) => onChange({ ...config, gridBar: value })}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         {config.parts.encaixe && (
           <div className="grid grid-cols-2 gap-2">
             <RangeControl
@@ -400,6 +484,15 @@ export const ThermoformControls: React.FC<ThermoformControlsProps> = ({
         >
           <Download className="w-4 h-4" />
           {exporting === '3mf' ? 'Gerando 3MF…' : 'Baixar 3MF (Bambu)'}
+        </button>
+
+        <button
+          type="button"
+          onClick={onQuickDownloadSVG}
+          className="w-full p-3 rounded-lg border border-[var(--workbench-line)] hover:border-[#632CE5]/50 transition-colors flex items-center justify-center gap-2 text-[10px] uppercase font-bold text-[var(--on-surface-variant)] hover:text-[#632CE5]"
+        >
+          <Download className="w-4 h-4" />
+          Baixar SVG (contorno em mm)
         </button>
       </section>
     </aside>

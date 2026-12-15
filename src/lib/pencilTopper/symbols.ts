@@ -112,6 +112,48 @@ export const SYMBOL_SHAPES: Record<string, SymbolShapes> = {
     add: [ellipse(47, 50, 47, 32), { kind: 'path', d: 'M78 50 L100 20 L100 80 Z' }],
     sub: [],
   },
+  // Bichinhos de tag: mesmo princípio do osso/peixinho — a silhueta é a borda da
+  // peça, então só massa cheia no meio (onde entra o nome), sem olhos ou detalhes
+  // soltos que virariam furos ou pontos finos na impressão.
+  tagCat: {
+    add: [
+      ellipse(50, 55, 38, 32),
+      { kind: 'path', d: 'M20 40 L26 8 L50 28 Z' },
+      { kind: 'path', d: 'M50 28 L74 8 L80 40 Z' },
+      ellipse(10, 72, 11, 10),
+      ellipse(90, 72, 11, 10),
+    ],
+    sub: [],
+  },
+  tagDog: {
+    add: [
+      ellipse(50, 54, 33, 30),
+      ellipse(18, 64, 11, 21, -16),
+      ellipse(82, 64, 11, 21, 16),
+      ellipse(50, 80, 21, 12),
+    ],
+    sub: [],
+  },
+  tagBear: {
+    add: [
+      ellipse(50, 54, 36, 30),
+      ellipse(20, 24, 14, 14),
+      ellipse(80, 24, 14, 14),
+      ellipse(12, 76, 12, 12),
+      ellipse(88, 76, 12, 12),
+    ],
+    sub: [],
+  },
+  tagRabbit: {
+    add: [
+      ellipse(50, 62, 30, 28),
+      ellipse(36, 24, 9, 18, -6),
+      ellipse(64, 24, 9, 18, 6),
+      ellipse(22, 78, 12, 10),
+      ellipse(78, 78, 12, 10),
+    ],
+    sub: [],
+  },
   crown: {
     add: [
       { kind: 'path', d: 'M9 68 L13 20 L32 44 L50 12 L68 44 L87 20 L91 68 Z' },
@@ -166,6 +208,51 @@ export const SYMBOL_SHAPES: Record<string, SymbolShapes> = {
       { kind: 'path', d: polygonPath(50, 50, 15, 5, -90) },
       ...BALL_EDGE_PENTAGONS,
     ],
+  },
+  tree: {
+    add: [
+      { kind: 'path', d: 'M50 4 L28 34 L38 34 L18 58 L30 58 L8 84 L92 84 L70 58 L82 58 L62 34 L72 34 Z' },
+      rect(43, 82, 14, 14, 2),
+    ],
+    sub: [],
+  },
+  bell: {
+    add: [
+      {
+        kind: 'path',
+        d: 'M50 8 C44 8 40 12 40 18 C28 24 24 40 22 52 C20 62 14 66 10 70 L90 70 C86 66 80 62 78 52 C76 40 72 24 60 18 C60 12 56 8 50 8 Z',
+      },
+      ellipse(50, 76, 9, 9),
+    ],
+    sub: [],
+  },
+  gift: {
+    add: [
+      rect(16, 48, 68, 40, 5),
+      rect(10, 36, 80, 13, 4),
+      ellipse(34, 22, 15, 14, -25),
+      ellipse(66, 22, 15, 14, 25),
+      ellipse(50, 26, 7, 7),
+    ],
+    sub: [],
+  },
+  snowman: {
+    add: [
+      ellipse(50, 80, 27, 18),
+      ellipse(50, 54, 20, 17),
+      ellipse(50, 30, 15, 15),
+      rect(41, 4, 18, 14, 3),
+      rect(34, 15, 32, 5, 2),
+    ],
+    sub: [],
+  },
+  santaHat: {
+    add: [
+      rect(8, 58, 84, 22, 11),
+      { kind: 'path', d: 'M22 60 C22 40 32 22 50 14 C62 8 76 12 74 24 C71 40 58 52 54 60 Z' },
+      ellipse(80, 15, 13, 13),
+    ],
+    sub: [],
   },
   gradcap: {
     add: [

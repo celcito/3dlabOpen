@@ -2,8 +2,14 @@ import React from 'react';
 import type { KeychainConfig, Model3DDimensions } from '../types/keychain';
 import {
   PENCIL_COLOR_PALETTES,
+  LETTER_SPACING_MAX,
+  LETTER_SPACING_MIN,
+  LOOP_BOSS_EXTRA_MM,
   LOOP_GAP_MAX,
   LOOP_WALL_MIN,
+  NAME_LINE_SPACING_MAX,
+  NAME_LINE_SPACING_MIN,
+  TAG_SHAPE_OPTIONS,
 } from '../lib/keychain/presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from '../lib/keychain/storage';
 import { resolveLoopGapMm } from '../lib/keychain/loop';
@@ -204,8 +210,8 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
         <RangeControl
           label="Espaçamento entre Letras"
           unit="mm"
-          min="0"
-          max="2.5"
+          min={String(LETTER_SPACING_MIN)}
+          max={String(LETTER_SPACING_MAX)}
           step="0.1"
           number={config.letterSpacing}
           onChange={(value) => onChange({ ...config, letterSpacing: value })}
@@ -215,8 +221,8 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           <RangeControl
             label="Espaçamento entre Linhas"
             unit="mm"
-            min="0"
-            max="12"
+            min={String(NAME_LINE_SPACING_MIN)}
+            max={String(NAME_LINE_SPACING_MAX)}
             step="0.1"
             number={config.nameLineSpacing}
             onChange={(value) => onChange({ ...config, nameLineSpacing: value })}
@@ -372,6 +378,43 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           03. Corpo & Relevo
         </SectionTitle>
 
+        <div className="space-y-1.5">
+          <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+            Formato da Tag
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onChange({ ...config, tagShape: undefined })}
+              className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                !config.tagShape
+                  ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                  : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+              }`}
+            >
+              Nome
+            </button>
+            {TAG_SHAPE_OPTIONS.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => onChange({ ...config, tagShape: tag.id })}
+                className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                  config.tagShape === tag.id
+                    ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                    : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                }`}
+              >
+                {tag.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] text-zinc-600 leading-snug">
+            Na tag a borda da peça é o desenho, com o nome em relevo dentro. O ícone não aparece
+            enquanto uma tag está escolhida.
+          </p>
+        </div>
+
         <RangeControl
           label="Borda / Contorno do Corpo"
           unit="mm"
@@ -468,31 +511,28 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
           <>
             <div className="space-y-1.5">
               <label className="text-[9px] uppercase font-bold text-zinc-600 block">
-                Lado da Argola
+                Posição da Argola
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'left' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'left'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  ◀ Esquerda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...config, loopSide: 'right' })}
-                  className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
-                    config.loopSide === 'right'
-                      ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
-                      : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
-                  }`}
-                >
-                  Direita ▶
-                </button>
+                {([
+                  ['left', '◀ Esquerda'],
+                  ['right', 'Direita ▶'],
+                  ['top', '▲ Topo'],
+                  ['bottom', '▼ Base'],
+                ] as const).map(([side, label]) => (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => onChange({ ...config, loopSide: side })}
+                    className={`py-2.5 rounded-lg border text-[9px] font-black uppercase tracking-wide transition-all ${
+                      config.loopSide === side
+                        ? 'border-[#632CE5] text-[#632CE5] bg-[#632CE5]/10'
+                        : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -515,6 +555,27 @@ export const KeychainControls: React.FC<KeychainControlsProps> = ({
               number={config.loopWallThickness}
               onChange={(value) => onChange({ ...config, loopWallThickness: value })}
             />
+
+            <button
+              type="button"
+              onClick={() => onChange({ ...config, loopBoss: !config.loopBoss })}
+              className="w-full flex items-center justify-between p-3 rounded-lg border border-[var(--surface-container-high)] bg-[var(--surface-container-high)]/50 hover:border-[#632CE5]/40 transition-all"
+            >
+              <span className="text-[9px] uppercase font-bold text-zinc-600">Reforço no Furo</span>
+              <div
+                className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
+                  config.loopBoss
+                    ? 'bg-[#632CE5] border-[#632CE5]'
+                    : 'border-[var(--surface-container-high)]'
+                }`}
+              >
+                {config.loopBoss && <Check className="w-3 h-3 text-black" />}
+              </div>
+            </button>
+            <p className="text-[9px] text-zinc-600 leading-snug -mt-2">
+              Engrossa {LOOP_BOSS_EXTRA_MM} mm em volta do furo: ligação mais forte em paredes finas e
+              nas pontas da tag.
+            </p>
 
             <RangeControl
               label="Folga até a Letra"

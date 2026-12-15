@@ -7,12 +7,15 @@ import {
   LOOP_HOLE_MIN,
   LOOP_WALL_MAX,
   LOOP_WALL_MIN,
+  LETTER_SPACING_MAX,
+  LETTER_SPACING_MIN,
   NAME_LAYER_MAX,
   NAME_LAYER_MIN,
   NAME_LAYER_STEP_MAX,
   NAME_LAYER_STEP_MIN,
   NAME_LINE_SPACING_MAX,
   NAME_LINE_SPACING_MIN,
+  TAG_SHAPE_OPTIONS,
 } from './presets';
 
 export const SYMBOL_GAP_FACTOR_MIN = 0.05;
@@ -26,7 +29,12 @@ function clamp(value: number, min: number, max: number, fallback: number): numbe
 }
 
 function readLoopSide(value: unknown): KeychainConfig['loopSide'] {
-  return value === 'right' ? 'right' : 'left';
+  return value === 'right' || value === 'top' || value === 'bottom' ? value : 'left';
+}
+
+function readTagShape(value: unknown): KeychainConfig['tagShape'] {
+  const found = TAG_SHAPE_OPTIONS.find((option) => option.id === value);
+  return found ? found.id : undefined;
 }
 
 function readSymbolPosition(value: unknown): KeychainConfig['symbolPosition'] {
@@ -82,7 +90,12 @@ export function loadSavedKeychainConfig(): KeychainConfig {
       customFontBase64: typeof parsed.customFontBase64 === 'string' ? parsed.customFontBase64 : undefined,
       customIconUrl: typeof parsed.customIconUrl === 'string' && parsed.customIconUrl ? parsed.customIconUrl : undefined,
       letterHeight: clamp(parsed.letterHeight, 10, 28, def.letterHeight),
-      letterSpacing: clamp(parsed.letterSpacing, 0, 2.5, def.letterSpacing),
+      letterSpacing: clamp(
+        parsed.letterSpacing,
+        LETTER_SPACING_MIN,
+        LETTER_SPACING_MAX,
+        def.letterSpacing
+      ),
       fontWeightScale: clamp(parsed.fontWeightScale, 0.5, 2.0, def.fontWeightScale),
       symbolId: typeof parsed.symbolId === 'string' ? parsed.symbolId : def.symbolId,
       symbolIdRight:
@@ -115,7 +128,9 @@ export function loadSavedKeychainConfig(): KeychainConfig {
       loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : def.loopEnabled,
       loopSide: readLoopSide(parsed.loopSide),
       loopHoleDiameter: clamp(parsed.loopHoleDiameter, LOOP_HOLE_MIN, LOOP_HOLE_MAX, def.loopHoleDiameter),
-      loopWallThickness: clamp(parsed.loopWallThickness, LOOP_WALL_MIN, LOOP_WALL_MAX, def.loopWallThickness),      loopLetterGap: clamp(
+      loopWallThickness: clamp(parsed.loopWallThickness, LOOP_WALL_MIN, LOOP_WALL_MAX, def.loopWallThickness),
+      loopBoss: typeof parsed.loopBoss === 'boolean' ? parsed.loopBoss : def.loopBoss,
+      loopLetterGap: clamp(
         parsed.loopLetterGap,
         LOOP_GAP_MIN,
         LOOP_GAP_MAX,
@@ -131,8 +146,7 @@ export function loadSavedKeychainConfig(): KeychainConfig {
         typeof parsed.symbolSeparated === 'boolean'
           ? parsed.symbolSeparated
           : def.symbolSeparated,
-      tagShape:
-        parsed.tagShape === 'bone' || parsed.tagShape === 'fish' ? parsed.tagShape : undefined,
+      tagShape: readTagShape(parsed.tagShape),
     };
   } catch (err) {
     console.warn('Erro ao carregar chaveiro do localStorage:', err);

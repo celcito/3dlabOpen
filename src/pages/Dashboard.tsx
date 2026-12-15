@@ -51,6 +51,7 @@ import {
   PenLine,
   NotebookPen,
   Shapes,
+  Minimize2,
 } from "lucide-react";
 import { M2crLogo } from "@/components/M2crLogo";
 
@@ -106,6 +107,7 @@ const TOOL_CATEGORIES = [
       { to: "/keycap-customizer", label: "Keycap Designer", desc: "MX-compatible keycaps with legends, profiles & textures", icon: Keyboard, featured: false },
       { to: "/cookie-cutter-maker", label: "Cookie Cutter Maker", desc: "Food-safe cutters from SVG with bevel & handle options", icon: Scissors, featured: false },
       { to: "/cake-topper", label: "Cake Topper Creator", desc: "Personalized cake toppers with names, ages & themes", icon: Cake, featured: false },
+      { to: "/achatar-topo", label: "Achatar 3D", desc: "Importe STL/3MF e achate em topo plano, com base de contorno e haste", icon: Minimize2, featured: false },
       { to: "/clip-maker", label: "Clip Maker", desc: "Cable clips, bag seals, card holders & organizers", icon: Paperclip, featured: false },
     ],
   },

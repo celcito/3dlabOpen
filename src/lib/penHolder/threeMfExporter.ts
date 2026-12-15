@@ -8,7 +8,12 @@ import {
 
 const BASE_MATERIALS_ID = 1;
 const CORPO_NAME = '1_Porta_Canetas_Nome';
-const RIM_NAME = '2_Aro_Colorido';
+
+export interface PenHolder3MFNameLayer {
+  geometry: THREE.BufferGeometry;
+  color: string;
+  name: string;
+}
 
 function xmlAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -97,16 +102,20 @@ ${modelInstances}
 </config>`;
 }
 
+/** Exporta corpo + camadas do nome, um objeto/filamento por camada de cor. */
 export function exportPenHolder3MF(
   corpo: THREE.BufferGeometry,
-  rim: THREE.BufferGeometry,
+  nameLayers: PenHolder3MFNameLayer[],
   baseColor: string,
-  rimColor: string,
   title: string
 ): Blob {
   const filaments: FilamentDefinition[] = [
     { name: 'Filamento 1', color: baseColor, type: 'PLA' },
-    { name: 'Filamento 2', color: rimColor, type: 'PLA' },
+    ...nameLayers.map((layer, index) => ({
+      name: `Filamento ${index + 2}`,
+      color: layer.color,
+      type: 'PLA' as const,
+    })),
   ];
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -126,8 +135,20 @@ export function exportPenHolder3MF(
     .join('\n');
 
   const corpoObjId = BASE_MATERIALS_ID + 1;
-  const rimObjId = BASE_MATERIALS_ID + 2;
   const safeTitle = xmlAttr(title.replace(/[<>&"]/g, '_'));
+
+  const layerObjectsXml = nameLayers
+    .map((layer, index) => {
+      const objId = BASE_MATERIALS_ID + 2 + index;
+      return `    <object id="${objId}" type="model" pid="${BASE_MATERIALS_ID}" pindex="${index + 1}" name="${xmlAttr(layer.name)}">
+      ${geometryToXmlMesh(layer.geometry, index + 1)}
+    </object>`;
+    })
+    .join('\n');
+
+  const layerItemsXml = nameLayers
+    .map((_, index) => `    <item objectid="${BASE_MATERIALS_ID + 2 + index}" />`)
+    .join('\n');
 
   const modelXml = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">
@@ -141,20 +162,22 @@ ${baseMaterialElements}
     <object id="${corpoObjId}" type="model" pid="${BASE_MATERIALS_ID}" pindex="0" name="${CORPO_NAME}">
       ${geometryToXmlMesh(corpo, 0)}
     </object>
-    <object id="${rimObjId}" type="model" pid="${BASE_MATERIALS_ID}" pindex="1" name="${RIM_NAME}">
-      ${geometryToXmlMesh(rim, 1)}
-    </object>
+${layerObjectsXml}
   </resources>
   <build>
     <item objectid="${corpoObjId}" />
-    <item objectid="${rimObjId}" />
+${layerItemsXml}
   </build>
 </model>`;
 
   const modelSettings = buildModelSettingsConfig(
     [
       { name: CORPO_NAME, objId: corpoObjId, extruder: 1 },
-      { name: RIM_NAME, objId: rimObjId, extruder: 2 },
+      ...nameLayers.map((layer, index) => ({
+        name: layer.name,
+        objId: BASE_MATERIALS_ID + 2 + index,
+        extruder: index + 2,
+      })),
     ],
     filaments.length
   );
