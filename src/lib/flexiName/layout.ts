@@ -9,10 +9,16 @@ export function blockPaddingMm(pinDiameter: number): number {
 /**
  * Degrau (mm) entre as camadas do relevo.
  * O contorno extra não pode passar da margem do bloco, senão a letra encosta na borda.
+ * `baseDilationMm` é o contorno que já existe em todas as camadas (espessura da fonte).
  */
-export function reliefLayerStepMm(layerCount: number, step: number, pad: number): number {
+export function reliefLayerStepMm(
+  layerCount: number,
+  step: number,
+  pad: number,
+  baseDilationMm = 0
+): number {
   if (layerCount <= 1) return 0;
-  const maxExtraMm = Math.max(0, pad - 0.6);
+  const maxExtraMm = Math.max(0, pad - 0.6 - baseDilationMm);
   return Math.min(Math.max(0.2, step), maxExtraMm / (layerCount - 1));
 }
 

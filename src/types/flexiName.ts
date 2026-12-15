@@ -5,8 +5,18 @@ export interface FlexiNameConfig {
   text: string;
   /** Família de letras, igual à do Chaveiro com Nome. */
   fontFamily: string;
+  customFontName?: string;
+  customFontBase64?: string;
+  /** Espessura da fonte (0.5 a 2.0). Acima de 1 usa negrito e engorda o relevo. */
+  fontWeightScale: number;
   /** Altura da fonte das letras (mm). */
   letterHeight: number;
+  /** Ícone do Chaveiro com Nome; cada ícone vira um bloco articulado. */
+  symbolId: string;
+  symbolPosition: 'left' | 'right' | 'both';
+  /** Ícone do fim quando a posição é "ambos"; vazio = o mesmo do início. */
+  symbolIdRight?: string;
+  customIconUrl?: string;
   /** Espessura do bloco de cada letra (mm). */
   bodyThickness: number;
   /** Altura do relevo por cima do bloco (mm). */

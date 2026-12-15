@@ -15,6 +15,7 @@ import {
 } from '../pencilTopper/contourExtractor';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from '../keychain/bevel';
+import { drawSymbol } from '../pencilTopper/symbols';
 
 /** Mesma resolução do Chaveiro com Nome: 1 px = 0,05 mm. */
 const pxPerMm = 20;
@@ -22,6 +23,20 @@ const mmPerPixel = 1 / pxPerMm;
 const MAX_LETTERS = 14;
 const MAX_CORNER_RADIUS_MM = 2.4;
 const LOOP_OVERLAP_MM = 1.4;
+const CANVAS_ALPHA_THRESHOLD = 120;
+/** Fontes com um só peso: o negrito sintético fecharia os filetes internos. */
+const CURSIVE_OR_DISPLAY_FONTS = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'];
+
+/** Espessura da fonte limitada ao intervalo do controlo (0.5 a 2.0). */
+function fontScaleOf(config: FlexiNameConfig): number {
+  return Math.min(2, Math.max(0.5, config.fontWeightScale || 1));
+}
+
+/** Contorno (mm) que todas as camadas do relevo recebem, igual ao Chaveiro com Nome. */
+function reliefDilationMm(config: FlexiNameConfig): number {
+  if (config.fontFamily === 'SEGA LOGO FONT') return 0;
+  return (fontScaleOf(config) - 0.5) * 0.4;
+}
 
 /** Sem espaços nem quebras: cada letra é uma peça. */
 export function normalizeName(text: string): string {
@@ -32,7 +47,7 @@ export function normalizeName(text: string): string {
 async function resolveFontStyle(config: FlexiNameConfig): Promise<string> {
   const fontPx = Math.max(10, config.letterHeight) * pxPerMm;
   try {
-    await ensureGoogleFont(config.fontFamily);
+    if (!config.customFontName) await ensureGoogleFont(config.fontFamily);
     if (typeof document !== 'undefined' && document.fonts) {
       await document.fonts.load(`${fontPx}px "${config.fontFamily}"`);
       await document.fonts.load(`bold ${fontPx}px "${config.fontFamily}"`);
@@ -40,7 +55,79 @@ async function resolveFontStyle(config: FlexiNameConfig): Promise<string> {
   } catch {
     // fica a fonte do sistema
   }
-  return `${fontPx}px "${config.fontFamily}", sans-serif`;
+  const weight =
+    CURSIVE_OR_DISPLAY_FONTS.includes(config.fontFamily) || fontScaleOf(config) <= 1
+      ? 'normal'
+      : 'bold';
+  return `${weight} ${fontPx}px "${config.fontFamily}", sans-serif`;
+}
+
+/** Imagem de ícone personalizado já recortada à silhueta. */
+export interface FlexiCustomIcon {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Falha ao carregar imagem do ícone'));
+    img.src = src;
+  });
+}
+
+/** Recorta a margem transparente para a silhueta ocupar a caixa inteira. */
+function trimImageAlpha(img: HTMLImageElement): FlexiCustomIcon {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return { image: img, width: w, height: h };
+
+  const probe = document.createElement('canvas');
+  probe.width = w;
+  probe.height = h;
+  const pctx = probe.getContext('2d', { willReadFrequently: true });
+  if (!pctx) return { image: img, width: w, height: h };
+  pctx.drawImage(img, 0, 0);
+  const data = pctx.getImageData(0, 0, w, h).data;
+
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] <= CANVAS_ALPHA_THRESHOLD) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0 || (minX === 0 && minY === 0 && maxX === w - 1 && maxY === h - 1)) {
+    return { image: img, width: w, height: h };
+  }
+
+  const cw = maxX - minX + 1;
+  const ch = maxY - minY + 1;
+  const dst = document.createElement('canvas');
+  dst.width = cw;
+  dst.height = ch;
+  const dctx = dst.getContext('2d');
+  if (!dctx) return { image: img, width: w, height: h };
+  dctx.drawImage(img, -minX, -minY);
+  return { image: dst, width: cw, height: ch };
+}
+
+/** Carrega e recorta o ícone personalizado; devolve null se a imagem falhar. */
+async function loadCustomIcon(url: string): Promise<FlexiCustomIcon | null> {
+  try {
+    return trimImageAlpha(await loadImage(url));
+  } catch (err) {
+    console.warn('Ícone personalizado indisponível, usando símbolo preset:', err);
+    return null;
+  }
 }
 
 interface LetterCanvas {
@@ -109,6 +196,13 @@ export interface FlexiReliefPlan {
   box: THREE.Box2;
 }
 
+/** Peça a desenhar no canvas: uma letra ou um ícone. */
+interface FlexiPiece {
+  label: string;
+  size: LetterCanvas;
+  draw: (ctx: CanvasRenderingContext2D, dilationMm: number) => void;
+}
+
 export interface FlexiLetterPlan {
   char: string;
   /** Canto esquerdo do bloco (mm). */
@@ -126,10 +220,15 @@ export interface FlexiLetterPlan {
 }
 
 /**
- * Desenha cada letra num canvas, como o Chaveiro com Nome, e devolve as camadas
- * do relevo já posicionadas dentro do bloco da letra.
+ * Desenha cada letra e cada ícone num canvas, como o Chaveiro com Nome, e
+ * devolve as camadas do relevo já posicionadas dentro do bloco de cada peça.
+ * O ícone escolhido vira um bloco próprio, na posição pedida.
  */
-export function planFlexiLetters(config: FlexiNameConfig, fontStyle: string): FlexiLetterPlan[] {
+export function planFlexiLetters(
+  config: FlexiNameConfig,
+  fontStyle: string,
+  customIcon: FlexiCustomIcon | null = null
+): FlexiLetterPlan[] {
   const chars = Array.from(normalizeName(config.text));
   if (chars.length === 0) return [];
 
@@ -137,52 +236,131 @@ export function planFlexiLetters(config: FlexiNameConfig, fontStyle: string): Fl
   const size = letterCanvas(fontPx);
   const pad = blockPaddingMm(config.pinDiameter);
   const layerCount = Math.min(3, Math.max(1, Math.round(config.nameLayerCount)));
-  const step = reliefLayerStepMm(layerCount, config.nameLayerStep, pad);
+  const baseDilation = reliefDilationMm(config);
+  const step = reliefLayerStepMm(layerCount, config.nameLayerStep, pad, baseDilation);
   const colors = [
     config.reliefColor3 ?? '#632CE5',
     config.reliefColor2 ?? '#F9FAFB',
     config.reliefColor,
   ].slice(3 - layerCount);
 
-  const perChar = chars.map((char) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('Falha ao inicializar Canvas 2D');
+  // Ícone: personalizado (imagem) ou símbolo preset; cada um é uma peça articulada.
+  const symbolPx = fontPx * 0.85;
+  const iconSide = Math.ceil(symbolPx * 1.5);
+  const iconSize: LetterCanvas = {
+    width: iconSide,
+    height: iconSide,
+    originX: iconSide / 2,
+    baselineY: iconSide / 2,
+  };
+  const hasCustomIcon = !!customIcon;
+  const hasPresetSymbol = !hasCustomIcon && !!config.symbolId && config.symbolId !== 'none';
+  const hasIcon = hasCustomIcon || hasPresetSymbol;
+  const symbolPosition = config.symbolPosition || 'left';
+  const showIconLeft = hasIcon && (symbolPosition === 'left' || symbolPosition === 'both');
+  const showIconRight = hasIcon && (symbolPosition === 'right' || symbolPosition === 'both');
+  const symbolIdRight = config.symbolIdRight || config.symbolId;
 
-    // Contadores (buracos das letras) vêm da letra sem dilatação.
-    drawLetter(ctx, char, fontStyle, size, 0);
-    const counterMask = computeEnclosedEmptyMask(
-      ctx.getImageData(0, 0, size.width, size.height)
-    );
-
-    const layers: FlexiReliefPlan[] = [];
-    for (let index = 0; index < layerCount; index++) {
-      const dilationMm = step * (layerCount - 1 - index);
-      drawLetter(ctx, char, fontStyle, size, dilationMm);
-      const imgData = ctx.getImageData(0, 0, size.width, size.height);
-      punchMask(imgData, counterMask);
-      const contours = extractContoursFromImageData(
-        imgData,
-        mmPerPixel,
-        size.originX,
-        size.baselineY,
-        0.06,
-        { resimplifyMm: 0.02 }
-      );
-      const shapes = buildThreeShapes(contours.outer, contours.holes);
-      layers.push({ color: colors[index], shapes, box: contoursBox(contours.outer) });
+  const makeIconPiece = (symbolId: string): FlexiPiece => {
+    let drawWidth = symbolPx;
+    let drawHeight = symbolPx;
+    if (customIcon && customIcon.width > 0 && customIcon.height > 0) {
+      const scale = Math.min(symbolPx / customIcon.width, symbolPx / customIcon.height);
+      drawWidth = customIcon.width * scale;
+      drawHeight = customIcon.height * scale;
     }
-    return { char, layers };
-  }).filter((item) => item.layers.some((layer) => layer.shapes.length > 0));
+    return {
+      label: `Icone_${symbolId}`,
+      size: iconSize,
+      draw: (ctx, dilationMm) => {
+        ctx.clearRect(0, 0, iconSize.width, iconSize.height);
+        if (customIcon) {
+          const dx = iconSize.originX - drawWidth / 2;
+          const dy = iconSize.baselineY - drawHeight / 2;
+          const outlinePx = dilationMm > 0.01 ? dilationMm * pxPerMm : 0;
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(customIcon.image, dx, dy, drawWidth, drawHeight);
+          // Dilatação por deslocamentos circulares: não erode traços finos.
+          if (outlinePx > 0) {
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2;
+              ctx.drawImage(
+                customIcon.image,
+                dx + Math.cos(angle) * outlinePx,
+                dy + Math.sin(angle) * outlinePx,
+                drawWidth,
+                drawHeight
+              );
+            }
+          }
+          ctx.restore();
+        } else {
+          drawSymbol(
+            ctx,
+            symbolId,
+            iconSize.originX,
+            iconSize.baselineY,
+            symbolPx,
+            dilationMm > 0.01 ? dilationMm * pxPerMm : 0
+          );
+        }
+      },
+    };
+  };
 
-  if (perChar.length === 0) return [];
+  const pieces: FlexiPiece[] = [];
+  if (showIconLeft) pieces.push(makeIconPiece(config.symbolId));
+  for (const char of chars) {
+    pieces.push({
+      label: char,
+      size,
+      draw: (ctx, dilationMm) => drawLetter(ctx, char, fontStyle, size, dilationMm),
+    });
+  }
+  if (showIconRight) pieces.push(makeIconPiece(symbolIdRight));
+
+  const perPiece = pieces
+    .map((piece) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = piece.size.width;
+      canvas.height = piece.size.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('Falha ao inicializar Canvas 2D');
+
+      // Contadores (buracos das letras e dos ícones) vêm do desenho sem dilatação.
+      piece.draw(ctx, 0);
+      const counterMask = computeEnclosedEmptyMask(
+        ctx.getImageData(0, 0, piece.size.width, piece.size.height)
+      );
+
+      const layers: FlexiReliefPlan[] = [];
+      for (let index = 0; index < layerCount; index++) {
+        const dilationMm = baseDilation + step * (layerCount - 1 - index);
+        piece.draw(ctx, dilationMm);
+        const imgData = ctx.getImageData(0, 0, piece.size.width, piece.size.height);
+        punchMask(imgData, counterMask);
+        const contours = extractContoursFromImageData(
+          imgData,
+          mmPerPixel,
+          piece.size.originX,
+          piece.size.baselineY,
+          0.06,
+          { resimplifyMm: 0.02 }
+        );
+        const shapes = buildThreeShapes(contours.outer, contours.holes);
+        layers.push({ color: colors[index], shapes, box: contoursBox(contours.outer) });
+      }
+      return { char: piece.label, layers };
+    })
+    .filter((item) => item.layers.some((layer) => layer.shapes.length > 0));
+
+  if (perPiece.length === 0) return [];
 
   // Linha de base comum: o bloco tem a altura da letra mais alta e da mais funda.
   let ascent = 0;
   let descent = 0;
-  for (const item of perChar) {
+  for (const item of perPiece) {
     for (const layer of item.layers) {
       ascent = Math.max(ascent, layer.box.max.y);
       descent = Math.max(descent, -layer.box.min.y);
@@ -192,13 +370,13 @@ export function planFlexiLetters(config: FlexiNameConfig, fontStyle: string): Fl
   const height = ascent + descent + 2 * pad;
   const baseY = pad + descent;
 
-  const widths = perChar.map((item) => {
+  const widths = perPiece.map((item) => {
     const widest = Math.max(...item.layers.map((layer) => layer.box.max.x - layer.box.min.x));
     return Math.max(0.2, widest) + 2 * pad;
   });
   const xs = layoutBlocks(widths, config.jointGap);
 
-  return perChar.map((item, index) => {
+  return perPiece.map((item, index) => {
     // A camada mais larga (base) fica centrada no bloco.
     const baseBox = item.layers[0].box;
     const centerX = (baseBox.min.x + baseBox.max.x) / 2;
@@ -278,7 +456,8 @@ export async function generateFlexiNameModel(
   config: FlexiNameConfig
 ): Promise<GeneratedFlexiName> {
   const fontStyle = await resolveFontStyle(config);
-  const plans = planFlexiLetters(config, fontStyle);
+  const customIcon = config.customIconUrl ? await loadCustomIcon(config.customIconUrl) : null;
+  const plans = planFlexiLetters(config, fontStyle, customIcon);
   if (plans.length === 0) throw new Error('Escreva o nome do chaveiro.');
 
   const thickness = Math.max(1.5, config.bodyThickness);

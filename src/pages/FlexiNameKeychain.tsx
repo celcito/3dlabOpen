@@ -6,6 +6,7 @@ import { exportToBinarySTL, downloadBlob } from '../lib/pencilTopper/stlExporter
 import { exportKeychain3MF } from '../lib/keychain/threeMfExporter';
 import { FlexiNameCanvas } from '../components/FlexiNameCanvas';
 import { FlexiNameControls } from '../components/FlexiNameControls';
+import { SvgConverterModal } from '../components/SvgConverterModal';
 
 const EMPTY_DIMENSIONS: Model3DDimensions = {
   dimX: 0,
@@ -23,7 +24,10 @@ const FLEXI_3MF_META = {
 const DEFAULT_CONFIG: FlexiNameConfig = {
   text: 'Nome',
   fontFamily: 'Montserrat',
+  fontWeightScale: 1.0,
   letterHeight: 16,
+  symbolId: 'none',
+  symbolPosition: 'left',
   bodyThickness: 3,
   reliefThickness: 2,
   baseColor: '#111827',
@@ -47,10 +51,18 @@ export default function FlexiNameKeychain() {
   const [config, setConfig] = useState<FlexiNameConfig>(DEFAULT_CONFIG);
   const [dimensions, setDimensions] = useState<Model3DDimensions>(EMPTY_DIMENSIONS);
   const [exporting, setExporting] = useState<'stl' | '3mf' | null>(null);
+  const [isSvgModalOpen, setIsSvgModalOpen] = useState(false);
 
   const handleChange = useCallback((newConfig: FlexiNameConfig) => {
     setConfig(newConfig);
   }, []);
+
+  const handleApplyIcon = useCallback(
+    (svgDataUrl: string, _name: string) => {
+      handleChange({ ...config, customIconUrl: svgDataUrl });
+    },
+    [config, handleChange]
+  );
 
   // Deixa o rótulo "Gerando…" aparecer antes do CSG bloquear a main thread.
   const waitForPaint = () =>
@@ -120,7 +132,13 @@ export default function FlexiNameKeychain() {
         dimensions={dimensions}
         onQuickDownloadSTL={handleDownloadSTL}
         onQuickDownload3MF={handleDownload3MF}
+        onOpenSvgConverter={() => setIsSvgModalOpen(true)}
         exporting={exporting}
+      />
+      <SvgConverterModal
+        isOpen={isSvgModalOpen}
+        onClose={() => setIsSvgModalOpen(false)}
+        onApplyIcon={handleApplyIcon}
       />
     </div>
   );

@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import type { FlexiNameConfig, Model3DDimensions } from '../types/flexiName';
 import { PENCIL_COLOR_PALETTES } from '../lib/keychain/presets';
+import { TEXT_STYLE_PRESETS } from '../lib/textStyles';
+import { KEYCHAIN_THEME_PRESETS } from '../lib/keychain/themePresets';
+import { FontPicker } from './FontPicker';
+import { SymbolPicker } from './SymbolPicker';
 import { DimensionRows } from './DimensionRows';
-import { Check, Download, KeyRound, Link2, Palette, Box, Type, Waves } from 'lucide-react';
+import { Check, Download, KeyRound, Link2, Palette, Box, Sparkles, Type, Upload, Waves } from 'lucide-react';
 
 interface FlexiNameControlsProps {
   config: FlexiNameConfig;
@@ -10,6 +14,7 @@ interface FlexiNameControlsProps {
   dimensions: Model3DDimensions;
   onQuickDownloadSTL: () => void;
   onQuickDownload3MF: () => void;
+  onOpenSvgConverter: () => void;
   exporting?: 'stl' | '3mf' | null;
 }
 
@@ -20,8 +25,13 @@ export function FlexiNameControls({
   dimensions,
   onQuickDownloadSTL,
   onQuickDownload3MF,
+  onOpenSvgConverter,
   exporting = null,
 }: FlexiNameControlsProps) {
+  // Temas com tag (osso/peixinho como borda) não se aplicam: aqui o nome é feito de blocos.
+  const iconThemes = KEYCHAIN_THEME_PRESETS.filter((theme) => !theme.patch.tagShape);
+  const hasIcon = config.symbolId !== 'none' || !!config.customIconUrl;
+
   return (
     <aside className="w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-l border-[var(--surface-container-high)] overflow-y-auto p-6 space-y-8 scrollbar-hide shrink-0 select-none">
       <header>
@@ -61,6 +71,116 @@ export function FlexiNameControls({
           </p>
         </div>
 
+        <FontPicker
+          fontFamily={config.fontFamily}
+          customFontName={config.customFontName}
+          onChange={(patch) => onChange({ ...config, ...patch })}
+        />
+
+        <div className="space-y-2">
+          <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+            Estilos Prontos
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {TEXT_STYLE_PRESETS.map((style) => {
+              const isSelected =
+                config.fontFamily === style.fontFamily &&
+                config.fontWeightScale === style.fontWeightScale &&
+                config.baseColor.toLowerCase() === style.baseColor.toLowerCase() &&
+                config.reliefColor.toLowerCase() === style.reliefColor.toLowerCase();
+
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  title={style.description}
+                  onClick={() =>
+                    onChange({
+                      ...config,
+                      fontFamily: style.fontFamily,
+                      customFontName: undefined,
+                      customFontBase64: undefined,
+                      fontWeightScale: style.fontWeightScale,
+                      baseColor: style.baseColor,
+                      reliefColor: style.reliefColor,
+                      nameLayerCount: 1,
+                    })
+                  }
+                  className={`p-2 rounded-lg border flex items-center justify-between transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[#632CE5] bg-[#632CE5]/10'
+                      : 'border-[var(--workbench-line)] hover:border-[#632CE5]/40'
+                  }`}
+                >
+                  <span className="text-[9px] font-black uppercase text-[var(--on-surface-variant)] truncate">
+                    {style.emoji} {style.name}
+                  </span>
+                  <div className="flex -space-x-1.5 shrink-0">
+                    <div
+                      className="w-4 h-4 rounded-full border border-white shadow-sm"
+                      style={{ backgroundColor: style.baseColor }}
+                    />
+                    <div
+                      className="w-4 h-4 rounded-full border border-white shadow-sm"
+                      style={{ backgroundColor: style.reliefColor }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+            {iconThemes.map((theme) => {
+              const isSelected =
+                config.symbolId === theme.patch.symbolId &&
+                config.symbolPosition === theme.patch.symbolPosition &&
+                config.baseColor.toLowerCase() === theme.patch.baseColor.toLowerCase() &&
+                config.reliefColor.toLowerCase() === theme.patch.reliefColor.toLowerCase();
+
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  title={theme.description}
+                  onClick={() =>
+                    onChange({
+                      ...config,
+                      fontFamily: theme.patch.fontFamily,
+                      customFontName: undefined,
+                      customFontBase64: undefined,
+                      fontWeightScale: theme.patch.fontWeightScale,
+                      baseColor: theme.patch.baseColor,
+                      reliefColor: theme.patch.reliefColor,
+                      symbolId: theme.patch.symbolId,
+                      symbolIdRight: undefined,
+                      symbolPosition: theme.patch.symbolPosition,
+                      customIconUrl: undefined,
+                      nameLayerCount: 1,
+                    })
+                  }
+                  className={`p-2 rounded-lg border flex items-center justify-between transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[#632CE5] bg-[#632CE5]/10'
+                      : 'border-[var(--workbench-line)] hover:border-[#632CE5]/40'
+                  }`}
+                >
+                  <span className="text-[9px] font-black uppercase text-[var(--on-surface-variant)] truncate">
+                    {theme.emoji} {theme.name}
+                  </span>
+                  <div className="flex -space-x-1.5 shrink-0">
+                    <div
+                      className="w-4 h-4 rounded-full border border-white shadow-sm"
+                      style={{ backgroundColor: theme.patch.baseColor }}
+                    />
+                    <div
+                      className="w-4 h-4 rounded-full border border-white shadow-sm"
+                      style={{ backgroundColor: theme.patch.reliefColor }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <RangeControl
           label="Tamanho da Letra"
           unit="mm"
@@ -70,12 +190,95 @@ export function FlexiNameControls({
           number={config.letterHeight}
           onChange={(value) => onChange({ ...config, letterHeight: value })}
         />
+
+        <RangeControl
+          label="Espessura da Fonte"
+          unit="x"
+          min="0.5"
+          max="2.0"
+          step="0.1"
+          number={config.fontWeightScale}
+          onChange={(value) => onChange({ ...config, fontWeightScale: value })}
+        />
+      </section>
+
+      {/* 02. Ícone */}
+      <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
+        <SectionTitle icon={<Sparkles className="w-3.5 h-3.5 text-[#632CE5]" />}>
+          02. Ícone & Posição
+        </SectionTitle>
+
+        <SymbolPicker
+          symbolId={config.symbolId}
+          symbolPosition={config.symbolPosition}
+          showPosition={hasIcon}
+          onChange={(patch) => onChange({ ...config, ...patch })}
+        />
+        <p className="text-[9px] text-zinc-600 leading-snug">
+          Cada ícone vira um bloco articulado próprio, antes ou depois das letras.
+        </p>
+
+        {config.symbolPosition === 'both' && config.symbolId !== 'none' && (
+          <div className="space-y-2 p-3 rounded-lg border border-[var(--surface-container-high)] bg-[var(--surface-container-high)]/30">
+            <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+              Ícone do Fim
+            </label>
+            <SymbolPicker
+              symbolId={config.symbolIdRight ?? config.symbolId}
+              symbolPosition={config.symbolPosition}
+              showPosition={false}
+              onChange={(patch) =>
+                onChange({
+                  ...config,
+                  symbolIdRight:
+                    'symbolId' in patch
+                      ? patch.symbolId === 'none'
+                        ? undefined
+                        : patch.symbolId
+                      : config.symbolIdRight,
+                })
+              }
+            />
+            <p className="text-[9px] text-zinc-600 leading-snug">
+              Escolha um ícone diferente do início. O mesmo ícone repete nas duas pontas.
+            </p>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenSvgConverter}
+          className="w-full py-2.5 rounded-lg border border-[var(--workbench-line)] text-[9px] font-black uppercase tracking-wide text-[var(--on-surface-variant)] hover:border-[#632CE5]/50 hover:text-[#632CE5] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          Upload Ícone (PNG/JPG/SVG)
+        </button>
+
+        {config.customIconUrl && (
+          <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)]">
+            <img
+              src={config.customIconUrl}
+              alt="Ícone aplicado"
+              className="w-9 h-9 object-contain rounded border border-[var(--workbench-line)] bg-white"
+            />
+            <span className="text-[10px] font-bold text-[var(--on-surface-variant)] flex-1">
+              Ícone personalizado aplicado (substitui o símbolo).
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange({ ...config, customIconUrl: undefined })}
+              className="text-[9px] font-black uppercase tracking-wide text-red-500 hover:text-red-400 transition-colors cursor-pointer shrink-0"
+            >
+              Remover ícone
+            </button>
+          </div>
+        )}
       </section>
 
       {/* 02. Corpo & Relevo */}
       <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
         <SectionTitle icon={<Box className="w-3.5 h-3.5 text-[#632CE5]" />}>
-          02. Corpo & Relevo
+          03. Corpo & Relevo
         </SectionTitle>
 
         <RangeControl
@@ -140,7 +343,7 @@ export function FlexiNameControls({
       {/* 03. Dobradiças */}
       <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
         <SectionTitle icon={<Waves className="w-3.5 h-3.5 text-[#632CE5]" />}>
-          03. Dobradiças
+          04. Dobradiças
         </SectionTitle>
 
         <RangeControl
@@ -170,7 +373,7 @@ export function FlexiNameControls({
 
       {/* 04. Argola */}
       <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
-        <SectionTitle icon={<Link2 className="w-3.5 h-3.5 text-[#632CE5]" />}>04. Argola</SectionTitle>
+        <SectionTitle icon={<Link2 className="w-3.5 h-3.5 text-[#632CE5]" />}>05. Argola</SectionTitle>
 
         <button
           type="button"
@@ -216,7 +419,7 @@ export function FlexiNameControls({
       {/* 05. Cores */}
       <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
         <SectionTitle icon={<Palette className="w-3.5 h-3.5 text-[#632CE5]" />}>
-          05. Cores do Modelo
+          06. Cores do Modelo
         </SectionTitle>
 
         <div className="grid grid-cols-2 gap-2">

@@ -20,6 +20,10 @@ describe('layouts do chaveiro flexi', () => {
     expect(reliefLayerStepMm(3, 1.5, 3)).toBeCloseTo(1.2);
   });
 
+  it('desconta o contorno da espessura da fonte no degrau das camadas', () => {
+    expect(reliefLayerStepMm(3, 1.5, 3, 0.36)).toBeCloseTo(1.02);
+  });
+
   it('espaça os blocos pela largura e pela folga', () => {
     const xs = layoutBlocks([10, 6, 8], 0.5);
     expect(xs).toEqual([0, 10.5, 17]);
