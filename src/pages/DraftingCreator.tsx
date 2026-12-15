@@ -5,73 +5,67 @@ import { MaterialEstimatorFooter } from '../components/MaterialEstimatorFooter';
 import type { DraftingToolConfig, GeneratedDraftingData } from '../types/drafting';
 import { buildDraftingGeometries } from '../utils/draftingGeometryBuilder';
 import { generateDrafting3mfBlob } from '../utils/exportDrafting3mf';
-import { exportToBinarySTL } from '../utils/stlExporter';
-import { loadBuiltinFont } from '../utils/fontLoader';
+import { loadFont } from '../utils/fontLoader';
+import { exportBinaryStl, downloadBlob } from '../utils/exportStl';
 
 const DEFAULT_CONFIG: DraftingToolConfig = {
   unit: 'mm',
   toolType: 'ruler',
+
   thickness: 2.4,
   cornerRadius: 2.5,
-  bevelEdge: true,
+  bevelEdge: false,
   hangingHole: true,
   hangingHoleDiameter: 5.0,
+
   edgeHolesEnabled: false,
   edgeHolesPlacement: 'edge_a',
-  edgeHolesDiameter: 2.2,
+  edgeHolesDiameter: 2.4,
   edgeHolesSpacing: 10.0,
   edgeHolesMargin: 4.5,
-  rulerLength: 150,
+
+  rulerLength: 150, // 15 cm
   rulerWidth: 42,
   scaleSystem: 'metric',
+
   protractorSpan: '180',
   protractorDiameter: 120,
   protractorRingWidth: 24,
-  protractorCenterCutout: false,
+  protractorCenterCutout: true,
   protractorHasBaseRuler: true,
+
   setSquareType: '45_45_90',
   setSquareSize: 135,
   setSquareFrameWidth: 24,
-  setSquareCenterCutout: false,
+  setSquareCenterCutout: true,
+
   marksEnabled: true,
   marksStyle: 'raised',
   marksDepth: 0.6,
   showNumbers: true,
-  customTextEnabled: false,
-  customText: '',
-  customTextSize: 6.5,
-  customTextFont: 'Roboto',
+
+  customTextEnabled: true,
+  customText: 'MAKER STUDIO',
+  customTextSize: 5.5,
+  customTextFont: 'Poppins',
   customTextStyle: 'raised',
   customTextOffsetX: 0,
   customTextOffsetY: 0,
-  stencilEnabled: false,
-  stencils: [],
-  bodyColor: '#0F172A',
-  marksColor: '#38BDF8',
+
+  stencilEnabled: true,
+  stencils: [
+    { id: 'st_init_1', shape: 'circle', size: 14, x: -56, y: -1.3, rotation: 0 },
+    { id: 'st_init_2', shape: 'triangle', size: 14, x: -28, y: -1.3, rotation: 0 },
+    { id: 'st_init_3', shape: 'square', size: 14, x: 0, y: -1.3, rotation: 0 },
+    { id: 'st_init_4', shape: 'pentagon', size: 14, x: 28, y: -1.3, rotation: 0 },
+    { id: 'st_init_5', shape: 'hexagon', size: 14, x: 56, y: -1.3, rotation: 0 },
+  ],
+
+  bodyColor: '#064E3B',
+  marksColor: '#FFFFFF',
   textColor: '#FFFFFF',
   syncTextColorWithMarks: true,
 };
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-function toolFileName(config: DraftingToolConfig): string {
-  const label =
-    config.toolType === 'ruler'
-      ? 'Regua'
-      : config.toolType === 'protractor'
-        ? 'Transferidor'
-        : 'Esquadro';
-  return `Drafting_${label}`;
-}
 
 export default function DraftingCreator() {
   const [config, setConfig] = useState<DraftingToolConfig>(DEFAULT_CONFIG);
@@ -85,48 +79,73 @@ export default function DraftingCreator() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    let isMounted = true;
     const generation = ++generationRef.current;
     setIsLoading(true);
 
-    const timer = window.setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
-        const font = await loadBuiltinFont(config.customTextFont);
-        if (cancelled || generation !== generationRef.current) return;
-        const data = buildDraftingGeometries(config, font);
-        if (cancelled || generation !== generationRef.current) return;
-        setModelData(data);
+        let font = null;
+        if (config.showNumbers || config.customTextEnabled) {
+          try {
+            font = await loadFont(config.customTextFont);
+          } catch (fontErr) {
+            console.warn('Erro ao carregar fonte da régua/stencil:', fontErr);
+          }
+        }
+
+        if (!isMounted || generation !== generationRef.current) return;
+        const generated = buildDraftingGeometries(config, font);
+        if (!isMounted || generation !== generationRef.current) return;
+        setModelData(generated);
       } catch (err) {
-        console.error('Erro ao gerar a geometria da peça de desenho:', err);
-        if (!cancelled && generation === generationRef.current) setModelData(null);
+        console.error('Erro ao gerar instrumento 3D:', err);
       } finally {
-        if (!cancelled && generation === generationRef.current) setIsLoading(false);
+        if (isMounted && generation === generationRef.current) setIsLoading(false);
       }
-    }, 150);
+    }, 80);
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      isMounted = false;
+      clearTimeout(timer);
     };
   }, [config]);
 
+  // Export Drafting 3MF
   const handleExport3mf = useCallback(async () => {
     if (!modelData || isExporting) return;
     setIsExporting(true);
     try {
       const blob = await generateDrafting3mfBlob(config, modelData);
-      downloadBlob(blob, `${toolFileName(config)}.3mf`);
+      const baseName =
+        config.toolType === 'ruler'
+          ? `Regua_${config.rulerLength}mm`
+          : config.toolType === 'protractor'
+            ? `Transferidor_${config.protractorSpan}graus_${config.protractorDiameter}mm`
+            : `Esquadro_${config.setSquareType}_${config.setSquareSize}mm`;
+      downloadBlob(blob, `${baseName}_Stencil_3D.3mf`);
     } catch (err) {
-      console.error('Erro ao exportar 3MF:', err);
+      alert('Erro ao gerar arquivo 3MF: ' + (err as Error).message);
     } finally {
       setIsExporting(false);
     }
   }, [config, modelData, isExporting]);
 
+  // Export Drafting STL
   const handleExportStl = useCallback(() => {
     if (!modelData || isExporting) return;
-    const buffer = exportToBinarySTL([{ geom: modelData.combinedGeometry, zOffset: 0 }]);
-    downloadBlob(new Blob([buffer], { type: 'model/stl' }), `${toolFileName(config)}.stl`);
+    try {
+      const blob = exportBinaryStl(modelData.combinedGeometry);
+      const baseName =
+        config.toolType === 'ruler'
+          ? `Regua_${config.rulerLength}mm`
+          : config.toolType === 'protractor'
+            ? `Transferidor_${config.protractorSpan}graus`
+            : `Esquadro_${config.setSquareType}`;
+      downloadBlob(blob, `${baseName}_Stencil.stl`);
+    } catch (err) {
+      alert('Erro ao exportar STL: ' + (err as Error).message);
+    }
   }, [config, modelData, isExporting]);
 
   return (
@@ -140,12 +159,14 @@ export default function DraftingCreator() {
           onExport3mf={handleExport3mf}
           onExportStl={handleExportStl}
         />
-        <DraftingViewport3D
-          config={config}
-          modelData={modelData}
-          isLoading={isLoading}
-          onUpdateConfig={handleUpdateConfig}
-        />
+        <main className="flex-1 h-full relative">
+          <DraftingViewport3D
+            config={config}
+            modelData={modelData}
+            isLoading={isLoading}
+            onUpdateConfig={handleUpdateConfig}
+          />
+        </main>
       </div>
       <MaterialEstimatorFooter draftingData={modelData} />
     </div>
