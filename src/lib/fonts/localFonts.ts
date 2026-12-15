@@ -8,7 +8,6 @@ const LOCAL_FONT_FILES: Record<string, string> = {
   'Super Mario 256': '/fonts/Super Mario 256.ttf',
   'SEGA LOGO FONT': '/fonts/SEGA Logo Font.ttf',
   'Pricedown': '/fonts/Pricedown Bl.otf',
-  'GTA VI': '/fonts/Pricedown Bl.otf',
 };
 
 const localFontPromises = new Map<string, Promise<void>>();

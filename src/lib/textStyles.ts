@@ -121,6 +121,22 @@ export const TEXT_STYLE_PRESETS: TextStylePreset[] = [
     backContour: 12,
     midContour: 5,
   },
+  {
+    id: 'gta',
+    name: 'GTA',
+    emoji: '🚗',
+    description: 'Branco com contorno preto grosso, estilo logo do GTA',
+    fontFamily: 'Pricedown',
+    fontWeightScale: 1.2,
+    outlineSize: 4.5,
+    baseColor: '#000000',
+    reliefColor: '#FFFFFF',
+    backColor: '#000000',
+    midColor: '#FFFFFF',
+    frontColor: '#FFFFFF',
+    backContour: 12,
+    midContour: 5,
+  },
 ];
 
 type TwoLayerStylePatch = Pick<
