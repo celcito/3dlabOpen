@@ -38,6 +38,16 @@ function reliefDilationMm(config: FlexiNameConfig): number {
   return (fontScaleOf(config) - 0.5) * 0.4;
 }
 
+/** Escapa os caracteres especiais de XML nos nomes dos objetos do 3MF. */
+function xmlSafe(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 /** Sem espaços nem quebras: cada letra é uma peça. */
 export function normalizeName(text: string): string {
   return text.replace(/\s+/g, '').slice(0, MAX_LETTERS);
@@ -552,13 +562,14 @@ export async function generateFlexiNameModel(
 
   const layerCount = layers;
   const links: FlexiLink[] = plans.map((plan, index) => ({
-    name: `Bloco_${index + 1}_${plan.char}`,
+    name: xmlSafe(`Bloco_${index + 1}_${plan.char}`),
     block: blocks[index],
     relief: plan.layers.map((layer, layerIndex) => ({
-      name:
+      name: xmlSafe(
         layerIndex === layerCount - 1
           ? `Nome_em_Relevo_${plan.char}`
-          : `Camada_${layerIndex + 1}_do_Nome_${plan.char}`,
+          : `Camada_${layerIndex + 1}_do_Nome_${plan.char}`
+      ),
       geometry: reliefGeoms[index][layerIndex],
       color: layer.color,
     })),
