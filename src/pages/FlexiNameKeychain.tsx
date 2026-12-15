@@ -36,7 +36,7 @@ const DEFAULT_CONFIG: FlexiNameConfig = {
   reliefColor3: '#632CE5',
   nameLayerCount: 1,
   nameLayerStep: 0.6,
-  jointGap: 0.5,
+  jointGap: 0.8,
   pinDiameter: 3.2,
   loopEnabled: true,
   loopHoleDiameter: 5,
