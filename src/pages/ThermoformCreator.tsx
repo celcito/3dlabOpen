@@ -5,6 +5,8 @@ import { loadSavedThermoformConfig, saveThermoformConfigToStorage } from '../lib
 import { generateThermoformKit } from '../lib/thermoform/geometry';
 import { SHEET_SLICER_OVERRIDES, exportThermoform3MF, type Thermoform3MFItem } from '../lib/thermoform/threeMfExporter';
 import { exportThermoformStlZip } from '../lib/thermoform/stlKit';
+import { resolveOutline } from '../lib/thermoform/outlines';
+import { outlineToSvgMarkup } from '../lib/thermoform/outlineSvg';
 import { downloadBlob } from '../lib/pencilTopper/stlExporter';
 import { ThermoformCanvas } from '../components/ThermoformCanvas';
 import { ThermoformControls } from '../components/ThermoformControls';
@@ -96,6 +98,13 @@ export default function ThermoformCreator() {
     }
   }, [config, exporting]);
 
+  const handleDownloadSVG = useCallback(() => {
+    const outline = resolveOutline(config);
+    if (!outline) return;
+    const blob = new Blob([outlineToSvgMarkup(outline)], { type: 'image/svg+xml' });
+    downloadBlob(blob, `Termoformado_${config.svgPathData ? 'custom' : config.preset}_contorno.svg`);
+  }, [config]);
+
   return (
     <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-[var(--workbench-viewport)]">
       <div className="flex-1 min-w-0">
@@ -107,6 +116,7 @@ export default function ThermoformCreator() {
         dimensions={dimensions}
         onQuickDownloadSTL={handleDownloadSTL}
         onQuickDownload3MF={handleDownload3MF}
+        onQuickDownloadSVG={handleDownloadSVG}
         exporting={exporting}
       />
     </div>

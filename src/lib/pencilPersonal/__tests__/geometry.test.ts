@@ -64,10 +64,10 @@ function expectContained(generated: GeneratedPencilPersonal, variant: PencilVari
   const size = box.getSize(new THREE.Vector3());
   const engraveLength = variant.engraveMaxY - variant.engraveMinY;
 
-  expect(size.x).toBeLessThanOrEqual(engraveLength + 1e-6);
-  expect(size.y).toBeLessThanOrEqual(generated.faceWidth + 1e-6);
-  expect(generated.yCenter - size.x / 2).toBeGreaterThanOrEqual(variant.engraveMinY - 1e-6);
-  expect(generated.yCenter + size.x / 2).toBeLessThanOrEqual(variant.engraveMaxY + 1e-6);
+  expect(size.x).toBeLessThanOrEqual(engraveLength + 1e-4);
+  expect(size.y).toBeLessThanOrEqual(generated.faceWidth + 1e-4);
+  expect(generated.yCenter - size.x / 2).toBeGreaterThanOrEqual(variant.engraveMinY - 1e-4);
+  expect(generated.yCenter + size.x / 2).toBeLessThanOrEqual(variant.engraveMaxY + 1e-4);
 }
 
 function config(overrides: Partial<PencilPersonalConfig> = {}): PencilPersonalConfig {

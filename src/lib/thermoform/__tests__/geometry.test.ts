@@ -84,7 +84,7 @@ describe('thermoform/geometry — kit por preset', () => {
   }, 60_000);
 
   it('press: flange + parede embutida; folha: piso + aro; encaixes: clipCount geoms', () => {
-    const config = cfg({ clipCount: 3 });
+    const config = cfg({ clipCount: 3, moldFill: 'solid', folhaFill: 'solid' });
     const outline = resolveOutline(config)!;
     const press = buildPress(outline, config);
     expect(press.length).toBe(2);

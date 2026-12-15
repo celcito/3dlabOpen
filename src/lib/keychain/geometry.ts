@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { KeychainConfig, GeneratedKeychain } from '../../types/keychain';
+import type { KeychainConfig, GeneratedKeychain, TagShape } from '../../types/keychain';
 import type { Model3DDimensions } from '../../types/pencilTopper';
 import {
   extractContoursFromImageData,
@@ -11,11 +11,27 @@ import { drawSymbol, drawSymbolSized } from '../pencilTopper/symbols';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from './bevel';
 import { loopCenterInsetMm, resolveLoopGapMm } from './loop';
+import {
+  LETTER_SPACING_MIN,
+  LOOP_BOSS_EXTRA_MM,
+  NAME_LINE_SPACING_MIN,
+  NAME_LINE_SPACING_MAX,
+} from './presets';
 import { SYMBOL_GAP_FACTOR_MIN, SYMBOL_GAP_FACTOR_MAX } from './storage';
 
 const pxPerMm = 20;
 const mmPerPixel = 1 / pxPerMm;
 const CANVAS_ALPHA_THRESHOLD = 120;
+
+/** Símbolo do catálogo que desenha a borda de cada formato de tag. */
+const TAG_SYMBOL: Record<TagShape, string> = {
+  bone: 'tagBone',
+  fish: 'tagFish',
+  cat: 'tagCat',
+  dog: 'tagDog',
+  bear: 'tagBear',
+  rabbit: 'tagRabbit',
+};
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -80,94 +96,203 @@ function countSolidPixels(data: Uint8ClampedArray): number {
   return count;
 }
 
-/** Aba de argola impressa: disco sólido grudado ao corpo + furo removido no canvas 2D. */
+/** Como a aba da argola se liga ao corpo. */
+interface LoopTabOptions {
+  side: 'left' | 'right' | 'top' | 'bottom';
+  /** Furo inteiro fora da borda (tag no topo/base) em vez do deslocamento de folga. */
+  holeOutside?: boolean;
+  /** Preenche um pescoço de material até o corpo ser contínuo na largura do furo. */
+  stem?: boolean;
+  /** Limite horizontal da busca (no modo separado, ícone e nome dividem o canvas). */
+  rangeMinX?: number;
+  rangeMaxX?: number;
+  /** Coluna de partida no topo/base (padrão: meio do canvas). */
+  centerX?: number;
+  /** Quantas colunas ao lado do centro podem ser testadas no topo/base. */
+  centerSpreadPx?: number;
+}
+
+/**
+ * Aba de argola: disco de material grudado ao corpo + furo passante no canvas 2D.
+ * Nome e tags (osso/peixinho) usam esta mesma rotina; muda só onde a aba nasce
+ * (lado, topo ou base) e se ela precisa de pescoço até o corpo.
+ */
 function drawLoopTab(
   ctx: CanvasRenderingContext2D,
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
   config: KeychainConfig,
-  side: KeychainConfig['loopSide'],
-  rangeMinX = 0,
-  rangeMaxX = width - 1
+  options: LoopTabOptions
 ): boolean {
-  const holeRadiusMm = config.loopHoleDiameter / 2;
-  const outerRadiusMm = holeRadiusMm + config.loopWallThickness;
-  const outerRadiusPx = outerRadiusMm * pxPerMm;
-  const holeRadiusPx = holeRadiusMm * pxPerMm;
+  const vertical = options.side === 'top' || options.side === 'bottom';
+  const towardsStart = options.side === 'left' || options.side === 'top';
+  // Sentido do corpo para dentro: +1 vindo da esquerda/topo, -1 da direita/base.
+  const inward = towardsStart ? 1 : -1;
+  const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
+  const stemHalfPx = holeRadiusPx;
+  const discRadiusPx =
+    holeRadiusPx +
+    config.loopWallThickness * pxPerMm +
+    (config.loopBoss ? LOOP_BOSS_EXTRA_MM * pxPerMm : 0);
+  // Mesmo deslocamento dos lados: negativo = furo para fora do corpo.
+  const insetPx = loopCenterInsetMm(config) * pxPerMm;
+  const alongLimit = vertical ? height : width;
 
-  let minY = -1;
-  let maxY = -1;
-  for (let y = 0; y < height; y++) {
-    const rowOffset = y * width * 4;
-    for (let x = 0; x < width; x++) {
-      if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        if (minY === -1) minY = y;
-        maxY = y;
-        break;
+  const solid = (x: number, y: number) =>
+    x >= 0 &&
+    x < width &&
+    y >= 0 &&
+    y < height &&
+    pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD;
+
+  /**
+   * Anda da borda para dentro até a seção perpendicular ficar contínua na largura do
+   * furo: é onde o pescoço encontra corpo cheio (vão entre letras, bico fino da tag).
+   */
+  const findMerge = (edge: number, crossCenter: number): number | null => {
+    for (let along = edge; along >= 0 && along < alongLimit; along += inward) {
+      let continuous = true;
+      for (
+        let cross = Math.round(crossCenter - stemHalfPx);
+        cross <= Math.round(crossCenter + stemHalfPx);
+        cross++
+      ) {
+        if (!(vertical ? solid(cross, along) : solid(along, cross))) {
+          continuous = false;
+          break;
+        }
+      }
+      if (continuous) return along;
+    }
+    // Nenhuma seção contínua na largura do furo (glifo estreito, letra "i" com furo
+    // grande): sem pescoço, em vez de esticar uma barra até a borda do canvas.
+    return null;
+  };
+
+  const paint = (cx: number, cy: number, merge: number | null): boolean => {
+    if (
+      cx - discRadiusPx < 0 ||
+      cx + discRadiusPx > width - 1 ||
+      cy - discRadiusPx < 0 ||
+      cy + discRadiusPx > height - 1
+    ) {
+      return false;
+    }
+    if (merge !== null) {
+      if (
+        vertical
+          ? cx - stemHalfPx < 0 || cx + stemHalfPx > width - 1
+          : cy - stemHalfPx < 0 || cy + stemHalfPx > height - 1
+      ) {
+        return false;
       }
     }
-  }
-  if (minY === -1) return false;
 
-  const centerRow = Math.round((minY + maxY) / 2);
-  const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
-  const fromLeft = side === 'left';
-  // Limita a busca a uma peça (no modo separado, ícone e nome dividem o canvas).
-  const searchMinX = Math.max(0, Math.floor(rangeMinX));
-  const searchMaxX = Math.min(width - 1, Math.ceil(rangeMaxX));
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(cx, cy, discRadiusPx, 0, Math.PI * 2);
+    ctx.fill();
+    if (merge !== null) {
+      // Pescoço com a largura do furo, mais as quinas arredondadas onde entra no corpo.
+      ctx.fillRect(
+        vertical ? cx - stemHalfPx : Math.min(cx, merge),
+        vertical ? Math.min(cy, merge) : cy - stemHalfPx,
+        vertical ? stemHalfPx * 2 : Math.abs(merge - cx),
+        vertical ? Math.abs(merge - cy) : stemHalfPx * 2
+      );
+      const filletPx = Math.min(stemHalfPx * 0.55, config.loopWallThickness * pxPerMm * 0.9);
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(
+          vertical ? cx + sign * stemHalfPx : merge,
+          vertical ? merge : cy + sign * stemHalfPx,
+          filletPx,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  };
 
-  for (let distance = 0; distance <= maxDistance; distance++) {
-    const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
-    for (const y of rows) {
-      if (y < 0 || y >= height) continue;
-
-      let solidX = -1;
+  if (!vertical) {
+    let minY = -1;
+    let maxY = -1;
+    for (let y = 0; y < height; y++) {
       const rowOffset = y * width * 4;
-      if (fromLeft) {
-        for (let x = searchMinX; x <= searchMaxX; x++) {
-          if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            solidX = x;
+      for (let x = 0; x < width; x++) {
+        if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+          if (minY === -1) minY = y;
+          maxY = y;
+          break;
+        }
+      }
+    }
+    if (minY === -1) return false;
+
+    const searchMinX = Math.max(0, Math.floor(options.rangeMinX ?? 0));
+    const searchMaxX = Math.min(width - 1, Math.ceil(options.rangeMaxX ?? width - 1));
+    // A aba nasce na altura do meio do corpo e só sai dela se não achar tinta.
+    const centerRow = Math.round((minY + maxY) / 2);
+    const maxDistance = Math.max(centerRow - minY, maxY - centerRow);
+
+    for (let distance = 0; distance <= maxDistance; distance++) {
+      const rows = distance === 0 ? [centerRow] : [centerRow - distance, centerRow + distance];
+      for (const y of rows) {
+        if (y < 0 || y >= height) continue;
+        let edgeX = -1;
+        for (
+          let x = towardsStart ? searchMinX : searchMaxX;
+          x >= searchMinX && x <= searchMaxX;
+          x += inward
+        ) {
+          if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+            edgeX = x;
             break;
           }
         }
-      } else {
-        for (let x = searchMaxX; x >= searchMinX; x--) {
-          if (pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-            solidX = x;
-            break;
-          }
+        if (edgeX === -1) continue;
+        // Centro do furo: a `loopLetterGap` mm da letra (antes era fixo em 0,45·raio, o que
+        // deixava o furo colado — ou até invadindo — a inicial).
+        const merge = options.stem ? findMerge(edgeX, y) : null;
+        if (paint(edgeX + inward * insetPx, y, merge)) return true;
+      }
+    }
+    return false;
+  }
+
+  // Topo/base: a aba não pode sair do meio, então a busca fica perto da coluna central.
+  const startColumn = Math.round(options.centerX ?? width / 2);
+  const spread = Math.round(options.centerSpreadPx ?? discRadiusPx);
+  for (let distance = 0; distance <= spread; distance++) {
+    const columns =
+      distance === 0 ? [startColumn] : [startColumn - distance, startColumn + distance];
+    for (const x of columns) {
+      if (x < 0 || x >= width) continue;
+
+      let edgeY = -1;
+      for (let y = towardsStart ? 0 : height - 1; y >= 0 && y < height; y += inward) {
+        if (pixels[(y * width + x) * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
+          edgeY = y;
+          break;
         }
       }
-      if (solidX === -1) continue;
+      if (edgeY === -1) continue;
 
-      // Centro do furo: a `loopLetterGap` mm da letra (antes era fixo em 0,45·raio, o que
-      // deixava o furo colado — ou até invadindo — a inicial).
-      const insetPx = loopCenterInsetMm(config) * pxPerMm;
-      const offsetX = fromLeft ? insetPx : -insetPx;
-      const cx = solidX + offsetX;
-      const cy = y;
-      if (
-        cx - outerRadiusPx < 0 ||
-        cx + outerRadiusPx > width - 1 ||
-        cy - outerRadiusPx < 0 ||
-        cy + outerRadiusPx > height - 1
-      ) {
-        continue;
-      }
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return true;
+      // Furo inteiro fora da borda (tag) ou deslocado pela folga (chaveiro com nome).
+      // Lembrete: a folga já traz o sinal (negativa = para fora).
+      const merge = options.stem ? findMerge(edgeY, x) : null;
+      const cy = edgeY + inward * (options.holeOutside ? -holeRadiusPx : insetPx);
+      if (paint(x, cy, merge)) return true;
     }
   }
 
@@ -221,53 +346,6 @@ function measureTextInk(
   return { minX, maxX, ascent: baseline - minY, descent: maxY - baseline };
 }
 
-/** Aba de argola no topo central (tags em formato de osso/peixinho). */
-function drawTopLoopTab(
-  ctx: CanvasRenderingContext2D,
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  config: KeychainConfig
-): boolean {
-  const holeRadiusPx = (config.loopHoleDiameter / 2) * pxPerMm;
-  const wallPx = config.loopWallThickness * pxPerMm;
-  const outerRadiusPx = holeRadiusPx + wallPx;
-  const centerX = Math.round(width / 2);
-
-  let topY = -1;
-  for (let y = 0; y < height && topY === -1; y++) {
-    const rowOffset = y * width * 4;
-    for (let dx = -2; dx <= 2; dx++) {
-      const x = centerX + dx;
-      if (x >= 0 && x < width && pixels[rowOffset + x * 4 + 3] > CANVAS_ALPHA_THRESHOLD) {
-        topY = y;
-        break;
-      }
-    }
-  }
-  if (topY === -1) return false;
-
-  const cx = centerX;
-  // Furo inteiro acima da borda, com a parede da aba em volta.
-  const cy = topY - holeRadiusPx;
-  if (cy - outerRadiusPx < 0 || cx - outerRadiusPx < 0 || cx + outerRadiusPx > width - 1) {
-    return false;
-  }
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.beginPath();
-  ctx.arc(cx, cy, holeRadiusPx, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  return true;
-}
-
 export async function generateKeychainModel(config: KeychainConfig): Promise<GeneratedKeychain> {
   // Pular linha empilha até 3 linhas (nome + textos abaixo); linhas vazias são ignoradas.
   const textLines = (config.text.trim() || 'Nome')
@@ -302,7 +380,9 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const fontStyle = `${fontWeight} ${targetFontHeightPx}px "${config.fontFamily}", sans-serif`;
   mctx.font = fontStyle;
 
-  const letterSpacingPx = Math.max(0.0, config.letterSpacing ?? 1.8) * pxPerMm;
+  // Negativo encosta/sobrepõe as letras: os glifos são desenhados um a um, então a
+  // tinta se une sem recorte.
+  const letterSpacingPx = Math.max(LETTER_SPACING_MIN, config.letterSpacing ?? 1.8) * pxPerMm;
   const textLinesLayout = textLines.map((line) => {
     const charOffsets: number[] = [];
     let widthPx = 0;
@@ -316,7 +396,10 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const textWidthPx = Math.max(...textLinesLayout.map((line) => line.widthPx));
 
   const textHeightPx = targetFontHeightPx;
-  const lineSpacingMm = Math.min(12, Math.max(0, config.nameLineSpacing ?? 2.8));
+  const lineSpacingMm = Math.min(
+    NAME_LINE_SPACING_MAX,
+    Math.max(NAME_LINE_SPACING_MIN, config.nameLineSpacing ?? 2.8)
+  );
   const linePitchPx = textHeightPx + lineSpacingMm * pxPerMm;
   const textBlockHeightPx = (textLinesLayout.length - 1) * linePitchPx + textHeightPx;
   // Borda da base = outlineSize puro; "Espessura da Fonte" engorda só as letras em relevo.
@@ -356,9 +439,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     }
   }
 
-  // Tag (medalha de identificação): a própria borda é o osso/peixinho e o nome fica dentro.
-  const tagShape: 'bone' | 'fish' | null =
-    config.tagShape === 'bone' || config.tagShape === 'fish' ? config.tagShape : null;
+  // Tag (medalha de identificação): a própria borda é o desenho e o nome fica dentro.
+  const tagShape = config.tagShape ?? null;
   const hasCustomIcon = !!iconImage && !tagShape;
   const hasPresetSymbol =
     !tagShape && !hasCustomIcon && !!config.symbolId && config.symbolId !== 'none';
@@ -407,23 +489,56 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   // Proporção interna de cada tag: o nome precisa caber dentro da silhueta.
   // A tinta das maiúsculas ocupa ~74% da caixa da fonte; a folga é a margem até a borda.
   // fx/fy = fração da caixa desenhada que é segura para o nome (haste do osso / corpo do peixe).
-  const TAG_FIT = { bone: { fx: 0.74, fy: 0.56 }, fish: { fx: 0.62, fy: 0.48 } } as const;
-  const TAG_TOP = { bone: 0.35, fish: 0.32 } as const;
+  const TAG_FIT = {
+    bone: { fx: 0.74, fy: 0.56 },
+    fish: { fx: 0.62, fy: 0.48 },
+    cat: { fx: 0.58, fy: 0.36 },
+    dog: { fx: 0.6, fy: 0.38 },
+    bear: { fx: 0.54, fy: 0.36 },
+    rabbit: { fx: 0.46, fy: 0.34 },
+  } as const;
+  // Distância do centro até o ponto mais alto do desenho, em fração da altura da tag.
+  const TAG_TOP = {
+    bone: 0.35,
+    fish: 0.32,
+    cat: 0.42,
+    dog: 0.26,
+    bear: 0.4,
+    rabbit: 0.44,
+  } as const;
+  // Centro vertical da cabeça do bicho, em unidades do desenho (o nome fica ali).
+  const TAG_NAME_Y = { bone: 50, fish: 50, cat: 55, dog: 54, bear: 54, rabbit: 62 } as const;
   const tagMarginPx = Math.max(2 * pxPerMm, outlinePx);
   // Na tag o nome é dimensionado pela tinta real das letras, não pelo avanço da fonte.
-  const tagInk = tagShape
-    ? measureTextInk(
-        fontStyle,
-        text,
-        charOffsets,
-        textWidthPx + textHeightPx * 2,
-        textHeightPx * 2,
-        textHeightPx
-      )
-    : null;
+  // O nome pode ter até 3 linhas: a maior define a largura e o empilhamento entra na altura.
+  const tagLineInks = tagShape
+    ? textLinesLayout
+        .map((line) =>
+          measureTextInk(
+            fontStyle,
+            line.text,
+            line.charOffsets,
+            textWidthPx + textHeightPx * 2,
+            textHeightPx * 2,
+            textHeightPx
+          )
+        )
+        .filter((ink) => ink !== null)
+    : [];
+  const tagInk =
+    tagLineInks.length > 0
+      ? {
+          minX: Math.min(...tagLineInks.map((ink) => ink.minX)),
+          maxX: Math.max(...tagLineInks.map((ink) => ink.maxX)),
+          ascent: Math.max(...tagLineInks.map((ink) => ink.ascent)),
+          descent: Math.max(...tagLineInks.map((ink) => ink.descent)),
+        }
+      : null;
   const tagInkLeftPx = tagInk ? tagInk.minX - 2 : 0;
   const tagInkWidthPx = tagInk ? tagInk.maxX - tagInk.minX : textWidthPx;
-  const tagInkHeightPx = tagInk ? tagInk.ascent + tagInk.descent : textHeightPx * 0.74;
+  const tagInkHeightPx = tagInk
+    ? tagInk.ascent + tagInk.descent + (textLinesLayout.length - 1) * linePitchPx
+    : textHeightPx * 0.74;
   const tagInkCenterOffsetPx = tagInk ? (tagInk.ascent - tagInk.descent) / 2 : 0;
   const tagInnerWidthPx = tagInkWidthPx + tagMarginPx * 2;
   const tagInnerHeightPx = tagInkHeightPx + tagMarginPx * 2;
@@ -444,8 +559,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
       ? (config.loopHoleDiameter / 2) * pxPerMm + loopOuterRadiusPx
       : 0;
   // Da borda superior do desenho até o topo da tela + a aba da argola.
-  const tagTopReachPx = tagLayout
-    ? TAG_TOP[tagShape as 'bone' | 'fish'] * tagLayout.h + tagLoopProtrusionPx
+  const tagTopReachPx = tagLayout && tagShape
+    ? TAG_TOP[tagShape] * tagLayout.h + tagLoopProtrusionPx
     : 0;
   const paddingPx = Math.ceil(
     Math.max(
@@ -467,11 +582,20 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   const centerY = canvasHeight / 2;
   const contentStartXPx = centerX - totalContentWidthPx / 2;
   const leftBlockPx = showIconLeft ? iconBlockGapPx + iconBlockWidthPx : 0;
-  const textStartXPx = contentStartXPx + leftBlockPx;
+  // Na tag o nome é centralizado pela tinta real; sobra a mesma borda dos dois lados.
+  const textStartXPx =
+    tagLayout && tagInk
+      ? centerX - tagInkWidthPx / 2 - tagInkLeftPx
+      : contentStartXPx + leftBlockPx;
   // Cada linha é centralizada dentro do bloco de texto; o ícone acompanha o bloco todo.
   const lineStartXPx = (line: { widthPx: number }) => textStartXPx + (textWidthPx - line.widthPx) / 2;
+  // Na tag a linha fica centrada na tinta e na altura da cabeça do desenho.
+  const tagNameCenterYPx =
+    tagLayout && tagShape
+      ? centerY + ((TAG_NAME_Y[tagShape] - 50) / 100) * tagLayout.h + tagInkCenterOffsetPx
+      : centerY + textHeightPx * 0.32;
   const lineBaselineY = (index: number) =>
-    centerY + textHeightPx * 0.32 + (index - (textLinesLayout.length - 1) / 2) * linePitchPx;
+    tagNameCenterYPx + (index - (textLinesLayout.length - 1) / 2) * linePitchPx;
   const contentCenterYPx = centerY + textHeightPx * 0.32 - textHeightPx * 0.28;
   // Fim real da tinta do último caractere (sem side bearing) — sem isso o gap
   // ganha a entreletra e o símbolo/ícone acaba descolado do corpo.
@@ -560,30 +684,34 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   drawIcons(ctx);
   const counterMask = computeEnclosedEmptyMask(ctx.getImageData(0, 0, canvasWidth, canvasHeight));
 
-  // 2) Passo base: na tag é a silhueta do osso/peixinho; senão, texto + ícone dilatados.
+  // 2) Passo base: na tag é a silhueta do desenho; senão, texto + ícone dilatados.
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
   ctx.fillStyle = '#000000';
   ctx.strokeStyle = '#000000';
-  // Contorno da base acompanha o desenho da fonte: quina em bissetriz (paralela ao
-  // glifo) em vez de arco, que transformava tudo em "nuvem". miterLimit corta as
-  // pontas agudas demais (bevel) para a borda não espetar.
-  ctx.lineJoin = 'miter';
-  ctx.miterLimit = 3;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = outlinePx * 2;
-  ctx.font = fontStyle;
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  textLinesLayout.forEach((line, lineIndex) => {
-    const startX = lineStartXPx(line);
-    const baselineY = lineBaselineY(lineIndex);
-    for (let i = 0; i < line.text.length; i++) {
-      const cx = startX + line.charOffsets[i];
-      ctx.strokeText(line.text[i], cx, baselineY);
-      ctx.fillText(line.text[i], cx, baselineY);
-    }
-  });
-  drawIcons(ctx, outlinePx);
+  if (tagLayout && tagShape) {
+    drawSymbolSized(ctx, TAG_SYMBOL[tagShape], centerX, centerY, tagLayout.w, tagLayout.h);
+  } else {
+    // Contorno da base acompanha o desenho da fonte: quina em bissetriz (paralela ao
+    // glifo) em vez de arco, que transformava tudo em "nuvem". miterLimit corta as
+    // pontas agudas demais (bevel) para a borda não espetar.
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 3;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = outlinePx * 2;
+    ctx.font = fontStyle;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    textLinesLayout.forEach((line, lineIndex) => {
+      const startX = lineStartXPx(line);
+      const baselineY = lineBaselineY(lineIndex);
+      for (let i = 0; i < line.text.length; i++) {
+        const cx = startX + line.charOffsets[i];
+        ctx.strokeText(line.text[i], cx, baselineY);
+        ctx.fillText(line.text[i], cx, baselineY);
+      }
+    });
+    drawIcons(ctx, outlinePx);
+  }
 
   const baseImgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
   // Na tag o corpo não tem letra: os contadores do nome só valem para o relevo.
@@ -593,14 +721,59 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
   // 3) Argola opcional (sem CSG): disco grudado ao corpo + furo passante.
   if (config.loopEnabled) {
     if (tagLayout) {
-      drawTopLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config);
+      // Na tag a argola segue a mesma posição escolhida: lados, topo ou base.
+      if (config.loopSide === 'left' || config.loopSide === 'right') {
+        // Pescoço até o corpo: nas pontas finas o disco sozinho ficaria só encostado.
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+        });
+      } else {
+        // Topo/base: furo inteiro fora da borda, na coluna central.
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          holeOutside: true,
+          centerSpreadPx: 0,
+        });
+      }
+    } else if (config.loopSide === 'top' || config.loopSide === 'bottom') {
+      // Topo/base central: separado, cada peça (ícone e nome) recebe a sua argola.
+      if (symbolSeparated) {
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX: iconLeftCenterX,
+        });
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX: textStartXPx + textWidthPx / 2,
+        });
+      } else {
+        drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+          side: config.loopSide,
+          stem: true,
+          centerX,
+        });
+      }
     } else if (symbolSeparated) {
       // Ícone: argola na ponta esquerda. Nome: argola no começo e no fim.
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'left', 0, pieceSplitXPx);
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'left', pieceSplitXPx, canvasWidth - 1);
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, 'right', pieceSplitXPx, canvasWidth - 1);
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'left',
+        rangeMaxX: pieceSplitXPx,
+      });
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'left',
+        rangeMinX: pieceSplitXPx,
+      });
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: 'right',
+        rangeMinX: pieceSplitXPx,
+      });
     } else {
-      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, config.loopSide);
+      drawLoopTab(ctx, baseImgData.data, canvasWidth, canvasHeight, config, {
+        side: config.loopSide,
+      });
     }
   }
   const baseAfterLoop = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
@@ -611,7 +784,8 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
     canvasWidth / 2,
     canvasHeight / 2,
     0.07,
-    { resimplifyMm: 0.03 }
+    // Contorno vem do raster: uma passada extra de Chaikin tira o serrilhado da silhueta.
+    { resimplifyMm: 0.03, chaikinIterations: 3 }
   );
   const baseShapes = buildThreeShapes(baseContours.outer, baseContours.holes);
 
@@ -650,7 +824,7 @@ export async function generateKeychainModel(config: KeychainConfig): Promise<Gen
       canvasWidth / 2,
       canvasHeight / 2,
       0.05,
-      { resimplifyMm: 0.02 }
+      { resimplifyMm: 0.02, chaikinIterations: 3 }
     );
     reliefLayers.push({
       imgData,

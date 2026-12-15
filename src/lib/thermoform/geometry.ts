@@ -17,6 +17,8 @@ import {
   samplePerimeter,
   type ThermoformOutline,
 } from './outlines';
+import { buildDomedBars, distanceToOutline } from './domeLattice';
+import { gridLayout, plateOutlines } from './fill';
 import { activeStemPathData, getPreset } from './presets';
 
 /** EMBED casca×casca (mm) — mesmo valor do porta-canetas (STATE 2026-10-13). */
@@ -181,15 +183,42 @@ function domeErosionRatio(config: ThermoformConfig): number {
   return getPreset(config.preset).maxErosionRatio;
 }
 
-/** Mold: laje + domo puffy (loft erodido, com EMBED na laje). */
+/**
+ * Mold: laje + domo puffy (loft erodido, com EMBED na laje).
+ * Em grade, o molde inteiro é vazado: moldura na borda + barras que sobem seguindo o perfil do domo
+ * (caixa de ovos), em vez de laje com barras planas sob um domo maciço.
+ */
 export function buildMold(outline: ThermoformOutline, config: ThermoformConfig): THREE.BufferGeometry[] {
   const geoms: THREE.BufferGeometry[] = [];
-  const slab = extrudeOutline(outline, config.baseThickness);
-  if (slab) geoms.push(slab);
-
   const poly = outlineToPoly(outline);
   const deltaMax = clampErosionMax(poly, config.sizeMm, domeErosionRatio(config));
-  if (deltaMax <= 0.05 || config.domeHeight <= 0) return geoms;
+  const hasDome = deltaMax > 0.05 && config.domeHeight > 0;
+
+  const layout = config.moldFill === 'grid' ? gridLayout(outline, config.gridPitch, config.gridBar, config.gridBar) : null;
+  if (layout) {
+    for (const frame of layout.frame) {
+      const slab = extrudeOutline(frame, config.baseThickness);
+      if (slab) geoms.push(slab);
+    }
+    const dist = distanceToOutline(outline);
+    const z0 = config.baseThickness - EMBED;
+    const zTop = config.baseThickness + config.domeHeight;
+    const topAt = (x: number, y: number) => {
+      if (!hasDome) return config.baseThickness;
+      const u = Math.min(dist(x, y) / deltaMax, 1);
+      const t = Math.sqrt(Math.max(0, 1 - (1 - u) * (1 - u))); // mesmo perfil do loft
+      return Math.max(config.baseThickness, z0 + (zTop - z0) * t);
+    };
+    geoms.push(...buildDomedBars(layout, topAt));
+    return geoms;
+  }
+
+  for (const part of plateOutlines(outline, config.moldFill, config.gridPitch, config.gridBar, config.gridBar)) {
+    const slab = extrudeOutline(part, config.baseThickness);
+    if (slab) geoms.push(slab);
+  }
+
+  if (!hasDome) return geoms;
 
   const z0 = config.baseThickness - EMBED;
   const zTop = config.baseThickness + config.domeHeight;
@@ -249,8 +278,11 @@ export function buildPress(outline: ThermoformOutline, config: ThermoformConfig)
 /** Folha: piso + aro embutido (duas cascas fechadas no mesmo objeto). */
 export function buildSheet(outline: ThermoformOutline, config: ThermoformConfig): THREE.BufferGeometry[] {
   const geoms: THREE.BufferGeometry[] = [];
-  const floor = extrudeOutline(outline, config.floorThickness);
-  if (floor) geoms.push(floor);
+  // Grade só no piso, fora da faixa do aro (o aro precisa de piso maciço embaixo).
+  for (const part of plateOutlines(outline, config.folhaFill, config.gridPitch, config.gridBar, config.rimWidth + config.gridBar)) {
+    const floor = extrudeOutline(part, config.floorThickness);
+    if (floor) geoms.push(floor);
+  }
 
   const rimInner = offsetOutline(outlineToPoly(outline), -config.rimWidth);
   if (rimInner && rimInner.outer.length >= 3) {

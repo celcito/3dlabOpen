@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { flushSync } from 'react-dom';
+import type { MeshStandardMaterial } from 'three';
 import type { PenHolderConfig, PenHolderDimensions } from '../types/penHolder';
 import { loadSavedPenHolderConfig, savePenHolderConfigToStorage } from '../lib/penHolder/storage';
 import { exportPenHolder3MF } from '../lib/penHolder/threeMfExporter';
@@ -37,7 +38,10 @@ export default function PenHolderCreator() {
     });
     try {
       const model = await generatePenHolder(config);
-      const buffer = exportToBinarySTL([model.corpoMesh.geometry, model.rimMesh.geometry]);
+      const buffer = exportToBinarySTL([
+        model.corpoMesh.geometry,
+        ...model.rimMeshes.map((mesh) => mesh.geometry),
+      ]);
       const filename = `Porta_Canetas_${safeName(config)}.stl`;
       downloadBlob(new Blob([buffer], { type: 'model/stl' }), filename);
     } catch (err) {
@@ -63,9 +67,12 @@ export default function PenHolderCreator() {
 
       const blob = exportPenHolder3MF(
         model.corpoMesh.geometry,
-        model.rimMesh.geometry,
+        model.rimMeshes.map((mesh) => ({
+          geometry: mesh.geometry,
+          color: `#${(mesh.material as MeshStandardMaterial).color.getHexString().toUpperCase()}`,
+          name: mesh.name,
+        })),
         config.baseColor,
-        config.reliefColor,
         filename
       );
 

@@ -415,6 +415,7 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
     config.symbolId,
     config.symbolPosition,
     config.symbolGap,
+    config.baseStyle,
     config.outlineSize,
     config.baseWallThickness,
     config.reliefThickness,

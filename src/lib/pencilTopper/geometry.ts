@@ -1,11 +1,19 @@
 import * as THREE from 'three';
-import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
 import type { PencilTopperConfig, Model3DDimensions } from '../../types/pencilTopper';
 import { extractContoursFromImageData, buildThreeShapes, computeEnclosedEmptyMask, punchMask } from './contourExtractor';
 import { drawSymbol } from './symbols';
 import { autoSymbolGapMm } from './presets';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { flattenBottomBevel } from '../keychain/bevel';
+import { csgSubtract, csgUnion } from '../fastener/boolean';
+import {
+  buildReinforcementTube,
+  tubeSpanPx,
+  TUBE_END_INSET_MM,
+  TUBE_OUTLINE_THRESHOLD_MM,
+  TUBE_WALL_MM,
+} from './reinforcementTube';
 
 export interface GeneratedPencilTopper {
   baseMesh: THREE.Mesh;
@@ -46,7 +54,7 @@ export async function generatePencilTopperModel(
   const fontStyle = `${fontWeight} ${targetFontHeightPx}px "${config.fontFamily}", sans-serif`;
   mctx.font = fontStyle;
 
-  const letterSpacingMm = Math.max(0.0, config.letterSpacing ?? 1.8);
+  const letterSpacingMm = Math.max(0.0, config.letterSpacing ?? 0);
   const letterSpacingPx = letterSpacingMm * pxPerMm;
   let textWidthPx = 0;
   const charOffsets: number[] = [];
@@ -62,13 +70,20 @@ export async function generatePencilTopperModel(
 
   const textHeightPx = targetFontHeightPx;
   // Borda da base = outlineSize puro; "Espessura da Fonte" engorda só as letras em relevo.
-  const outlinePx = Math.max(1.5, config.outlineSize) * pxPerMm;
+  const outlinePx = Math.max(0.2, config.outlineSize) * pxPerMm;
   // SEGA: os filetes internos do logo têm 0,25–0,65 mm e estão abertos nas pontas —
   // qualquer dilatação os fecha (o punchMask só restaura contadores fechados). Sem dilatação.
   const reliefDilationMm = config.fontFamily === 'SEGA LOGO FONT' ? 0 : (fontScale - 0.5) * 0.4;
 
   const innerRadiusMm = effectiveDiameter / 2;
   const socketOuterRadiusMm = innerRadiusMm + Math.max(1.5, config.baseWallThickness);
+  // Na silhueta o reforço do furo segue a borda da base. Abaixo de 1,5 mm fica o tubo
+  // mínimo que segura o lápis: com contorno 0 o furo não pode ficar sem parede.
+  const bossOuterRadiusMm =
+    config.baseStyle === 'letters'
+      ? innerRadiusMm + Math.max(1.5, config.outlineSize)
+      : socketOuterRadiusMm;
+  const bossOuterRadiusPx = bossOuterRadiusMm * pxPerMm;
   const socketOuterRadiusPx = socketOuterRadiusMm * pxPerMm;
 
   const baseHeightMm = Math.max(config.socketHeight || 12.5, socketOuterRadiusMm * 2);
@@ -140,29 +155,46 @@ export async function generatePencilTopperModel(
   ctx.lineCap = 'round';
 
   const orientation = config.holeOrientation || 'horizontal';
+  // Silhueta quase sem borda: em vez do disco local, um tubo horizontal dá corpo
+  // ao encaixe em todo o comprimento do nome.
+  const useTube =
+    config.baseStyle === 'letters' &&
+    orientation === 'horizontal' &&
+    config.outlineSize < TUBE_OUTLINE_THRESHOLD_MM;
 
-  if (orientation === 'horizontal') {
-    const capLeft = contentStartXPx - outlinePx;
-    const capRight = contentStartXPx + totalContentWidthPx + outlinePx;
-    const capWidth = capRight - capLeft;
-    const capHeight = socketOuterRadiusPx * 2;
-    const capY = tunnelCenterYPx - capHeight / 2;
+  // Reforço redondo em volta do furo, centrado no texto (base só com as letras).
+  const bossCenterXPx = textStartXPx + textWidthPx / 2;
+
+  if (config.baseStyle === 'pill') {
+    // Base em pílula comprida atrás do nome (formato antigo, opcional).
+    if (orientation === 'horizontal') {
+      const capLeft = contentStartXPx - outlinePx;
+      const capRight = contentStartXPx + totalContentWidthPx + outlinePx;
+      const capWidth = capRight - capLeft;
+      const capHeight = socketOuterRadiusPx * 2;
+      const capY = tunnelCenterYPx - capHeight / 2;
+      ctx.beginPath();
+      ctx.roundRect(capLeft, capY, capWidth, capHeight, socketOuterRadiusPx);
+      ctx.fill();
+    } else if (orientation === 'vertical') {
+      const textCenterX = contentStartXPx + totalContentWidthPx / 2;
+      const capTop = centerY - textHeightPx * 0.6;
+      const capBottom = centerY + textHeightPx * 0.6;
+      const capWidth = socketOuterRadiusPx * 2;
+      const capHeight = capBottom - capTop;
+      ctx.beginPath();
+      ctx.roundRect(textCenterX - capWidth / 2, capTop, capWidth, capHeight, socketOuterRadiusPx);
+      ctx.fill();
+    } else {
+      const textCenterX = contentStartXPx + totalContentWidthPx / 2;
+      ctx.beginPath();
+      ctx.arc(textCenterX, centerY, socketOuterRadiusPx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (!useTube) {
+    // A base é só a silhueta das letras. O reforço evita que o furo parta o nome.
     ctx.beginPath();
-    ctx.roundRect(capLeft, capY, capWidth, capHeight, socketOuterRadiusPx);
-    ctx.fill();
-  } else if (orientation === 'vertical') {
-    const textCenterX = contentStartXPx + totalContentWidthPx / 2;
-    const capTop = centerY - textHeightPx * 0.6;
-    const capBottom = centerY + textHeightPx * 0.6;
-    const capWidth = socketOuterRadiusPx * 2;
-    const capHeight = capBottom - capTop;
-    ctx.beginPath();
-    ctx.roundRect(textCenterX - capWidth / 2, capTop, capWidth, capHeight, socketOuterRadiusPx);
-    ctx.fill();
-  } else {
-    const textCenterX = contentStartXPx + totalContentWidthPx / 2;
-    ctx.beginPath();
-    ctx.arc(textCenterX, centerY, socketOuterRadiusPx, 0, Math.PI * 2);
+    ctx.arc(bossCenterXPx, tunnelCenterYPx, bossOuterRadiusPx, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -183,6 +215,29 @@ export async function generatePencilTopperModel(
 
   const baseImgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
   punchMask(baseImgData, counterMask);
+  // Os contadores das letras (furos do "e", "o"...) não podem abrir vãos no reforço:
+  // com contorno fino o furo da letra cai dentro do tubo e a peça perde sustentação.
+  // Volta-se a encher o disco do reforço depois do punch.
+  if (config.baseStyle === 'letters' && !useTube) {
+    const data = baseImgData.data;
+    const r2 = bossOuterRadiusPx * bossOuterRadiusPx;
+    const x0 = Math.max(0, Math.floor(bossCenterXPx - bossOuterRadiusPx));
+    const x1 = Math.min(canvasWidth - 1, Math.ceil(bossCenterXPx + bossOuterRadiusPx));
+    const y0 = Math.max(0, Math.floor(tunnelCenterYPx - bossOuterRadiusPx));
+    const y1 = Math.min(canvasHeight - 1, Math.ceil(tunnelCenterYPx + bossOuterRadiusPx));
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - tunnelCenterYPx;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - bossCenterXPx;
+        if (dx * dx + dy * dy > r2) continue;
+        const i = (y * canvasWidth + x) * 4;
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 255;
+      }
+    }
+  }
   const mmPerPixel = 1 / pxPerMm;
   const baseContours = extractContoursFromImageData(baseImgData, mmPerPixel, canvasWidth / 2, canvasHeight / 2, 0.07, { resimplifyMm: 0.03 });
   const baseShapes = buildThreeShapes(baseContours.outer, baseContours.holes);
@@ -233,7 +288,11 @@ export async function generatePencilTopperModel(
 
   baseExtrudeGeom.computeBoundingBox();
   const bbBaseInit = baseExtrudeGeom.boundingBox || new THREE.Box3();
-  const centerMmX = (bbBaseInit.min.x + bbBaseInit.max.x) / 2;
+  // Na silhueta, o furo fica centrado no reforço redondo (centro do texto).
+  const centerMmX =
+    config.baseStyle === 'pill' || useTube
+      ? (bbBaseInit.min.x + bbBaseInit.max.x) / 2
+      : (bossCenterXPx - canvasWidth / 2) * mmPerPixel;
   const centerTunnelMmY = -(tunnelCenterYPx - canvasHeight / 2) * mmPerPixel;
   const totalLengthMm = bbBaseInit.max.x - bbBaseInit.min.x;
   const totalHeightMm = bbBaseInit.max.y - bbBaseInit.min.y;
@@ -258,20 +317,55 @@ export async function generatePencilTopperModel(
     holeGeom.translate(centerMmX, centerTunnelMmY, baseHeightMm / 2);
   }
 
-  let finalBaseGeom: THREE.BufferGeometry;
-  try {
-    const baseBrush = new Brush(baseExtrudeGeom);
-    const holeBrush = new Brush(holeGeom);
-    baseBrush.updateMatrixWorld();
-    holeBrush.updateMatrixWorld();
+  const tubeRadiusMm = innerRadiusMm + TUBE_WALL_MM;
+  const tubeSpan = useTube
+    ? tubeSpanPx(
+        baseImgData.data,
+        canvasWidth,
+        tunnelCenterYPx - tubeRadiusMm * pxPerMm,
+        tunnelCenterYPx + tubeRadiusMm * pxPerMm,
+        TUBE_END_INSET_MM * pxPerMm
+      )
+    : null;
+  const tubeGeom = useTube
+    ? buildReinforcementTube({
+        startX: tubeSpan ? (tubeSpan.start - canvasWidth / 2) * mmPerPixel : bbBaseInit.min.x,
+        endX: tubeSpan ? (tubeSpan.end - canvasWidth / 2) * mmPerPixel : bbBaseInit.max.x,
+        centerY: centerTunnelMmY,
+        centerZ: baseHeightMm / 2,
+        outerRadius: tubeRadiusMm,
+        bedZ: -baseBevelThickness,
+      })
+    : null;
 
-    const evaluator = new Evaluator();
-    const csgResult = evaluator.evaluate(baseBrush, holeBrush, SUBTRACTION);
-    finalBaseGeom = csgResult.geometry;
-    finalBaseGeom.computeVertexNormals();
-  } catch (csgErr) {
-    console.warn('Fallback CSG:', csgErr);
-    finalBaseGeom = baseExtrudeGeom;
+  let finalBaseGeom: THREE.BufferGeometry | null = null;
+  if (tubeGeom) {
+    // Manifold primeiro (malha fechada); se a silhueta não for 2-manifold, cai no BVH-CSG.
+    try {
+      const joined = await csgUnion(baseExtrudeGeom, tubeGeom);
+      finalBaseGeom = (await csgSubtract(joined.geometry, holeGeom)).geometry;
+    } catch (err) {
+      console.warn('Manifold indisponível para o tubo:', err);
+    }
+  }
+  if (!finalBaseGeom) {
+    try {
+      const evaluator = new Evaluator();
+      let body = new Brush(baseExtrudeGeom);
+      body.updateMatrixWorld();
+      if (tubeGeom) {
+        const tubeBrush = new Brush(tubeGeom);
+        tubeBrush.updateMatrixWorld();
+        body = evaluator.evaluate(body, tubeBrush, ADDITION);
+      }
+      const holeBrush = new Brush(holeGeom);
+      holeBrush.updateMatrixWorld();
+      finalBaseGeom = evaluator.evaluate(body, holeBrush, SUBTRACTION).geometry;
+      finalBaseGeom.computeVertexNormals();
+    } catch (csgErr) {
+      console.warn('Fallback CSG:', csgErr);
+      finalBaseGeom = baseExtrudeGeom;
+    }
   }
 
   // Relevo com fundo reto, começando exatamente no topo da base (sem a parte enterrada

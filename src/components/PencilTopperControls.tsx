@@ -333,25 +333,59 @@ export const PencilTopperControls: React.FC<PencilTopperControlsProps> = ({
           04. Base & Espessura
         </SectionTitle>
 
+        <div className="space-y-1.5">
+          <label className="text-[9px] uppercase font-bold text-zinc-600 block">
+            Formato da Base
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'letters', label: 'Silhueta das Letras' },
+                { id: 'pill', label: 'Pílula Comprida' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => onChange({ ...config, baseStyle: option.id })}
+                className={`p-2 rounded-lg border text-[9px] font-black uppercase transition-all cursor-pointer ${
+                  config.baseStyle === option.id
+                    ? 'border-[#632CE5] bg-[#632CE5]/10 text-[#632CE5]'
+                    : 'border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] text-zinc-600 leading-snug">
+            A silhueta segue o contorno do nome, com um reforço redondo no furo. Com borda abaixo
+            de 1,5 mm, um tubo horizontal reforça o encaixe. A pílula mantém uma base comprida
+            por trás das letras.
+          </p>
+        </div>
+
         <RangeControl
           label="Borda / Contorno da Base"
           unit="mm"
-          min="1.0"
+          min="0.2"
           max="6.0"
           step="0.2"
           number={config.outlineSize}
           onChange={(value) => onChange({ ...config, outlineSize: value })}
         />
 
-        <RangeControl
-          label="Espessura da Parede da Base"
-          unit="mm"
-          min="1.0"
-          max="4.5"
-          step="0.2"
-          number={config.baseWallThickness}
-          onChange={(value) => onChange({ ...config, baseWallThickness: value })}
-        />
+        {config.baseStyle === 'pill' && (
+          <RangeControl
+            label="Espessura da Parede da Base"
+            unit="mm"
+            min="1.0"
+            max="4.5"
+            step="0.2"
+            number={config.baseWallThickness}
+            onChange={(value) => onChange({ ...config, baseWallThickness: value })}
+          />
+        )}
 
         <RangeControl
           label="Espessura das Letras em Relevo"

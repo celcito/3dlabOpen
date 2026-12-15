@@ -41,12 +41,16 @@ export function loadSavedPencilConfig(): PencilTopperConfig {
       pencilModel: parsed.pencilModel || DEFAULT_PENCIL_CONFIG.pencilModel,
       pencilDiameter: typeof parsed.pencilDiameter === 'number' ? parsed.pencilDiameter : DEFAULT_PENCIL_CONFIG.pencilDiameter,
       clearance: typeof parsed.clearance === 'number' ? parsed.clearance : DEFAULT_PENCIL_CONFIG.clearance,
-      letterSpacing: typeof parsed.letterSpacing === 'number' && parsed.letterSpacing >= 0.5 ? parsed.letterSpacing : DEFAULT_PENCIL_CONFIG.letterSpacing,
+      letterSpacing:
+        typeof parsed.letterSpacing === 'number' && Number.isFinite(parsed.letterSpacing)
+          ? Math.min(2.5, Math.max(0, parsed.letterSpacing))
+          : DEFAULT_PENCIL_CONFIG.letterSpacing,
       // Configs salvas antes do slider: mantém o espaço que o gerador usava (proporcional à letra).
       symbolGap:
         typeof parsed.symbolGap === 'number' && Number.isFinite(parsed.symbolGap)
           ? Math.min(SYMBOL_GAP_MAX, Math.max(SYMBOL_GAP_MIN, parsed.symbolGap))
           : autoSymbolGapMm(typeof parsed.letterHeight === 'number' ? parsed.letterHeight : DEFAULT_PENCIL_CONFIG.letterHeight),
+      baseStyle: parsed.baseStyle === 'pill' ? 'pill' : DEFAULT_PENCIL_CONFIG.baseStyle,
       holeShape: parsed.holeShape || DEFAULT_PENCIL_CONFIG.holeShape,
       holeOrientation: 'horizontal',
       baseColor: typeof parsed.baseColor === 'string' && parsed.baseColor.startsWith('#') ? parsed.baseColor : DEFAULT_PENCIL_CONFIG.baseColor,

@@ -1,4 +1,4 @@
-import type { KeychainConfig } from '../../types/keychain';
+import type { KeychainConfig, TagShape } from '../../types/keychain';
 
 export { PENCIL_COLOR_PALETTES, PRESET_SYMBOLS } from '../pencilTopper/presets';
 
@@ -12,8 +12,24 @@ export const NAME_LAYER_MIN = 1;
 export const NAME_LAYER_MAX = 3;
 export const NAME_LAYER_STEP_MIN = 0.2;
 export const NAME_LAYER_STEP_MAX = 1.5;
-export const NAME_LINE_SPACING_MIN = 0;
+/** Espaçamento negativo aproxima as letras até elas se encostarem/sobreporem. */
+export const LETTER_SPACING_MIN = -2.5;
+export const LETTER_SPACING_MAX = 2.5;
+/** Negativo empilha as linhas até a tinta de uma encostar na outra. */
+export const NAME_LINE_SPACING_MIN = -6;
 export const NAME_LINE_SPACING_MAX = 12;
+/** Reforço opcional em volta do furo: raio extra do disco, em mm. */
+export const LOOP_BOSS_EXTRA_MM = 1.2;
+
+/** Formatos de tag oferecidos no painel (a borda da peça é o desenho). */
+export const TAG_SHAPE_OPTIONS: { id: TagShape; label: string }[] = [
+  { id: 'bone', label: 'Osso' },
+  { id: 'fish', label: 'Peixinho' },
+  { id: 'cat', label: 'Gato' },
+  { id: 'dog', label: 'Cachorro' },
+  { id: 'bear', label: 'Urso' },
+  { id: 'rabbit', label: 'Coelho' },
+];
 
 export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   text: 'Nome',
@@ -37,6 +53,7 @@ export const DEFAULT_KEYCHAIN_CONFIG: KeychainConfig = {
   loopSide: 'left',
   loopHoleDiameter: 5,
   loopWallThickness: 2,
+  loopBoss: false,
   loopLetterGap: 1.5,
   symbolGapFactor: 0.35,
   symbolSeparated: false,
