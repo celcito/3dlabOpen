@@ -204,7 +204,7 @@ export async function generateNameTrayModel(config: PenHolderConfig): Promise<Ge
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Falha ao inicializar Canvas 2D');
 
-  const isDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'].includes(config.fontFamily);
+  const isDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'].includes(config.fontFamily);
   const setFont = (fontPx: number): string => {
     const style = `${isDisplay ? 'normal' : 'bold'} ${fontPx}px "${config.fontFamily}", sans-serif`;
     ctx.font = style;

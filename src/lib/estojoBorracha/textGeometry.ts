@@ -45,7 +45,7 @@ export async function buildTextExtrusion(
   if (!mctx) return null;
 
   // SEGA LOGO FONT tem um único peso; bold sintético engrossa os traços e fecha os filetes internos do logo.
-  const isCursiveOrDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'].includes(
+  const isCursiveOrDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'].includes(
     opts.fontFamily
   );
   const fontWeight = isCursiveOrDisplay ? 'normal' : 'bold';

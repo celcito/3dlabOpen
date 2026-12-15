@@ -20,7 +20,7 @@ export async function generateLetterBoxModel(
   const targetFontHeightPx = Math.max(20, config.letterHeight) * pxPerMm;
 
   // SEGA LOGO FONT tem um único peso; bold sintético engrossa os traços e fecha os filetes internos do logo.
-  const isSingleWeightDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'].includes(config.fontFamily);
+  const isSingleWeightDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'].includes(config.fontFamily);
   const fontScale = Math.min(2, Math.max(0.5, config.fontWeightScale || 1));
   // "Espessura da Fonte" até 1x (padrão incluso) usa o peso regular (traço fino, melhor
   // leitura); acima de 1x, bold. O Google Fonts só carrega 400 e 700 — pesos

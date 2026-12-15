@@ -25,7 +25,7 @@ const MAX_CORNER_RADIUS_MM = 2.4;
 const LOOP_OVERLAP_MM = 1.4;
 const CANVAS_ALPHA_THRESHOLD = 120;
 /** Fontes com um só peso: o negrito sintético fecharia os filetes internos. */
-const CURSIVE_OR_DISPLAY_FONTS = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'];
+const CURSIVE_OR_DISPLAY_FONTS = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'];
 
 /** Espessura da fonte limitada ao intervalo do controlo (0.5 a 2.0). */
 function fontScaleOf(config: FlexiNameConfig): number {

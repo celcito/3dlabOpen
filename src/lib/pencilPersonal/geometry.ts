@@ -113,7 +113,7 @@ export async function buildTextShapes(config: PencilPersonalConfig): Promise<Tex
   // "Espessura da Fonte" até 1x (padrão incluso) usa o peso regular (traço fino, melhor
   // leitura); acima de 1x, bold. O Google Fonts só carrega 400 e 700 — pesos
   // intermediários seriam sintetizados e o resultado não seria previsível.
-  const isCursiveOrDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'].includes(config.fontFamily);
+  const isCursiveOrDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'].includes(config.fontFamily);
   const fontWeight = isCursiveOrDisplay || fontScale <= 1 ? 'normal' : 'bold';
 
   try {

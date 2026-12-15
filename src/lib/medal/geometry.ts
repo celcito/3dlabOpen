@@ -453,7 +453,7 @@ function punchHandleOpening(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
 
 function fontWeightFor(family: string, fontScale: number): 'bold' | 'normal' {
   // SEGA LOGO FONT tem um único peso; bold sintético engrossa os traços e fecha os filetes internos do logo.
-  const isSingleWeightDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT'].includes(family);
+  const isSingleWeightDisplay = ['Pacifico', 'Lobster', 'Dancing Script', 'Chewy', 'Bangers', 'SEGA LOGO FONT', 'Pricedown'].includes(family);
   // "Espessura da Fonte" até 1x (padrão incluso) usa o peso regular (traço fino, melhor
   // leitura); acima de 1x, bold. O Google Fonts só carrega 400 e 700 — pesos
   // intermediários seriam sintetizados e o resultado não seria previsível.
