@@ -52,6 +52,7 @@ import {
   NotebookPen,
   Shapes,
   Minimize2,
+  Type,
 } from "lucide-react";
 import { M2crLogo } from "@/components/M2crLogo";
 
@@ -97,6 +98,7 @@ const TOOL_CATEGORIES = [
       { to: "/bin-generator", label: "Bin & Tray Generator", desc: "Stackable bins, grid trays, organizers with labels", icon: Box, featured: true },
       { to: "/flexi-creator", label: "Flexi Creator", desc: "Articulated print-in-place models with joint libraries", icon: Waves, featured: true },
       { to: "/medalha", label: "Medalhas 3D", desc: "Commemorative medals with circular text, rim & ribbon handle", icon: Award, featured: false },
+      { to: "/letra-nome-intertravado", label: "Letra com Nome Intertravado", desc: "Initial letter with interlocking 2-color name, 3MF & STL, PEI face-down", icon: Type, featured: false },
       { to: "/termoformados", label: "Kit Termoformado", desc: "Mold, press, sheet & clips kit from presets or SVG, Bambu 3MF export", icon: Shapes, featured: false },
       { to: "/criador-de-moldes", label: "Criador de Moldes", desc: "Import STL/OBJ, subtract the cavity, two-part mold with pins, spout & vents, STL zip export", icon: Box, featured: false },
       { to: "/estudio-de-cortadores", label: "Estúdio de Cortadores", desc: "Cortadores, carimbos, editor de lineart, placas de texto, estúdio de bandeja e exportação", icon: Scissors, featured: false },

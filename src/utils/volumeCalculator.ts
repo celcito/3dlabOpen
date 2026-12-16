@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GeneratedDraftingData } from '../types/drafting';
+import type { GeneratedInterlockData } from '../types/interlock';
 
 export interface FilamentPreset {
   id: string;
@@ -108,6 +109,28 @@ export function calculateDraftingModelVolumeCm3(draftingData: GeneratedDraftingD
   if (totalCm3 <= 0 && draftingData.dimensions) {
     const d = draftingData.dimensions;
     totalCm3 = ((d.x * d.y * d.z) / 1000.0) * 0.5;
+  }
+
+  return Math.max(0, totalCm3);
+}
+
+/**
+ * Computes the total solid volume in cm³ for the Letra com Nome Intertravado.
+ */
+export function calculateInterlockModelVolumeCm3(interlockData: GeneratedInterlockData | null): number {
+  if (!interlockData) return 0;
+
+  let totalCm3 = 0;
+  if (interlockData.initialGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(interlockData.initialGeometry);
+  }
+  if (interlockData.nameGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(interlockData.nameGeometry);
+  }
+
+  if (totalCm3 <= 0 && interlockData.dimensions) {
+    const d = interlockData.dimensions;
+    totalCm3 = ((d.x * d.y * d.z) / 1000.0) * 0.28;
   }
 
   return Math.max(0, totalCm3);

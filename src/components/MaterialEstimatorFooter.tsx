@@ -6,18 +6,22 @@ import {
   Coins,
 } from 'lucide-react';
 import { GeneratedDraftingData } from '../types/drafting';
+import type { GeneratedInterlockData } from '../types/interlock';
 import {
   FILAMENT_PRESETS,
   calculateDraftingModelVolumeCm3,
+  calculateInterlockModelVolumeCm3,
   estimateFilamentConsumption,
 } from '../utils/volumeCalculator';
 
 interface MaterialEstimatorFooterProps {
   draftingData?: GeneratedDraftingData | null;
+  interlockData?: GeneratedInterlockData | null;
 }
 
 export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = ({
   draftingData = null,
+  interlockData = null,
 }) => {
   // Density and infill configuration state
   const [selectedPresetId, setSelectedPresetId] = useState<string>('pla');
@@ -45,8 +49,9 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
 
   // Compute active solid volume in cm³
   const solidVolumeCm3 = useMemo(() => {
+    if (interlockData) return calculateInterlockModelVolumeCm3(interlockData);
     return calculateDraftingModelVolumeCm3(draftingData);
-  }, [draftingData]);
+  }, [draftingData, interlockData]);
 
   // Active density
   const activeDensity = useMemo(() => {
@@ -82,7 +87,9 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
       <div className="flex items-center gap-2 sm:gap-3">
         <div className={`flex items-center gap-1.5 text-[11px] font-bold ${modeAccentClass}`}>
           <Box className="w-3.5 h-3.5" />
-          <span className="hidden xs:inline">Réguas & Stencil</span>
+          <span className="hidden xs:inline">
+            {interlockData ? 'Letra com Nome Intertravado' : 'Réguas & Stencil'}
+          </span>
         </div>
 
         <span className="text-zinc-300 hidden xs:inline">·</span>
