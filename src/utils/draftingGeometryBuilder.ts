@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Font } from 'opentype.js';
+import type { DraftingTextFont as Font } from './fontLoader';
 import { DraftingToolConfig, GeneratedDraftingData } from '../types/drafting';
 import { createStencilHolePath } from './stencilShapes';
 

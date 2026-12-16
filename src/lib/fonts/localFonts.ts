@@ -2,7 +2,7 @@
  * Fontes locais empacotadas em `public/fonts/`. Carregadas via FontFace API
  * (fetch do arquivo) em vez do Google Fonts.
  */
-const LOCAL_FONT_FILES: Record<string, string> = {
+export const LOCAL_FONT_FILES: Record<string, string> = {
   'Pokemon Solid': '/fonts/Pokemon Solid.ttf',
   'Pokemon Hollow': '/fonts/Pokemon Hollow.ttf',
   'Super Mario 256': '/fonts/Super Mario 256.ttf',

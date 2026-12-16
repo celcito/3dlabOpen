@@ -25,8 +25,8 @@ import {
   STENCIL_PRESET_PACKS,
   autoLayoutStencils,
 } from '../utils/stencilShapes';
-import { BUILTIN_FONTS } from '../utils/fontLoader';
 import { MeasurementSlider } from './MeasurementSlider';
+import { FontPicker } from '../components/FontPicker';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 import { formatMeasurement } from '../utils/units';
 
@@ -1065,20 +1065,24 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={config.customTextFont}
-                  onChange={e => onUpdateConfig({ customTextFont: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  {BUILTIN_FONTS.map(f => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
+              <FontPicker
+                fontFamily={config.customTextFont}
+                customFontName={config.customFontName}
+                onChange={patch =>
+                  onUpdateConfig({
+                    customTextFont: patch.fontFamily,
+                    customFontName: patch.customFontName,
+                    customFontBase64: patch.customFontBase64,
+                  })
+                }
+              />
 
+              <div className="space-y-1.5">
+                <label htmlFor="drafting-text-style" className="text-[9px] uppercase font-bold text-zinc-600 block">
+                  Tipo de Relevo
+                </label>
                 <select
+                  id="drafting-text-style"
                   value={config.customTextStyle}
                   onChange={e =>
                     onUpdateConfig({

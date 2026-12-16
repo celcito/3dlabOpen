@@ -5,7 +5,7 @@ import { MaterialEstimatorFooter } from '../components/MaterialEstimatorFooter';
 import type { DraftingToolConfig, GeneratedDraftingData } from '../types/drafting';
 import { buildDraftingGeometries } from '../utils/draftingGeometryBuilder';
 import { generateDrafting3mfBlob } from '../utils/exportDrafting3mf';
-import { loadFont } from '../utils/fontLoader';
+import { loadFont, loadDraftingFont } from '../utils/fontLoader';
 import { exportBinaryStl, downloadBlob } from '../utils/exportStl';
 
 const DEFAULT_CONFIG: DraftingToolConfig = {
@@ -90,9 +90,27 @@ export default function DraftingCreator() {
         let font = null;
         if (config.showNumbers || config.customTextEnabled) {
           try {
-            font = await loadFont(config.customTextFont);
+            let customBuffer: ArrayBuffer | null = null;
+            if (config.customFontBase64) {
+              const binary = atob(config.customFontBase64);
+              const bytes = new Uint8Array(binary.length);
+              for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+              customBuffer = bytes.buffer;
+            }
+            font = await loadDraftingFont(
+              config.customTextFont,
+              customBuffer,
+              config.customFontName
+            );
           } catch (fontErr) {
             console.warn('Erro ao carregar fonte da régua/stencil:', fontErr);
+          }
+          if (!font) {
+            try {
+              font = await loadFont('Anton');
+            } catch (fontErr) {
+              console.warn('Erro ao carregar fonte padrão:', fontErr);
+            }
           }
         }
 

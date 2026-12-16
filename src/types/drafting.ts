@@ -79,7 +79,9 @@ export interface DraftingToolConfig {
   customTextEnabled: boolean;
   customText: string;
   customTextSize: number; // mm (e.g. 6.5 mm)
-  customTextFont: string; // 'Anton' | 'BebasNeue' | 'Oswald' | 'Poppins'
+  customTextFont: string; // id do catalogo de fontes ou nome da fonte carregada
+  customFontName?: string;
+  customFontBase64?: string;
   customTextStyle: CustomTextStyle;
   customTextOffsetX: number; // mm
   customTextOffsetY: number; // mm
