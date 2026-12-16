@@ -96,6 +96,9 @@ export async function generateInterlock3mfBlob(
   const initColorHex = to3mfColor(config.initialColor);
   const nameColorHex = to3mfColor(config.nameColor);
 
+  const escXmlText = (s: unknown) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const escXmlAttr = (s: unknown) => escXmlText(s).replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+
   const initialVertXml = initMeshData.vertices
     .map(v => `        <vertex x="${v.x}" y="${v.y}" z="${v.z}" />`)
     .join('\n');
@@ -112,17 +115,17 @@ export async function generateInterlock3mfBlob(
 
   const modelXml = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">
-  <metadata name="Title">Letra Intertravada ${config.initialLetter} - ${config.nameLine1} ${config.nameLine2}</metadata>
+  <metadata name="Title">Letra Intertravada ${escXmlText(config.initialLetter)} - ${escXmlText(config.nameLine1)} ${escXmlText(config.nameLine2)}</metadata>
   <metadata name="Designer">Encaixe 3D Maker</metadata>
   <metadata name="Application">3D Name Maker Studio</metadata>
-  <metadata name="Tolerance">${config.tolerance}mm</metadata>
-  <metadata name="Plate2Orientation">${config.invertPeiPlate2 ? 'Face-Down (PEI Texture)' : 'Face-Up'}</metadata>
+  <metadata name="Tolerance">${escXmlText(config.tolerance)}mm</metadata>
+  <metadata name="Plate2Orientation">${escXmlText(config.invertPeiPlate2 ? 'Face-Down (PEI Texture)' : 'Face-Up')}</metadata>
   <resources>
     <m:colorgroup id="1">
       <m:color color="${initColorHex}" />
       <m:color color="${nameColorHex}" />
     </m:colorgroup>
-    <object id="2" type="model" name="Plate1_Inicial_${config.initialLetter}" pid="1" pindex="0">
+    <object id="2" type="model" name="Plate1_Inicial_${escXmlAttr(config.initialLetter)}" pid="1" pindex="0">
       <mesh>
         <vertices>
 ${initialVertXml}
@@ -132,7 +135,7 @@ ${initialTriXml}
         </triangles>
       </mesh>
     </object>
-    <object id="3" type="model" name="Plate2_Nome_${config.nameLine1}_${config.nameLine2 || ''}" pid="1" pindex="1">
+    <object id="3" type="model" name="Plate2_Nome_${escXmlAttr(config.nameLine1)}_${escXmlAttr(config.nameLine2 || '')}" pid="1" pindex="1">
       <mesh>
         <vertices>
 ${nameVertXml}
