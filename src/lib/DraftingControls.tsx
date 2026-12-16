@@ -1214,32 +1214,27 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-1.5">
-              <label
-                className={`flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer ${
-                  config.syncTextColorWithMarks ? 'col-span-2' : ''
-                }`}
-              >
-                <span>Cor Escala</span>
+            <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
+              <span>Cor Escala</span>
+              <input
+                type="color"
+                value={config.marksColor}
+                onChange={e => onUpdateConfig({ marksColor: e.target.value })}
+                className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
+              />
+            </label>
+
+            {!config.syncTextColorWithMarks && (
+              <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
+                <span>Cor do Texto</span>
                 <input
                   type="color"
-                  value={config.marksColor}
-                  onChange={e => onUpdateConfig({ marksColor: e.target.value })}
+                  value={config.textColor}
+                  onChange={e => onUpdateConfig({ textColor: e.target.value })}
                   className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
                 />
               </label>
-              {!config.syncTextColorWithMarks && (
-                <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
-                  <span>Cor do Texto</span>
-                  <input
-                    type="color"
-                    value={config.textColor}
-                    onChange={e => onUpdateConfig({ textColor: e.target.value })}
-                    className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
-                  />
-                </label>
-              )}
-            </div>
+            )}
           </div>
         </section>
 
