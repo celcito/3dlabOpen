@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeneratedDraftingData } from '../types/drafting';
 import type { GeneratedInterlockData } from '../types/interlock';
+import type { GeneratedLampData } from '../types/lamp';
 
 export interface FilamentPreset {
   id: string;
@@ -131,6 +132,36 @@ export function calculateInterlockModelVolumeCm3(interlockData: GeneratedInterlo
   if (totalCm3 <= 0 && interlockData.dimensions) {
     const d = interlockData.dimensions;
     totalCm3 = ((d.x * d.y * d.z) / 1000.0) * 0.28;
+  }
+
+  return Math.max(0, totalCm3);
+}
+
+/**
+ * Computes the total solid volume in cm³ for the SVG Projection Lamp.
+ */
+export function calculateLampModelVolumeCm3(lampData: GeneratedLampData | null): number {
+  if (!lampData) return 0;
+
+  if (lampData.combinedGeometry) {
+    const vol = calculateGeometryVolumeCm3(lampData.combinedGeometry);
+    if (vol > 0) return vol;
+  }
+
+  let totalCm3 = 0;
+  if (lampData.housingGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(lampData.housingGeometry);
+  }
+  if (lampData.baseGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(lampData.baseGeometry);
+  }
+  if (lampData.diffuserGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(lampData.diffuserGeometry);
+  }
+
+  if (totalCm3 <= 0 && lampData.dimensions) {
+    const d = lampData.dimensions;
+    totalCm3 = ((d.width * d.depth * d.height) / 1000.0) * 0.12;
   }
 
   return Math.max(0, totalCm3);

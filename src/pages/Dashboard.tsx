@@ -53,6 +53,7 @@ import {
   Shapes,
   Minimize2,
   Type,
+  LampDesk,
 } from "lucide-react";
 import { M2crLogo } from "@/components/M2crLogo";
 
@@ -86,6 +87,7 @@ const TOOL_CATEGORIES = [
       { to: "/name-sign", label: "Sign & Plaque Maker", desc: "Custom text plaques, nameplates & dimensional lettering", icon: Baseline, featured: false },
       { to: "/qr-generator", label: "QR Code Generator", desc: "Styled QR codes with logo embed for 3D printing", icon: QrCode, featured: false },
       { to: "/svg-converter", label: "Image Vectorizer", desc: "PNG/JPG to clean SVG with edge detection", icon: ArrowRightLeft, featured: false },
+      { to: "/luminaria", label: "Luminária de Sombras", desc: "Caixa estêncil em SVG que projeta sombras com LED interno", icon: LampDesk, featured: true },
     ],
   },
   {
