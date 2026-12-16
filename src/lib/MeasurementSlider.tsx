@@ -13,6 +13,7 @@ interface MeasurementSliderProps {
   precisionIn?: number;
   precisionMm?: number;
   helperText?: string;
+  customDisplayValue?: string;
   onChangeMm: (newMm: number) => void;
 }
 
@@ -28,6 +29,7 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
   precisionIn = 2,
   precisionMm = 1,
   helperText,
+  customDisplayValue,
   onChangeMm,
 }) => {
   const isInch = unit === 'in';
@@ -75,7 +77,8 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
         </label>
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[#632CE5] font-bold text-[11px]">
-            {formatMeasurement(valueMm, unit, isInch ? precisionIn : precisionMm)}
+            {customDisplayValue ??
+              formatMeasurement(valueMm, unit, isInch ? precisionIn : precisionMm)}
           </span>
           {isInch && (
             <span className="text-[10px] text-zinc-500 font-mono">
