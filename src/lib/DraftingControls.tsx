@@ -1161,6 +1161,7 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
                       bodyColor: pal.bodyColor,
                       marksColor: pal.marksColor,
                       textColor: pal.marksColor,
+                      syncTextColorWithMarks: true,
                     })
                   }
                   className={`p-2 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
@@ -1207,6 +1208,33 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
               />
             </label>
           </div>
+
+          <label className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
+            <span>Cor do Texto Igual à Escala</span>
+            <input
+              type="checkbox"
+              checked={config.syncTextColorWithMarks}
+              onChange={e =>
+                onUpdateConfig({
+                  syncTextColorWithMarks: e.target.checked,
+                  ...(e.target.checked ? {} : { textColor: config.marksColor }),
+                })
+              }
+              className="accent-[#632CE5] w-3.5 h-3.5 cursor-pointer"
+            />
+          </label>
+
+          {!config.syncTextColorWithMarks && (
+            <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
+              <span>Cor do Texto</span>
+              <input
+                type="color"
+                value={config.textColor}
+                onChange={e => onUpdateConfig({ textColor: e.target.value })}
+                className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
+              />
+            </label>
+          )}
         </section>
 
         {/* 3D Printing Tips Card */}
