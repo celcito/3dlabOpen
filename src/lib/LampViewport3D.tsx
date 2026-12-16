@@ -206,6 +206,14 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
     leftWall.receiveShadow = true;
     roomGroup.add(leftWall);
 
+    // Ceiling receiver for top-cap svg_cutout projections.
+    // Faces downward (rotation.x = PI) so front-face culling keeps it invisible from above.
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), wallMat);
+    ceiling.position.set(0, 0, 279.75);
+    ceiling.rotation.x = Math.PI;
+    ceiling.receiveShadow = true;
+    roomGroup.add(ceiling);
+
     scene.add(roomGroup);
     roomGroupRef.current = roomGroup;
 
@@ -321,6 +329,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
       floorMesh.geometry.dispose();
       backWall.geometry.dispose();
       leftWall.geometry.dispose();
+      ceiling.geometry.dispose();
       wallMat.dispose();
       floorMat.dispose();
       envTex.dispose();

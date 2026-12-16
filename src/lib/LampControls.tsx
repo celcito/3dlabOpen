@@ -701,6 +701,8 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         minMm={0.15}
                         maxMm={0.4}
                         stepMm={0.05}
+                        stepIn={0.002}
+                        precisionIn={3}
                         unit={config.unit}
                         onChangeMm={val => onUpdateConfig({ baseTolerance: val })}
                       />
