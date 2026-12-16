@@ -1188,53 +1188,59 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="space-y-1.5">
             <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
               <span>Cor Base</span>
               <input
                 type="color"
                 value={config.bodyColor}
                 onChange={e => onUpdateConfig({ bodyColor: e.target.value })}
-                className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
+                className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
               />
             </label>
+
             <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
-              <span>Cor Escala</span>
+              <span>Cor do Texto Igual à Escala</span>
               <input
-                type="color"
-                value={config.marksColor}
-                onChange={e => onUpdateConfig({ marksColor: e.target.value })}
-                className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
+                type="checkbox"
+                checked={config.syncTextColorWithMarks}
+                onChange={e =>
+                  onUpdateConfig({
+                    syncTextColorWithMarks: e.target.checked,
+                    ...(e.target.checked ? {} : { textColor: config.marksColor }),
+                  })
+                }
+                className="accent-[#632CE5] w-3.5 h-3.5 cursor-pointer"
               />
             </label>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <label
+                className={`flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer ${
+                  config.syncTextColorWithMarks ? 'col-span-2' : ''
+                }`}
+              >
+                <span>Cor Escala</span>
+                <input
+                  type="color"
+                  value={config.marksColor}
+                  onChange={e => onUpdateConfig({ marksColor: e.target.value })}
+                  className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                />
+              </label>
+              {!config.syncTextColorWithMarks && (
+                <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
+                  <span>Cor do Texto</span>
+                  <input
+                    type="color"
+                    value={config.textColor}
+                    onChange={e => onUpdateConfig({ textColor: e.target.value })}
+                    className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                  />
+                </label>
+              )}
+            </div>
           </div>
-
-          <label className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
-            <span>Cor do Texto Igual à Escala</span>
-            <input
-              type="checkbox"
-              checked={config.syncTextColorWithMarks}
-              onChange={e =>
-                onUpdateConfig({
-                  syncTextColorWithMarks: e.target.checked,
-                  ...(e.target.checked ? {} : { textColor: config.marksColor }),
-                })
-              }
-              className="accent-[#632CE5] w-3.5 h-3.5 cursor-pointer"
-            />
-          </label>
-
-          {!config.syncTextColorWithMarks && (
-            <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[9px] uppercase font-bold text-zinc-600 cursor-pointer">
-              <span>Cor do Texto</span>
-              <input
-                type="color"
-                value={config.textColor}
-                onChange={e => onUpdateConfig({ textColor: e.target.value })}
-                className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0"
-              />
-            </label>
-          )}
         </section>
 
         {/* 3D Printing Tips Card */}
