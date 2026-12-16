@@ -44,6 +44,7 @@ const PencilTopperCreator = lazy(() => import("./pages/PencilTopperCreator"));
 const KeychainCreator = lazy(() => import("./pages/KeychainCreator"));
 const FlexiNameKeychain = lazy(() => import("./pages/FlexiNameKeychain"));
 const DraftingCreator = lazy(() => import("./pages/DraftingCreator"));
+const InterlockCreator = lazy(() => import("./pages/InterlockCreator"));
 const PenHolderCreator = lazy(() => import("./pages/PenHolderCreator"));
 const EstojoBorrachaCreator = lazy(() => import("./pages/EstojoBorrachaCreator"));
 const ThermoformCreator = lazy(() => import("./pages/ThermoformCreator"));
@@ -67,6 +68,7 @@ const NAV_ITEMS = [
   { to: "/chaveiro", icon: KeyRound, label: "Chaveiro com Nome", description: "Nome em relevo + argola" },
   { to: "/chaveiro-flexi", icon: Waves, label: "Chaveiro Flexi", description: "Nome articulado, letra a letra" },
   { to: "/reguas", icon: Ruler, label: "Réguas & Esquadros", description: "Réguas, transferidores e esquadros 3D" },
+  { to: "/letra-nome-intertravado", icon: Type, label: "Letra com Nome Intertravado", description: "Inicial 3D com nome encaixado, 2 cores" },
   { to: "/porta-canetas", icon: PenLine, label: "Porta Canetas", description: "Silhueta do nome extrudada + aro colorido" },
   { to: "/estojo-borracha", icon: NotebookPen, label: "Estojo Borracha", description: "Porta de enrolar print-in-place, 4 peças" },
   { to: "/termoformados", icon: Shapes, label: "Kit Termoformado", description: "Molde + prensa + folha a partir de SVG" },
@@ -246,6 +248,7 @@ export default function App() {
           <Route path="/chaveiro" element={<KeychainCreator />} />
           <Route path="/chaveiro-flexi" element={<FlexiNameKeychain />} />
           <Route path="/reguas" element={<DraftingCreator />} />
+          <Route path="/letra-nome-intertravado" element={<InterlockCreator />} />
           <Route path="/porta-canetas" element={<PenHolderCreator />} />
           <Route path="/estojo-borracha" element={<EstojoBorrachaCreator />} />
           <Route path="/termoformados" element={<ThermoformCreator />} />
