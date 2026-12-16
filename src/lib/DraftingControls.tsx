@@ -208,7 +208,7 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
   const selectedStencil = config.stencils.find(s => s.id === selectedStencilId) || null;
 
   return (
-    <aside className="w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-t md:border-t-0 md:border-l border-[var(--surface-container-high)] flex flex-col shrink-0 overflow-hidden select-none">
+    <aside className="order-2 w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-t md:border-t-0 md:border-l border-[var(--surface-container-high)] flex flex-col shrink-0 overflow-hidden select-none">
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide">
         <header>
