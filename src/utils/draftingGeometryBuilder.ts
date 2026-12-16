@@ -96,6 +96,89 @@ function boxesOverlap(
 }
 
 /**
+ * Normalizes a closed contour: removes duplicate consecutive points and keeps CCW winding.
+ */
+function normalizeContour(points: THREE.Vector2[]): THREE.Vector2[] {
+  const pts: THREE.Vector2[] = [];
+  for (const p of points) {
+    const last = pts[pts.length - 1];
+    if (!last || last.distanceToSquared(p) > 1e-8) pts.push(p.clone());
+  }
+  if (pts.length > 1 && pts[0].distanceToSquared(pts[pts.length - 1]) < 1e-8) {
+    pts.pop();
+  }
+  if (shapeSignedArea(pts) < 0) pts.reverse();
+  return pts;
+}
+
+/**
+ * Moves each vertex of a CCW contour inward by dist.
+ */
+function insetContour(pts: THREE.Vector2[], dist: number): THREE.Vector2[] {
+  const n = pts.length;
+  const out: THREE.Vector2[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+    const e1 = new THREE.Vector2().subVectors(curr, prev);
+    const e2 = new THREE.Vector2().subVectors(next, curr);
+    if (e1.lengthSq() < 1e-10 || e2.lengthSq() < 1e-10) {
+      out.push(curr.clone());
+      continue;
+    }
+    e1.normalize();
+    e2.normalize();
+    const n1 = new THREE.Vector2(-e1.y, e1.x);
+    const n2 = new THREE.Vector2(-e2.y, e2.x);
+    const denom = 1 + n1.dot(n2);
+    if (denom < 1e-4) {
+      out.push(curr.clone().addScaledVector(n1, dist));
+      continue;
+    }
+    out.push(
+      new THREE.Vector2(curr.x + ((n1.x + n2.x) / denom) * dist, curr.y + ((n1.y + n2.y) / denom) * dist)
+    );
+  }
+  return out;
+}
+
+/**
+ * Builds the chamfer strip between the full outer contour and the inset contour.
+ */
+function buildOuterBevelStrip(
+  fullPts: THREE.Vector2[],
+  insetPts: THREE.Vector2[],
+  zFull: number,
+  zInset: number,
+  isTop: boolean
+): THREE.BufferGeometry {
+  const n = fullPts.length;
+  const positions: number[] = [];
+  const pushTri = (a: THREE.Vector2, za: number, b: THREE.Vector2, zb: number, c: THREE.Vector2, zc: number) => {
+    positions.push(a.x, a.y, za, b.x, b.y, zb, c.x, c.y, zc);
+  };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const A = fullPts[i];
+    const B = fullPts[j];
+    const C = insetPts[j];
+    const D = insetPts[i];
+    if (isTop) {
+      pushTri(A, zFull, D, zInset, C, zInset);
+      pushTri(A, zFull, C, zInset, B, zFull);
+    } else {
+      pushTri(A, zFull, B, zFull, C, zInset);
+      pushTri(A, zFull, C, zInset, D, zInset);
+    }
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
  * Builds a two-layer manifold body geometry when engraved marks or recessed text are active.
  * Lower slab (0 -> thickness - depth) is solid; upper slab (thickness - depth -> thickness)
  * punches the engraved ticks/text as holes while keeping letter/number islands intact.
@@ -109,69 +192,125 @@ function buildEngravedBodyGeometry(
 ): THREE.BufferGeometry {
   const safeDepth = Math.min(depth, Math.max(0.3, thickness - 0.6));
   const lowerDepth = Math.max(0.6, thickness - safeDepth);
+  const bevelThickness = bevelEdge ? 0.18 : 0;
+  const bevelSize = bevelEdge ? 0.12 : 0;
 
-  const lowerGeom = new THREE.ExtrudeGeometry(baseShape, {
-    depth: lowerDepth,
-    bevelEnabled: false,
-    curveSegments: 24,
-  });
-  lowerGeom.computeBoundingBox();
-  if (lowerGeom.boundingBox && lowerGeom.boundingBox.min.z !== 0) {
-    lowerGeom.translate(0, 0, -lowerGeom.boundingBox.min.z);
+  if (!bevelEdge) {
+    const lowerGeom = new THREE.ExtrudeGeometry(baseShape, {
+      depth: lowerDepth,
+      bevelEnabled: false,
+      curveSegments: 24,
+    });
+    const topShape = new THREE.Shape(baseShape.getPoints(24));
+    const existingHoleBoxes: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
+    for (const h of baseShape.holes) {
+      const hPts = h.getPoints(16);
+      topShape.holes.push(new THREE.Path(hPts));
+      existingHoleBoxes.push(getPathBBox(hPts));
+    }
+    const islandShapes: THREE.Shape[] = [];
+    const addedRecessedBoxes: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
+    for (const rs of recessedShapes) {
+      const pts = rs.getPoints(8);
+      if (pts.length < 3) continue;
+      const box = getPathBBox(pts);
+      if (existingHoleBoxes.some(hb => boxesOverlap(box, hb, 0.2))) continue;
+      if (addedRecessedBoxes.some(ab => boxesOverlap(box, ab, 0.05))) continue;
+      const holePts = [...pts];
+      if (shapeSignedArea(holePts) > 0) holePts.reverse();
+      topShape.holes.push(new THREE.Path(holePts));
+      addedRecessedBoxes.push(box);
+      if (rs.holes && rs.holes.length > 0) {
+        for (const inner of rs.holes) {
+          const iPts = inner.getPoints(8);
+          if (iPts.length < 3) continue;
+          if (shapeSignedArea(iPts) < 0) iPts.reverse();
+          islandShapes.push(new THREE.Shape(iPts));
+        }
+      }
+    }
+    const upperGeom = new THREE.ExtrudeGeometry([topShape, ...islandShapes], {
+      depth: safeDepth,
+      bevelEnabled: false,
+      curveSegments: 16,
+    });
+    upperGeom.translate(0, 0, lowerDepth);
+    return safeMergeGeometries([lowerGeom, upperGeom]);
   }
-  lowerGeom.computeBoundingBox();
-  const lowerTopZ = lowerGeom.boundingBox ? lowerGeom.boundingBox.max.z : lowerDepth;
 
-  // Clone base shape for the upper grooved layer
-  const topShape = new THREE.Shape(baseShape.getPoints(24));
+  const outerPts = normalizeContour(baseShape.getPoints(24));
+  const insetOuterPts = insetContour(outerPts, bevelSize);
+
+  // Lower layer: real cutouts (hanging hole, stencils, edge holes) go through both the slab and the bottom cap
+  const lowerCapShape = new THREE.Shape(insetOuterPts);
+  const lowerMainShape = new THREE.Shape(outerPts);
   const existingHoleBoxes: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
   for (const h of baseShape.holes) {
-    const hPts = h.getPoints(16);
-    topShape.holes.push(new THREE.Path(hPts));
+    const hPts = normalizeContour(h.getPoints(16));
+    hPts.reverse();
     existingHoleBoxes.push(getPathBBox(hPts));
+    lowerCapShape.holes.push(new THREE.Path(hPts));
+    lowerMainShape.holes.push(new THREE.Path(hPts));
   }
 
+  // Upper layer: recessed ticks/text as holes, keeping islands intact
+  const topShapeFull = new THREE.Shape(outerPts);
+  const topShapeInset = new THREE.Shape(insetOuterPts);
   const islandShapes: THREE.Shape[] = [];
   const addedRecessedBoxes: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
-
   for (const rs of recessedShapes) {
     const pts = rs.getPoints(8);
     if (pts.length < 3) continue;
     const box = getPathBBox(pts);
-
-    // Skip if overlapping existing cutout holes (stencils/hanging hole) or already added recessed shapes
     if (existingHoleBoxes.some(hb => boxesOverlap(box, hb, 0.2))) continue;
     if (addedRecessedBoxes.some(ab => boxesOverlap(box, ab, 0.05))) continue;
-
-    // Ensure clockwise hole winding
-    const holePts = [...pts];
-    if (shapeSignedArea(holePts) > 0) {
-      holePts.reverse();
-    }
-    topShape.holes.push(new THREE.Path(holePts));
+    const holePts = normalizeContour(pts);
+    holePts.reverse();
+    topShapeFull.holes.push(new THREE.Path(holePts));
+    topShapeInset.holes.push(new THREE.Path(holePts));
     addedRecessedBoxes.push(box);
-
-    // Preserve internal islands (e.g. inside '0', '4', '6', '8', '9', 'A', 'O', 'B')
     if (rs.holes && rs.holes.length > 0) {
       for (const inner of rs.holes) {
         const iPts = inner.getPoints(8);
         if (iPts.length < 3) continue;
-        if (shapeSignedArea(iPts) < 0) {
-          iPts.reverse();
-        }
+        if (shapeSignedArea(iPts) < 0) iPts.reverse();
         islandShapes.push(new THREE.Shape(iPts));
       }
     }
   }
 
-  const upperGeom = new THREE.ExtrudeGeometry([topShape, ...islandShapes], {
-    depth: safeDepth,
+  // Lower slab body (bottom cap bevel handled separately)
+  const lowerMainGeom = new THREE.ExtrudeGeometry(lowerMainShape, {
+    depth: Math.max(0.01, lowerDepth - bevelThickness),
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  lowerMainGeom.translate(0, 0, bevelThickness);
+  const lowerCapGeom = new THREE.ExtrudeGeometry(lowerCapShape, {
+    depth: bevelThickness,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+
+  // Upper slab body with grooved top surface (no bevel on the recessed holes)
+  const upperMainGeom = new THREE.ExtrudeGeometry([topShapeFull, ...islandShapes], {
+    depth: Math.max(0.01, thickness - bevelThickness - lowerDepth),
     bevelEnabled: false,
     curveSegments: 16,
   });
-  upperGeom.translate(0, 0, lowerTopZ);
+  upperMainGeom.translate(0, 0, lowerDepth);
+  const upperCapGeom = new THREE.ExtrudeGeometry([topShapeInset, ...islandShapes], {
+    depth: bevelThickness,
+    bevelEnabled: false,
+    curveSegments: 16,
+  });
+  upperCapGeom.translate(0, 0, thickness - bevelThickness);
 
-  return safeMergeGeometries([lowerGeom, upperGeom]);
+  // Chamfer strips only on the outer contour
+  const bottomStrip = buildOuterBevelStrip(outerPts, insetOuterPts, bevelThickness, 0, false);
+  const topStrip = buildOuterBevelStrip(outerPts, insetOuterPts, thickness - bevelThickness, thickness, true);
+
+  return safeMergeGeometries([lowerMainGeom, lowerCapGeom, upperMainGeom, upperCapGeom, bottomStrip, topStrip]);
 }
 
 /**

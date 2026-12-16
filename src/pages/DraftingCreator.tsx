@@ -70,6 +70,8 @@ const DEFAULT_CONFIG: DraftingToolConfig = {
 export default function DraftingCreator() {
   const [config, setConfig] = useState<DraftingToolConfig>(DEFAULT_CONFIG);
   const [modelData, setModelData] = useState<GeneratedDraftingData | null>(null);
+  // Config usada para gerar o modelData atual (para bloquear exportações desatualizadas)
+  const [modelConfig, setModelConfig] = useState<DraftingToolConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const generationRef = useRef(0);
@@ -98,6 +100,7 @@ export default function DraftingCreator() {
         const generated = buildDraftingGeometries(config, font);
         if (!isMounted || generation !== generationRef.current) return;
         setModelData(generated);
+        setModelConfig(config);
       } catch (err) {
         console.error('Erro ao gerar instrumento 3D:', err);
       } finally {
@@ -111,9 +114,12 @@ export default function DraftingCreator() {
     };
   }, [config]);
 
+  // O modelData só é válido se foi gerado com a config atual
+  const canExport = !!modelData && modelConfig === config;
+
   // Export Drafting 3MF
   const handleExport3mf = useCallback(async () => {
-    if (!modelData || isExporting) return;
+    if (!modelData || !canExport || isExporting) return;
     setIsExporting(true);
     try {
       const blob = await generateDrafting3mfBlob(config, modelData);
@@ -129,11 +135,11 @@ export default function DraftingCreator() {
     } finally {
       setIsExporting(false);
     }
-  }, [config, modelData, isExporting]);
+  }, [config, modelData, canExport, isExporting]);
 
   // Export Drafting STL
   const handleExportStl = useCallback(() => {
-    if (!modelData || isExporting) return;
+    if (!modelData || !canExport || isExporting) return;
     try {
       const blob = exportBinaryStl(modelData.combinedGeometry);
       const baseName =
@@ -146,7 +152,7 @@ export default function DraftingCreator() {
     } catch (err) {
       alert('Erro ao exportar STL: ' + (err as Error).message);
     }
-  }, [config, modelData, isExporting]);
+  }, [config, modelData, canExport, isExporting]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-neutral-950">
@@ -155,6 +161,7 @@ export default function DraftingCreator() {
           config={config}
           modelData={modelData}
           isExporting={isExporting}
+          canExport={canExport}
           onUpdateConfig={handleUpdateConfig}
           onExport3mf={handleExport3mf}
           onExportStl={handleExportStl}

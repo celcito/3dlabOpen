@@ -36,6 +36,7 @@ interface DraftingControlsProps {
   config: DraftingToolConfig;
   modelData: GeneratedDraftingData | null;
   isExporting: boolean;
+  canExport?: boolean;
   onUpdateConfig: (partial: Partial<DraftingToolConfig>) => void;
   onExport3mf: () => void;
   onExportStl: () => void;
@@ -84,6 +85,7 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
   config,
   modelData,
   isExporting,
+  canExport = true,
   onUpdateConfig,
   onExport3mf,
   onExportStl,
@@ -1349,7 +1351,7 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={isExporting || !modelData}
+            disabled={isExporting || !modelData || !canExport}
             onClick={onExport3mf}
             className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-neutral-950 font-black text-xs transition-all shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5 cursor-pointer"
           >
@@ -1358,7 +1360,7 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
           </button>
           <button
             type="button"
-            disabled={isExporting || !modelData}
+            disabled={isExporting || !modelData || !canExport}
             onClick={onExportStl}
             className="py-2.5 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-neutral-200 font-bold text-xs transition-all border border-neutral-700 flex items-center justify-center gap-1.5 cursor-pointer"
           >
