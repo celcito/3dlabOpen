@@ -121,7 +121,7 @@ export default function InterlockCreator() {
           if (config.invertPeiPlate2) {
             transform.makeRotationX(Math.PI);
             transform.premultiply(
-              new THREE.Matrix4().makeTranslation(0, 0, config.nameThickness)
+              new THREE.Matrix4().makeTranslation(0, 0, -config.nameThickness)
             );
           }
           blob = exportBinaryStl(modelData.nameGeometry, transform);
