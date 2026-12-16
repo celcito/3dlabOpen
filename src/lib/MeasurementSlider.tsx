@@ -10,8 +10,6 @@ interface MeasurementSliderProps {
   stepMm: number;
   stepIn?: number;
   unit: MeasurementUnit;
-  accentColor?: string; // e.g. 'accent-sky-500'
-  textColor?: string; // e.g. 'text-sky-400'
   precisionIn?: number;
   precisionMm?: number;
   helperText?: string;
@@ -27,8 +25,6 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
   stepMm,
   stepIn = 0.05,
   unit,
-  accentColor = 'accent-sky-500',
-  textColor = 'text-sky-400',
   precisionIn = 2,
   precisionMm = 1,
   helperText,
@@ -73,16 +69,16 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-[11px]">
-        <label htmlFor={id} className="font-medium text-neutral-400">
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={id} className="text-[9px] uppercase font-bold text-zinc-600">
           {label}
         </label>
         <div className="flex items-center gap-1.5">
-          <span className={`font-mono ${textColor} font-semibold text-xs`}>
+          <span className="font-mono text-[#632CE5] font-bold text-[11px]">
             {formatMeasurement(valueMm, unit, isInch ? precisionIn : precisionMm)}
           </span>
           {isInch && (
-            <span className="text-[10px] text-neutral-500 font-mono">
+            <span className="text-[10px] text-zinc-500 font-mono">
               ({valueMm} mm)
             </span>
           )}
@@ -98,7 +94,7 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
           step={displayStep}
           value={displayVal}
           onChange={handleSliderChange}
-          className={`flex-1 ${accentColor} h-1.5 bg-neutral-800 rounded-lg cursor-pointer`}
+          className="flex-1 accent-[#632CE5] h-1.5 bg-[var(--workbench-viewport)] rounded-lg appearance-none cursor-pointer"
         />
         <div className="relative w-16 shrink-0">
           <input
@@ -108,13 +104,13 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
             step={displayStep}
             value={displayVal}
             onChange={handleNumberChange}
-            className="w-full text-right font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-neutral-200 focus:border-sky-500 focus:outline-hidden"
+            className="w-full text-right font-mono text-[10px] font-bold px-2 py-1 rounded bg-white border border-[var(--surface-container-high)] text-[#632CE5] focus:outline-none focus:border-[#632CE5] transition-colors"
           />
         </div>
       </div>
 
       {helperText && (
-        <p className="text-[10px] text-neutral-400 leading-tight">{helperText}</p>
+        <p className="text-[10px] text-[var(--on-surface-variant)] leading-tight">{helperText}</p>
       )}
     </div>
   );

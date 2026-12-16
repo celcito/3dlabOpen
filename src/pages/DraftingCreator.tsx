@@ -155,8 +155,16 @@ export default function DraftingCreator() {
   }, [config, modelData, canExport, isExporting]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-neutral-950">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--workbench-page)]">
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+        <main className="flex-1 min-w-0 h-full relative order-1">
+          <DraftingViewport3D
+            config={config}
+            modelData={modelData}
+            isLoading={isLoading}
+            onUpdateConfig={handleUpdateConfig}
+          />
+        </main>
         <DraftingControls
           config={config}
           modelData={modelData}
@@ -166,14 +174,6 @@ export default function DraftingCreator() {
           onExport3mf={handleExport3mf}
           onExportStl={handleExportStl}
         />
-        <main className="flex-1 h-full relative">
-          <DraftingViewport3D
-            config={config}
-            modelData={modelData}
-            isLoading={isLoading}
-            onUpdateConfig={handleUpdateConfig}
-          />
-        </main>
       </div>
       <MaterialEstimatorFooter draftingData={modelData} />
     </div>

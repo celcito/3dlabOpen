@@ -2,13 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Scale,
   Settings2,
-  ChevronUp,
-  ChevronDown,
   Box,
-  Layers,
-  Sparkles,
-  RotateCcw,
-  Check,
   Coins,
 } from 'lucide-react';
 import { GeneratedDraftingData } from '../types/drafting';
@@ -80,10 +74,10 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
     return p ? p.name : 'Personalizado';
   }, [selectedPresetId]);
 
-  const modeAccentClass = 'text-emerald-400';
+  const modeAccentClass = 'text-[#632CE5]';
 
   return (
-    <footer className="relative border-t border-neutral-800/80 bg-neutral-950/95 px-3 sm:px-4 py-2 flex items-center justify-between z-20 shrink-0 select-none text-xs">
+    <footer className="relative border-t border-[var(--surface-container-high)] bg-[var(--workbench-panel)] px-3 sm:px-4 py-2 flex items-center justify-between z-20 shrink-0 select-none text-xs">
       {/* Left side: Geometry mode tag and volume */}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className={`flex items-center gap-1.5 text-[11px] font-bold ${modeAccentClass}`}>
@@ -91,17 +85,17 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
           <span className="hidden xs:inline">Réguas & Stencil</span>
         </div>
 
-        <span className="text-neutral-700 hidden xs:inline">·</span>
+        <span className="text-zinc-300 hidden xs:inline">·</span>
 
-        <div className="flex items-center gap-2 text-neutral-400 text-[11px]">
+        <div className="flex items-center gap-2 text-[var(--on-surface-variant)] text-[11px]">
           <span className="hidden sm:inline">Volume Sólido:</span>
-          <span className="font-mono tabular-nums font-bold text-neutral-200">
+          <span className="font-mono tabular-nums font-bold text-[var(--workbench-text)]">
             {estimation.solidVolumeCm3.toFixed(1)} cm³
           </span>
-          <span className="text-neutral-600 hidden md:inline">·</span>
-          <span className="hidden md:inline text-neutral-500">
+          <span className="text-zinc-300 hidden md:inline">·</span>
+          <span className="hidden md:inline text-zinc-500">
             Fatiado ({infillPercent}%):{' '}
-            <strong className="text-neutral-300 font-mono tabular-nums">
+            <strong className="text-[var(--workbench-text)] font-mono tabular-nums">
               {estimation.effectiveVolumeCm3.toFixed(1)} cm³
             </strong>
           </span>
@@ -111,22 +105,22 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
       {/* Right side: Weight counter and configurable density controls */}
       <div className="flex items-center gap-2 sm:gap-3" ref={popoverRef}>
         {/* Filament Length (meters) */}
-        <div className="hidden lg:flex items-center gap-1 text-[11px] text-neutral-400 font-mono tabular-nums">
-          <span className="text-neutral-500">Filamento 1.75mm:</span>
-          <span className="text-neutral-200 font-bold">~{estimation.lengthMeters} m</span>
+        <div className="hidden lg:flex items-center gap-1 text-[11px] text-[var(--on-surface-variant)] font-mono tabular-nums">
+          <span className="text-zinc-500">Filamento 1.75mm:</span>
+          <span className="text-[var(--workbench-text)] font-bold">~{estimation.lengthMeters} m</span>
         </div>
 
         {/* Cost estimate badge */}
-        <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-[10px] font-mono tabular-nums text-neutral-300">
-          <Coins className="w-3 h-3 text-emerald-400" />
+        <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] text-[10px] font-mono tabular-nums text-[var(--workbench-text)]">
+          <Coins className="w-3 h-3 text-[#632CE5]" />
           <span>R$ {estimatedCostBrl}</span>
         </div>
 
         {/* Main Weight Counter Badge */}
-        <div className="flex items-center gap-1.5 bg-neutral-900 border border-neutral-800 px-2.5 py-1 rounded-lg shadow-inner">
+        <div className="flex items-center gap-1.5 bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] px-2.5 py-1 rounded-lg">
           <Scale className={`w-3.5 h-3.5 ${modeAccentClass}`} />
           <div className="flex items-baseline gap-1">
-            <span className="text-[10px] uppercase font-bold text-neutral-400">Consumo:</span>
+            <span className="text-[10px] uppercase font-bold text-zinc-600">Consumo:</span>
             <span
               className={`font-mono tabular-nums text-sm font-extrabold tracking-tight ${modeAccentClass}`}
             >
@@ -140,37 +134,37 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
           <button
             type="button"
             onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-            className={`px-2 py-1 rounded-lg border text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer ${
+            className={`px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors flex items-center gap-1 cursor-pointer ${
               isSettingsOpen
-                ? 'bg-neutral-800 border-neutral-700 text-neutral-100 shadow-sm'
-                : 'bg-neutral-900/90 border-neutral-800 text-neutral-300 hover:text-neutral-100 hover:bg-neutral-850'
+                ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5]'
+                : 'bg-white border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/50 hover:text-[#632CE5]'
             }`}
             title="Configurar densidade média de filamento e preenchimento"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+            <span className="w-2 h-2 rounded-full bg-[#632CE5] inline-block"></span>
             <span className="font-bold">{activePresetName}</span>
-            <span className="font-mono text-[10px] text-neutral-400 hidden xs:inline">
+            <span className="font-mono text-[10px] text-zinc-500 hidden xs:inline">
               ({activeDensity.toFixed(2)} g/cm³)
             </span>
-            <Settings2 className="w-3 h-3 text-neutral-400 ml-0.5" />
+            <Settings2 className="w-3 h-3 text-zinc-500 ml-0.5" />
           </button>
 
           {/* Density & Infill Config Popover */}
           {isSettingsOpen && (
-            <div className="absolute bottom-full right-0 mb-2 w-72 sm:w-80 p-3.5 bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl z-50 space-y-3 animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-                <span className="font-bold text-xs text-neutral-100 flex items-center gap-1.5">
-                  <Settings2 className="w-3.5 h-3.5 text-sky-400" />
+            <div className="absolute bottom-full right-0 mb-2 w-72 sm:w-80 p-3.5 bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] rounded-2xl shadow-2xl z-50 space-y-3 animate-in fade-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between border-b border-[var(--surface-container-high)] pb-2">
+                <span className="font-bold text-xs text-[var(--workbench-text)] flex items-center gap-1.5">
+                  <Settings2 className="w-3.5 h-3.5 text-[#632CE5]" />
                   Configurar Consumo de Filamento
                 </span>
-                <span className="text-[10px] font-mono text-neutral-400">
+                <span className="text-[10px] font-mono text-zinc-500">
                   {estimation.weightGrams}g estimado
                 </span>
               </div>
 
               {/* 1. Filament Presets */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-neutral-400 block">
+                <span className="text-[9px] uppercase font-bold text-zinc-600 block">
                   Material & Densidade Média (g/cm³)
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -186,14 +180,14 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
                             setCustomDensity(preset.density);
                           }
                         }}
-                        className={`p-1.5 rounded-lg border text-left transition-all flex items-center justify-between cursor-pointer ${
+                        className={`p-1.5 rounded-lg border text-left transition-colors flex items-center justify-between cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-500/10 border-sky-500 text-sky-300 font-bold'
-                            : 'bg-neutral-950 border-neutral-800 text-neutral-300 hover:border-neutral-700'
+                            ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5] font-bold'
+                            : 'bg-white border-[var(--workbench-line)] text-[var(--on-surface-variant)] hover:border-[#632CE5]/40'
                         }`}
                       >
                         <span className="text-[11px]">{preset.name}</span>
-                        <span className="font-mono text-[10px] text-neutral-400">
+                        <span className="font-mono text-[10px] text-zinc-500">
                           {preset.id === 'custom' ? customDensity.toFixed(2) : preset.density}
                         </span>
                       </button>
@@ -203,10 +197,10 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
               </div>
 
               {/* Custom Density Direct Input */}
-              <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-950 border border-neutral-800">
+              <div className="flex items-center justify-between p-2 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)]">
                 <label
                   htmlFor="filament-density-input"
-                  className="text-[11px] text-neutral-300 font-medium"
+                  className="text-[11px] text-[var(--on-surface-variant)] font-medium"
                 >
                   Densidade Personalizada:
                 </label>
@@ -225,17 +219,17 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
                         setSelectedPresetId('custom');
                       }
                     }}
-                    className="w-16 px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-neutral-100 font-mono text-right text-xs focus:outline-none focus:border-sky-500"
+                    className="w-16 px-1.5 py-0.5 rounded bg-white border border-[var(--surface-container-high)] text-[#632CE5] font-mono font-bold text-right text-xs focus:outline-none focus:border-[#632CE5]"
                   />
-                  <span className="text-[10px] text-neutral-500 font-mono">g/cm³</span>
+                  <span className="text-[10px] text-zinc-500 font-mono">g/cm³</span>
                 </div>
               </div>
 
               {/* 2. Infill Percentage Slider */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-neutral-300 font-medium">Preenchimento (Infill):</span>
-                  <span className="font-mono font-bold text-sky-400">{infillPercent}%</span>
+                  <span className="text-[var(--on-surface-variant)] font-medium">Preenchimento (Infill):</span>
+                  <span className="font-mono font-bold text-[#632CE5]">{infillPercent}%</span>
                 </div>
                 <input
                   type="range"
@@ -244,9 +238,9 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
                   step={5}
                   value={infillPercent}
                   onChange={e => setInfillPercent(Number(e.target.value))}
-                  className="w-full accent-sky-500 h-1.5 bg-neutral-800 rounded-lg cursor-pointer"
+                  className="w-full accent-[#632CE5] h-1.5 bg-[var(--workbench-viewport)] rounded-lg appearance-none cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] font-mono text-neutral-500">
+                <div className="flex justify-between text-[9px] font-mono text-zinc-500">
                   <span>10% (Rápido)</span>
                   <span>20% (Padrão)</span>
                   <span>100% (Sólido)</span>
@@ -254,10 +248,10 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
               </div>
 
               {/* 3. Spool Price (R$/kg) for Unit Cost */}
-              <div className="flex items-center justify-between pt-1 border-t border-neutral-800 text-[11px]">
-                <span className="text-neutral-400">Preço do Carretel (1kg):</span>
+              <div className="flex items-center justify-between pt-1 border-t border-[var(--surface-container-high)] text-[11px]">
+                <span className="text-[var(--on-surface-variant)]">Preço do Carretel (1kg):</span>
                 <div className="flex items-center gap-1">
-                  <span className="text-neutral-500 font-mono text-xs">R$</span>
+                  <span className="text-zinc-500 font-mono text-xs">R$</span>
                   <input
                     type="number"
                     min={40}
@@ -265,15 +259,15 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
                     step={5}
                     value={spoolPriceBrl}
                     onChange={e => setSpoolPriceBrl(Math.max(1, Number(e.target.value)))}
-                    className="w-14 px-1.5 py-0.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-100 font-mono text-right text-xs focus:outline-none focus:border-sky-500"
+                    className="w-14 px-1.5 py-0.5 rounded bg-white border border-[var(--surface-container-high)] text-[#632CE5] font-mono font-bold text-right text-xs focus:outline-none focus:border-[#632CE5]"
                   />
                 </div>
               </div>
 
               {/* Summary Pill in Popover */}
-              <div className="p-2 rounded-lg bg-neutral-950/80 border border-neutral-800 flex items-center justify-between text-[10px]">
-                <span className="text-neutral-400">Custo estimado da peça:</span>
-                <span className="font-mono text-emerald-400 font-bold text-xs">
+              <div className="p-2 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] flex items-center justify-between text-[10px]">
+                <span className="text-[var(--on-surface-variant)]">Custo estimado da peça:</span>
+                <span className="font-mono text-[#632CE5] font-bold text-xs">
                   R$ {estimatedCostBrl}
                 </span>
               </div>

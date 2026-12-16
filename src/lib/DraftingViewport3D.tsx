@@ -67,7 +67,7 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
     })();
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0a0b10');
+    scene.background = new THREE.Color(0xf3f4ee);
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 1, 2500);
@@ -125,7 +125,7 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
     scene.add(rimLight);
 
     // Bed Grid (240x240mm standard print bed reference)
-    const gridHelper = new THREE.GridHelper(240, 24, 0x10b981, 0x1e293b);
+    const gridHelper = new THREE.GridHelper(240, 24, 0x94a3b8, 0xd1d5db);
     gridHelper.rotation.x = Math.PI / 2;
     gridHelper.position.z = -0.08;
     scene.add(gridHelper);
@@ -310,32 +310,32 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
       : 'Esquadro 30°/60°';
 
   return (
-    <div className="relative flex-1 h-full bg-neutral-950 overflow-hidden select-none">
+    <div className="relative flex-1 h-full bg-[var(--workbench-viewport)] overflow-hidden select-none">
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
       {/* Top Left: Dimensions & Unit Toggle */}
       <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-        <div className="bg-neutral-900/95 border border-neutral-800 rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-3">
-          <span className="text-[11px] font-semibold text-emerald-400 whitespace-nowrap">
+        <div className="bg-[var(--workbench-panel)]/95 backdrop-blur-md border border-[var(--surface-container-high)] rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-3">
+          <span className="text-[11px] font-bold text-[#632CE5] whitespace-nowrap">
             {toolLabel}
           </span>
 
           {modelData && (
-            <span className="font-mono tabular-nums text-xs font-bold text-neutral-200 whitespace-nowrap">
+            <span className="font-mono tabular-nums text-xs font-bold text-[var(--workbench-text)] whitespace-nowrap">
               X {formatMeasurement(modelData.dimensions.x, config.unit)} · Y{' '}
               {formatMeasurement(modelData.dimensions.y, config.unit)} · Z{' '}
               {formatMeasurement(modelData.dimensions.z, config.unit)}
             </span>
           )}
 
-          <div className="flex items-center bg-neutral-950 rounded-lg p-0.5 border border-neutral-800 ml-1">
+          <div className="flex items-center bg-[var(--surface-container-high)]/60 rounded-lg p-0.5 ml-1">
             <button
               type="button"
               onClick={() => onUpdateConfig({ unit: 'mm' })}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'mm'
-                  ? 'bg-emerald-500 text-neutral-950 font-bold shadow-sm'
-                  : 'text-neutral-400 hover:text-neutral-200'
+                  ? 'bg-[#632CE5] text-white font-bold shadow-sm'
+                  : 'text-zinc-500 hover:text-[var(--workbench-text)]'
               }`}
             >
               mm
@@ -345,8 +345,8 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
               onClick={() => onUpdateConfig({ unit: 'in' })}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'in'
-                  ? 'bg-emerald-500 text-neutral-950 font-bold shadow-sm'
-                  : 'text-neutral-400 hover:text-neutral-200'
+                  ? 'bg-[#632CE5] text-white font-bold shadow-sm'
+                  : 'text-zinc-500 hover:text-[var(--workbench-text)]'
               }`}
             >
               pol
@@ -355,29 +355,29 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
         </div>
 
         {modelData && (
-          <div className="hidden lg:flex items-center gap-3 bg-neutral-900/90 border border-neutral-800 rounded-xl px-3 py-1.5 text-[11px] text-neutral-400 font-mono tabular-nums">
+          <div className="hidden lg:flex items-center gap-3 bg-[var(--workbench-panel)]/90 backdrop-blur-md border border-[var(--surface-container-high)] rounded-xl px-3 py-1.5 text-[11px] text-[var(--on-surface-variant)] font-mono tabular-nums">
             <span className="flex items-center gap-1">
-              <Weight className="w-3.5 h-3.5 text-neutral-500" />
-              <strong className="text-neutral-200">{modelData.dimensions.estimatedWeightGrams}g</strong>
+              <Weight className="w-3.5 h-3.5 text-zinc-400" />
+              <strong className="text-[var(--workbench-text)]">{modelData.dimensions.estimatedWeightGrams}g</strong>
             </span>
             <span className="flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-neutral-500" />
-              <strong className="text-neutral-200">~{modelData.dimensions.estimatedPrintTimeMinutes} min</strong>
+              <Clock className="w-3.5 h-3.5 text-zinc-400" />
+              <strong className="text-[var(--workbench-text)]">~{modelData.dimensions.estimatedPrintTimeMinutes} min</strong>
             </span>
           </div>
         )}
       </div>
 
       {/* Top Right: Viewport Controls */}
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-neutral-900/95 border border-neutral-800 rounded-xl p-1 shadow-xl">
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-[var(--workbench-panel)]/95 backdrop-blur-md border border-[var(--surface-container-high)] rounded-xl p-1 shadow-xl">
         <button
           type="button"
           onClick={toggleTopView}
           title="Alternar Vista Superior (2D) para conferir escala e stencils"
           className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
             topView
-              ? 'bg-emerald-500 text-neutral-950'
-              : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+              ? 'bg-[#632CE5] text-white'
+              : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]'
           }`}
         >
           <Eye className="w-3.5 h-3.5" />
@@ -389,8 +389,8 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
           title="Modo Wireframe"
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             wireframe
-              ? 'bg-emerald-500 text-neutral-950 font-bold'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+              ? 'bg-[#632CE5] text-white font-bold'
+              : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]'
           }`}
         >
           <Box className="w-4 h-4" />
@@ -401,8 +401,8 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
           title="Auto Rotação 360°"
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             autoRotate
-              ? 'bg-emerald-500 text-neutral-950 font-bold'
-              : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+              ? 'bg-[#632CE5] text-white font-bold'
+              : 'text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]'
           }`}
         >
           <RotateCcw className="w-4 h-4" />
@@ -413,18 +413,18 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
           title="Grade da Mesa de Impressão (240x240mm)"
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             showGrid
-              ? 'bg-neutral-800 text-neutral-200'
-              : 'text-neutral-500 hover:text-white hover:bg-neutral-800'
+              ? 'bg-[#632CE5]/10 text-[#632CE5]'
+              : 'text-zinc-500 hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]'
           }`}
         >
           <Grid className="w-4 h-4" />
         </button>
-        <div className="w-[1px] h-4 bg-neutral-800 mx-0.5" />
+        <div className="w-[1px] h-4 bg-[var(--surface-container-high)] mx-0.5" />
         <button
           type="button"
           onClick={setPerspectiveView}
           title="Resetar Câmera 3D"
-          className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
         >
           <Maximize2 className="w-4 h-4" />
         </button>
@@ -432,9 +432,9 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
 
       {/* Loading Overlay */}
       {isLoading && (
-        <div className="absolute inset-0 bg-neutral-950/60 flex items-center justify-center z-20">
-          <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-200 shadow-2xl">
-            <span className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+        <div className="absolute inset-0 bg-[var(--workbench-viewport)]/70 flex items-center justify-center z-20">
+          <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] shadow-2xl">
+            <span className="w-4 h-4 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin" />
             <span className="text-xs font-semibold">Gerando Geometria 3D...</span>
           </div>
         </div>
