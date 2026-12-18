@@ -49,7 +49,7 @@ export function sliceMeshIntoSegments(
     buckets[bucket].push(a, b, c);
   }
 
-  return buckets.flatMap((triangles, index) => {
+  const parts: SegmentData[] = buckets.flatMap((triangles, index) => {
     if (triangles.length === 0) return [];
     const geometry = new THREE.BufferGeometry();
     const vertices: number[] = [];
@@ -57,10 +57,20 @@ export function sliceMeshIntoSegments(
       vertices.push(position.getX(vertex), position.getY(vertex), position.getZ(vertex));
     }
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.translate(0, index * options.gap, 0);
     geometry.computeVertexNormals();
     return [{ geometry, index }];
   });
+
+  let top = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const geometry = parts[i].geometry;
+    geometry.computeBoundingBox();
+    const bottom = geometry.boundingBox!.min.y;
+    geometry.translate(0, i === 0 ? 0 : top + options.gap - bottom, 0);
+    geometry.computeBoundingBox();
+    top = geometry.boundingBox!.max.y;
+  }
+  return parts;
 }
 
 export function jointArticulatedSegments(

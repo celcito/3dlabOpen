@@ -95,6 +95,12 @@ describe('trava por forma do chaveiro flexi', () => {
     expect(volumeOf(intersect(male, female))).toBeCloseTo(0, 6);
   });
 
+  it('sobre a garganta na câmara para o CSG não deixar folha fantasma', () => {
+    const { parts } = buildPair();
+    expect(parts.throat.x1).toBeGreaterThan(parts.chamber.x0);
+    expect(parts.throat.x1).toBeCloseTo(parts.head.x0, 9);
+  });
+
   it('cabe no bloco mais estreito possível e dentro de h e T', () => {
     const { parts } = buildPair();
     const chamberDepth = parts.chamber.x1 - (rightFace + jointGap);

@@ -87,7 +87,7 @@ export function computeJointParts(input: FlexiJointInput): FlexiJointParts {
     },
     throat: {
       x0: jointFace,
-      x1: jointFace + lipT,
+      x1: jointFace + lipT + clear,
       y0: yc - (tongueWidth / 2 + clear),
       y1: yc + (tongueWidth / 2 + clear),
       z0: zc - (plateHalf + clear),

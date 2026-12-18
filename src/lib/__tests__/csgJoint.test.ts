@@ -134,4 +134,30 @@ describe('folga real no FlexiFromPhoto', () => {
       expect(b.min.y - a.max.y).toBeCloseTo(0.3, 5);
     }
   });
+
+  it('mantém a folga com triângulos que atravessam os limites das bandas', () => {
+    const crossing = new THREE.BufferGeometry();
+    crossing.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 3, 1, 1, 7, 1, 0, 7, 1],
+        3
+      )
+    );
+
+    const segments = sliceMeshIntoSegments(crossing, {
+      segments: 2,
+      gap: 0.15,
+      hingeSizeRatio: 0.5,
+    });
+
+    expect(segments.map((segment) => segment.index)).toEqual([0, 1]);
+    for (let i = 0; i < segments.length - 1; i++) {
+      segments[i].geometry.computeBoundingBox();
+      segments[i + 1].geometry.computeBoundingBox();
+      const a = segments[i].geometry.boundingBox!;
+      const b = segments[i + 1].geometry.boundingBox!;
+      expect(b.min.y - a.max.y).toBeCloseTo(0.15, 5);
+    }
+  });
 });
