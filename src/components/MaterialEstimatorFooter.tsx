@@ -7,21 +7,25 @@ import {
 } from 'lucide-react';
 import { GeneratedDraftingData } from '../types/drafting';
 import type { GeneratedInterlockData } from '../types/interlock';
+import type { GeneratedLampData } from '../types/lamp';
 import {
   FILAMENT_PRESETS,
   calculateDraftingModelVolumeCm3,
   calculateInterlockModelVolumeCm3,
+  calculateLampModelVolumeCm3,
   estimateFilamentConsumption,
 } from '../utils/volumeCalculator';
 
 interface MaterialEstimatorFooterProps {
   draftingData?: GeneratedDraftingData | null;
   interlockData?: GeneratedInterlockData | null;
+  lampData?: GeneratedLampData | null;
 }
 
 export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = ({
   draftingData = null,
   interlockData = null,
+  lampData = null,
 }) => {
   // Density and infill configuration state
   const [selectedPresetId, setSelectedPresetId] = useState<string>('pla');
@@ -49,9 +53,10 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
 
   // Compute active solid volume in cm³
   const solidVolumeCm3 = useMemo(() => {
+    if (lampData) return calculateLampModelVolumeCm3(lampData);
     if (interlockData) return calculateInterlockModelVolumeCm3(interlockData);
     return calculateDraftingModelVolumeCm3(draftingData);
-  }, [draftingData, interlockData]);
+  }, [draftingData, interlockData, lampData]);
 
   // Active density
   const activeDensity = useMemo(() => {
@@ -88,7 +93,11 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
         <div className={`flex items-center gap-1.5 text-[11px] font-bold ${modeAccentClass}`}>
           <Box className="w-3.5 h-3.5" />
           <span className="hidden xs:inline">
-            {interlockData ? 'Letra com Nome Intertravado' : 'Réguas & Stencil'}
+            {lampData
+              ? 'Luminária de Sombras'
+              : interlockData
+              ? 'Letra com Nome Intertravado'
+              : 'Réguas & Stencil'}
           </span>
         </div>
 
