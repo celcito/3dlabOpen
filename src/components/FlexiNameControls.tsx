@@ -357,17 +357,17 @@ export function FlexiNameControls({
         />
 
         <RangeControl
-          label="Diâmetro do Pino"
+          label="Largura da Língua"
           unit="mm"
           min="2"
           max="5"
           step="0.1"
-          number={config.pinDiameter}
-          onChange={(value) => onChange({ ...config, pinDiameter: value })}
+          number={config.tongueWidth}
+          onChange={(value) => onChange({ ...config, tongueWidth: value })}
         />
         <p className="text-[9px] text-zinc-600 leading-snug -mt-2">
-          O pino fica no bloco da esquerda e o encaixe no da direita, com folga para rodar depois de
-          imprimir.
+          A língua com cabeça fica no bloco da esquerda e entra no túnel do bloco da direita; a
+          cabeça impede a junta de desmontar depois de imprimir.
         </p>
       </section>
 

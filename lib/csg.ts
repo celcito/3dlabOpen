@@ -9,7 +9,9 @@ evaluator.useGroups = false;
 function toBrush(geometry: THREE.BufferGeometry, matrix?: THREE.Matrix4): Brush {
   const g = ensureIndexedWithNormals(geometry);
   const brush = new Brush(g.clone());
-  if (matrix) brush.matrix.copy(matrix);
+  // updateMatrixWorld() recomposes `matrix` from position/quaternion/scale while
+  // matrixAutoUpdate is on, so a matrix.copy() alone would be overwritten.
+  if (matrix) matrix.decompose(brush.position, brush.quaternion, brush.scale);
   brush.updateMatrixWorld(true);
   return brush;
 }
@@ -151,13 +153,69 @@ export function addReinforcedSocket(
   return addSocket(boss, position, dir, socketDiameter, socketLength, segments);
 }
 
+/** Scalars along `dir` (relative to `origin`) of the bbox's extreme corners. */
+function spanAlong(box: THREE.Box3, origin: THREE.Vector3, dir: THREE.Vector3): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const t = (x - origin.x) * dir.x + (y - origin.y) * dir.y + (z - origin.z) * dir.z;
+        if (t < min) min = t;
+        if (t > max) max = t;
+      }
+    }
+  }
+  return { min, max };
+}
+
+/** Smallest bbox dimension across `dir`: how much room the head has laterally. */
+function sectionAcross(box: THREE.Box3, dir: THREE.Vector3): number {
+  const helper = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const e1 = new THREE.Vector3().crossVectors(dir, helper).normalize();
+  const e2 = new THREE.Vector3().crossVectors(dir, e1).normalize();
+  const lo = [Infinity, Infinity];
+  const hi = [-Infinity, -Infinity];
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const s = [x * e1.x + y * e1.y + z * e1.z, x * e2.x + y * e2.y + z * e2.z];
+        for (let i = 0; i < 2; i++) {
+          if (s[i] < lo[i]) lo[i] = s[i];
+          if (s[i] > hi[i]) hi[i] = s[i];
+        }
+      }
+    }
+  }
+  return Math.min(hi[0] - lo[0], hi[1] - lo[1]);
+}
+
+/** Cylinder of `length` centered at `uCenter` along `dir`, measured from `position`. */
+function jointCylinder(
+  position: THREE.Vector3,
+  dir: THREE.Vector3,
+  uCenter: number,
+  length: number,
+  radius: number
+): { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 } {
+  const geometry = new THREE.CylinderGeometry(radius, radius, length, 24);
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const center = position.clone().addScaledVector(dir, uCenter);
+  const matrix = new THREE.Matrix4().compose(center, quat, new THREE.Vector3(1, 1, 1));
+  return { geometry, matrix };
+}
+
 /**
- * Adds a cylindrical peg to `malePart` and carves the matching socket out of
- * `femalePart` in a single call, both centered on `config.position`. Use
- * this when you have both mating pieces in hand at once (e.g.
- * FlexiModelCreator, which builds every segment before exporting). If you
- * only have one side available per call, use addPeg/addSocket directly
- * instead — see Viewer3D's exportSeparatedPart.
+ * Fuses a shaft capped with an undercut head into `malePart`, and carves the
+ * matching throat + chamber out of `femalePart`, both centered on
+ * `config.position` and pointing along `config.direction`. The head is wider
+ * than the throat, so the pair stays linked by face contact on the lip instead
+ * of by friction on the shaft's flanks.
+ *
+ * The joint is derived from the parts' bounding boxes, not from `position`:
+ * FlexiModelCreator puts it at the segment centre and FlexiFromPhoto in the
+ * middle of the gap. Falls back to the plain peg/socket when the female has no
+ * room for the head along its own length.
  */
 export function addPegSocketJoint(
   malePart: THREE.BufferGeometry,
@@ -166,17 +224,62 @@ export function addPegSocketJoint(
 ): { male: THREE.BufferGeometry; female: THREE.BufferGeometry } {
   const { position, direction, pegDiameter, pegLength, fitTolerance = 0.15 } = config;
   const dir = direction.clone().normalize();
+  const d = pegDiameter;
+  const clear = fitTolerance;
 
-  const male = addPeg(malePart, position, dir, pegDiameter, pegLength);
-  const female = addSocket(
-    femalePart,
+  malePart.computeBoundingBox();
+  femalePart.computeBoundingBox();
+  const maleSpan = spanAlong(malePart.boundingBox!, position, dir);
+  const femaleSpan = spanAlong(femalePart.boundingBox!, position, dir);
+
+  const femaleDepth = femaleSpan.max - femaleSpan.min;
+  const parede = Math.max(0.4, clear * 2);
+  const embedMin = 4 * clear + d * 0.2;
+  const sala = femaleDepth - parede;
+
+  if (sala < embedMin) {
+    return {
+      male: addPeg(malePart, position, dir, d, pegLength),
+      female: addSocket(femalePart, position, dir, d + clear * 2, pegLength + clear),
+    };
+  }
+
+  const embed = Math.min(Math.max(pegLength - femaleSpan.min, embedMin), sala);
+  const lipT = 0.3 * embed;
+  const headLen = 0.45 * embed;
+  const bearing = Math.max(
+    2 * clear,
+    Math.min(d * 0.4, sectionAcross(femalePart.boundingBox!, dir) / 2 - parede - d / 2)
+  );
+  const headD = d + 2 * bearing;
+
+  const uStart = Math.min(0, maleSpan.max - Math.max(clear, d * 0.3));
+  const headStart = femaleSpan.min + lipT + clear;
+  const uTip = headStart + headLen;
+  const headCenter = headStart + headLen / 2;
+
+  const shaft = jointCylinder(position, dir, (uStart + uTip) / 2, uTip - uStart, d / 2);
+  const head = jointCylinder(position, dir, headCenter, headLen, headD / 2);
+  // The throat's cap and the chamber's floor would land on the same plane, and
+  // coincident faces make the CSG leave a phantom sheet. Overlapping the throat
+  // into the chamber costs nothing — the chamber already removes that region.
+  const throat = jointCylinder(
     position,
     dir,
-    pegDiameter + fitTolerance * 2,
-    pegLength + fitTolerance // slightly deeper so the peg can seat fully
+    femaleSpan.min + (lipT + clear) / 2,
+    lipT + clear,
+    d / 2 + clear
   );
+  const chamber = jointCylinder(position, dir, headCenter, headLen + clear * 2, headD / 2 + clear);
 
-  return { male, female };
+  return {
+    male: union(union(malePart, shaft.geometry, shaft.matrix), head.geometry, head.matrix),
+    female: subtract(
+      subtract(femalePart, throat.geometry, throat.matrix),
+      chamber.geometry,
+      chamber.matrix
+    ),
+  };
 }
 
 /**

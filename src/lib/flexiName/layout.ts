@@ -2,8 +2,8 @@
 export const MIN_BLOCK_PADDING_MM = 2.5;
 
 /** Margem do bloco em volta da letra: garante parede para o relevo e a dobradiça. */
-export function blockPaddingMm(pinDiameter: number): number {
-  return Math.max(MIN_BLOCK_PADDING_MM, pinDiameter * 0.8);
+export function blockPaddingMm(tongueWidth: number): number {
+  return Math.max(MIN_BLOCK_PADDING_MM, tongueWidth * 0.8);
 }
 
 /**

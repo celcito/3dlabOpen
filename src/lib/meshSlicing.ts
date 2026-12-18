@@ -57,6 +57,7 @@ export function sliceMeshIntoSegments(
       vertices.push(position.getX(vertex), position.getY(vertex), position.getZ(vertex));
     }
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.translate(0, index * options.gap, 0);
     geometry.computeVertexNormals();
     return [{ geometry, index }];
   });
@@ -82,7 +83,7 @@ export function jointArticulatedSegments(
       position,
       direction: new THREE.Vector3(0, 1, 0),
       pegDiameter: radius * 2,
-      pegLength: Math.max(1, gap),
+      pegLength: gap + Math.max(1, radius),
       fitTolerance: 0.15,
     });
     output[i] = result.male;

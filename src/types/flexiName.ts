@@ -35,8 +35,8 @@ export interface FlexiNameConfig {
   nameLayerStep: number;
   /** Folga entre letras vizinhas (mm). */
   jointGap: number;
-  /** Diâmetro do pino da dobradiça (mm). */
-  pinDiameter: number;
+  /** Largura da língua da trava por forma (mm). */
+  tongueWidth: number;
   loopEnabled: boolean;
   loopHoleDiameter: number;
   loopWallThickness: number;
