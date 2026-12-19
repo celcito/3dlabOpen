@@ -34,6 +34,7 @@ interface LampControlsProps {
   modelData: GeneratedLampData | null;
   isExporting: boolean;
   canExport?: boolean;
+  exportError?: string | null;
   onUpdateConfig: (partial: Partial<LampConfig>) => void;
   onExport3mf: () => void;
   onExportStl: () => void;
@@ -64,6 +65,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
   modelData,
   isExporting,
   canExport = true,
+  exportError = null,
   onUpdateConfig,
   onExport3mf,
   onExportStl,
@@ -441,7 +443,11 @@ export const LampControls: React.FC<LampControlsProps> = ({
                 {modelData && modelData.warnings.length > 0 && (
                   <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-500/30 text-[10.5px] text-amber-700">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
-                    <span>{modelData.warnings[0]}</span>
+                    <ul className="space-y-1 list-disc pl-3.5">
+                      {modelData.warnings.map((warning, idx) => (
+                        <li key={idx}>{warning}</li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </div>
@@ -1014,6 +1020,16 @@ export const LampControls: React.FC<LampControlsProps> = ({
                 : '—'}
             </span>
           </div>
+
+          {exportError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-500/30 text-[10.5px] text-red-700"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+              <span>{exportError}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button

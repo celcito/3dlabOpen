@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { LampConfig, GeneratedLampData } from '../types/lamp';
 import { formatMeasurement } from '../utils/units';
+import { calculateLampModelVolumeCm3, estimateFilamentConsumption } from '../utils/volumeCalculator';
 import {
   computeAnimatedRgbState,
   LAMP_LIGHT_EFFECT_PRESETS,
@@ -27,6 +28,8 @@ interface LampViewport3DProps {
   config: LampConfig;
   modelData: GeneratedLampData | null;
   isLoading: boolean;
+  filamentDensity?: number;
+  infillPercent?: number;
   onUpdateConfig: (partial: Partial<LampConfig>) => void;
 }
 
@@ -34,6 +37,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   config,
   modelData,
   isLoading,
+  filamentDensity = 1.24,
+  infillPercent = 20,
   onUpdateConfig,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -55,6 +60,27 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   const studioHemiLightRef = useRef<THREE.HemisphereLight | null>(null);
   const studioRimLightRef = useRef<THREE.DirectionalLight | null>(null);
   const roomGroupRef = useRef<THREE.Group | null>(null);
+  const modelGeometriesRef = useRef<{
+    housing: THREE.BufferGeometry | null;
+    base: THREE.BufferGeometry | null;
+    diffuser: THREE.BufferGeometry | null;
+  }>({ housing: null, base: null, diffuser: null });
+
+  // Peso e tempo recalculados com a densidade e o infill ativos no MaterialEstimatorFooter
+  const { weightGrams, printTimeMinutes } = useMemo(() => {
+    if (!modelData) return { weightGrams: 0, printTimeMinutes: 0 };
+    const solidVolumeCm3 = calculateLampModelVolumeCm3(modelData);
+    const { weightGrams: grams } = estimateFilamentConsumption(
+      solidVolumeCm3,
+      filamentDensity,
+      infillPercent
+    );
+    const weight = Math.max(0.1, grams);
+    return {
+      weightGrams: weight,
+      printTimeMinutes: Math.max(25, Math.round(weight * 2.2)),
+    };
+  }, [modelData, filamentDensity, infillPercent]);
 
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -324,15 +350,42 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
         clearTimeout(animFrameRef.current);
       }
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+      controls.dispose();
+
+      // Descarta malhas, geometrias e materiais da luminária
+      const disposeMesh = (meshRef: React.MutableRefObject<THREE.Mesh | null>) => {
+        const mesh = meshRef.current;
+        if (!mesh) return;
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach(m => m.dispose());
+        else material.dispose();
+        meshRef.current = null;
+      };
+      disposeMesh(housingMeshRef);
+      disposeMesh(baseMeshRef);
+      disposeMesh(diffuserMeshRef);
+
+      // Descarta geometrias antigas do modelData que não estejam mais ligadas a uma malha
+      const previousGeometries = modelGeometriesRef.current;
+      previousGeometries.housing?.dispose();
+      previousGeometries.base?.dispose();
+      previousGeometries.diffuser?.dispose();
+      modelGeometriesRef.current = { housing: null, base: null, diffuser: null };
+
       bulbGeom.dispose();
       bulbMat.dispose();
       floorMesh.geometry.dispose();
       backWall.geometry.dispose();
       leftWall.geometry.dispose();
       ceiling.geometry.dispose();
+      gridHelper.geometry.dispose();
+      (gridHelper.material as THREE.Material).dispose();
       wallMat.dispose();
       floorMat.dispose();
       envTex.dispose();
+      renderer.forceContextLoss();
       renderer.dispose();
     };
   }, []);
@@ -340,13 +393,15 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   // Update lamp meshes & lighting state
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene || !modelData) return;
+    if (!scene) return;
 
     const cleanupMesh = (ref: React.MutableRefObject<THREE.Mesh | null>) => {
       if (ref.current) {
         scene.remove(ref.current);
         ref.current.geometry.dispose();
-        (ref.current.material as THREE.Material).dispose();
+        const material = ref.current.material;
+        if (Array.isArray(material)) material.forEach(m => m.dispose());
+        else material.dispose();
         ref.current = null;
       }
     };
@@ -354,6 +409,25 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
     cleanupMesh(housingMeshRef);
     cleanupMesh(baseMeshRef);
     cleanupMesh(diffuserMeshRef);
+
+    // Descarta as geometrias do modelData anterior antes de guardar a nova geração
+    const previousGeometries = modelGeometriesRef.current;
+    if (previousGeometries.housing && previousGeometries.housing !== modelData?.housingGeometry) {
+      previousGeometries.housing.dispose();
+    }
+    if (previousGeometries.base && previousGeometries.base !== modelData?.baseGeometry) {
+      previousGeometries.base.dispose();
+    }
+    if (previousGeometries.diffuser && previousGeometries.diffuser !== modelData?.diffuserGeometry) {
+      previousGeometries.diffuser.dispose();
+    }
+    modelGeometriesRef.current = {
+      housing: modelData?.housingGeometry ?? null,
+      base: modelData?.baseGeometry ?? null,
+      diffuser: modelData?.diffuserGeometry ?? null,
+    };
+
+    if (!modelData) return;
 
     // Housing (matte/satin light-blocking filament)
     const housingMat = new THREE.MeshStandardMaterial({
@@ -519,11 +593,11 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           <div className="hidden lg:flex items-center gap-3 bg-[var(--workbench-panel)]/90 backdrop-blur-md border border-[var(--surface-container-high)] rounded-xl px-3 py-1.5 text-[11px] text-[var(--on-surface-variant)] font-mono tabular-nums">
             <span className="flex items-center gap-1">
               <Weight className="w-3.5 h-3.5 text-zinc-400" />
-              <strong className="text-[var(--workbench-text)]">{modelData.dimensions.estimatedWeightGrams}g</strong>
+              <strong className="text-[var(--workbench-text)]">{weightGrams}g</strong>
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-zinc-400" />
-              <strong className="text-[var(--workbench-text)]">~{modelData.dimensions.estimatedPrintTimeMinutes} min</strong>
+              <strong className="text-[var(--workbench-text)]">~{printTimeMinutes} min</strong>
             </span>
           </div>
         )}

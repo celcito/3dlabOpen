@@ -59,7 +59,17 @@ export default function LuminariaCreator() {
   const [modelConfig, setModelConfig] = useState<LampConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [filament, setFilament] = useState({ density: 1.24, infillPercent: 20 });
   const generationRef = useRef(0);
+
+  const handleFilamentChange = useCallback((density: number, infillPercent: number) => {
+    setFilament((prev) =>
+      prev.density === density && prev.infillPercent === infillPercent
+        ? prev
+        : { density, infillPercent }
+    );
+  }, []);
 
   const handleUpdateConfig = useCallback((partial: Partial<LampConfig>) => {
     setConfig((prev) => ({ ...prev, ...partial }));
@@ -95,13 +105,14 @@ export default function LuminariaCreator() {
 
   const handleExport3mf = useCallback(async () => {
     if (!modelData || !canExport || isExporting) return;
+    setExportError(null);
     setIsExporting(true);
     try {
       const blob = await generateLamp3mfBlob(config, modelData);
       const presetSlug = (config.activePresetId || 'custom').replace(/[^a-z0-9_-]/gi, '_');
       downloadBlob(blob, `Luminaria_Stencil_${presetSlug}_3D.3mf`);
     } catch (err) {
-      alert('Erro ao gerar arquivo 3MF: ' + (err as Error).message);
+      setExportError('Erro ao gerar arquivo 3MF: ' + (err as Error).message);
     } finally {
       setIsExporting(false);
     }
@@ -109,12 +120,13 @@ export default function LuminariaCreator() {
 
   const handleExportStl = useCallback(() => {
     if (!modelData || !canExport || isExporting) return;
+    setExportError(null);
     try {
       const blob = exportBinaryStl(modelData.combinedGeometry);
       const presetSlug = (config.activePresetId || 'custom').replace(/[^a-z0-9_-]/gi, '_');
       downloadBlob(blob, `Luminaria_Stencil_${presetSlug}.stl`);
     } catch (err) {
-      alert('Erro ao exportar STL: ' + (err as Error).message);
+      setExportError('Erro ao exportar STL: ' + (err as Error).message);
     }
   }, [config, modelData, canExport, isExporting]);
 
@@ -126,6 +138,8 @@ export default function LuminariaCreator() {
             config={config}
             modelData={modelData}
             isLoading={isLoading}
+            filamentDensity={filament.density}
+            infillPercent={filament.infillPercent}
             onUpdateConfig={handleUpdateConfig}
           />
         </main>
@@ -134,12 +148,13 @@ export default function LuminariaCreator() {
           modelData={modelData}
           isExporting={isExporting}
           canExport={canExport}
+          exportError={exportError}
           onUpdateConfig={handleUpdateConfig}
           onExport3mf={handleExport3mf}
           onExportStl={handleExportStl}
         />
       </div>
-      <MaterialEstimatorFooter lampData={modelData} />
+      <MaterialEstimatorFooter lampData={modelData} onFilamentChange={handleFilamentChange} />
     </div>
   );
 }
