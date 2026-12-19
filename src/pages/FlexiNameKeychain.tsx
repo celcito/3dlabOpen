@@ -37,7 +37,7 @@ const DEFAULT_CONFIG: FlexiNameConfig = {
   nameLayerCount: 1,
   nameLayerStep: 0.6,
   jointGap: 0.8,
-  pinDiameter: 3.2,
+  tongueWidth: 3.2,
   loopEnabled: true,
   loopHoleDiameter: 5,
   loopWallThickness: 2,

@@ -49,7 +49,7 @@ export function sliceMeshIntoSegments(
     buckets[bucket].push(a, b, c);
   }
 
-  return buckets.flatMap((triangles, index) => {
+  const parts: SegmentData[] = buckets.flatMap((triangles, index) => {
     if (triangles.length === 0) return [];
     const geometry = new THREE.BufferGeometry();
     const vertices: number[] = [];
@@ -60,6 +60,17 @@ export function sliceMeshIntoSegments(
     geometry.computeVertexNormals();
     return [{ geometry, index }];
   });
+
+  let top = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const geometry = parts[i].geometry;
+    geometry.computeBoundingBox();
+    const bottom = geometry.boundingBox!.min.y;
+    geometry.translate(0, i === 0 ? 0 : top + options.gap - bottom, 0);
+    geometry.computeBoundingBox();
+    top = geometry.boundingBox!.max.y;
+  }
+  return parts;
 }
 
 export function jointArticulatedSegments(
@@ -82,7 +93,7 @@ export function jointArticulatedSegments(
       position,
       direction: new THREE.Vector3(0, 1, 0),
       pegDiameter: radius * 2,
-      pegLength: Math.max(1, gap),
+      pegLength: gap + Math.max(1, radius),
       fitTolerance: 0.15,
     });
     output[i] = result.male;

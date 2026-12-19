@@ -28,6 +28,7 @@ export default defineConfig({
       "src/lib/cakeTopper/**/*.test.ts",
       "src/lib/lithophane/**/*.test.ts",
       "src/lib/__tests__/paintEncoding.test.ts",
+      "src/lib/__tests__/csgJoint.test.ts",
       "src/lib/__tests__/puzzlePaintBake.test.ts",
       "src/lib/__tests__/puzzlePalette.test.ts",
       "src/lib/__tests__/threeMfPaintExport.test.ts",

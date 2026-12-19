@@ -6,6 +6,7 @@ import type {
   GeneratedFlexiName,
 } from '../../types/flexiName';
 import { blockPaddingMm, layoutBlocks, reliefLayerStepMm } from './layout';
+import { computeJointParts, type JointBox } from './joint';
 import {
   buildThreeShapes,
   computeEnclosedEmptyMask,
@@ -244,7 +245,7 @@ export function planFlexiLetters(
 
   const fontPx = Math.max(10, config.letterHeight) * pxPerMm;
   const size = letterCanvas(fontPx);
-  const pad = blockPaddingMm(config.pinDiameter);
+  const pad = blockPaddingMm(config.tongueWidth);
   const layerCount = Math.min(3, Math.max(1, Math.round(config.nameLayerCount)));
   const baseDilation = reliefDilationMm(config);
   const step = reliefLayerStepMm(layerCount, config.nameLayerStep, pad, baseDilation);
@@ -402,11 +403,10 @@ export function planFlexiLetters(
   });
 }
 
-/** Cilindro deitado no eixo X, já na posição final. */
-function pegCylinder(radius: number, length: number, fromX: number, y: number, z: number) {
-  const geom = new THREE.CylinderGeometry(radius, radius, length, 24);
-  geom.rotateZ(Math.PI / 2);
-  geom.translate(fromX + length / 2, y, z);
+/** Caixa absoluta virada em BufferGeometry para a CSG. */
+function jointBox(box: JointBox): THREE.BufferGeometry {
+  const geom = new THREE.BoxGeometry(box.x1 - box.x0, box.y1 - box.y0, box.z1 - box.z0);
+  geom.translate((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, (box.z0 + box.z1) / 2);
   return geom;
 }
 
@@ -460,7 +460,7 @@ function geometryVolumeMm3(geometry: THREE.BufferGeometry): number {
 
 /**
  * Gera as peças finais: um bloco articulado por letra, com a letra em relevo
- * por cima (igual ao Chaveiro com Nome), as dobradiças pino/encaixe e a argola.
+ * por cima (igual ao Chaveiro com Nome), as travas por forma e a argola.
  */
 export async function generateFlexiNameModel(
   config: FlexiNameConfig
@@ -501,25 +501,20 @@ export async function generateFlexiNameModel(
     })
   );
 
-  // Dobradiças: pino no bloco da esquerda, encaixe no da direita.
-  const tolerance = Math.max(0.15, config.pinDiameter * 0.08);
-  const embed = Math.max(2, config.pinDiameter);
-  const jointY = blockHeight / 2;
-  const jointZ = (thickness + 2 * baseBevelThickness) / 2;
+  // Dobradiças: língua com cabeça no bloco da esquerda, túnel na direita.
   for (let i = 0; i < plans.length - 1; i++) {
-    const rightEnd = plans[i].x + plans[i].width;
-    const pegLength = config.jointGap + 2 * embed;
-    const pegStart = rightEnd - embed;
-    const peg = pegCylinder(config.pinDiameter / 2, pegLength, pegStart, jointY, jointZ);
-    const socket = pegCylinder(
-      config.pinDiameter / 2 + tolerance,
-      pegLength + tolerance,
-      pegStart,
-      jointY,
-      jointZ
+    const parts = computeJointParts({
+      totalThickness: bodyTopZ,
+      tongueWidth: config.tongueWidth,
+      jointGap: config.jointGap,
+      blockHeight,
+      rightFace: plans[i].x + plans[i].width,
+    });
+    blocks[i] = union(union(blocks[i], jointBox(parts.tongue)), jointBox(parts.head));
+    blocks[i + 1] = subtract(
+      subtract(blocks[i + 1], jointBox(parts.throat)),
+      jointBox(parts.chamber)
     );
-    blocks[i] = union(blocks[i], peg);
-    blocks[i + 1] = subtract(blocks[i + 1], socket);
   }
 
   // Argola na ponta esquerda do primeiro bloco.
