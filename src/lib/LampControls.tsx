@@ -400,7 +400,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     stepMm={1}
                     stepIn={0.02}
                     precisionIn={2}
-                    unit={config.unit}
+                    unit="in"
                     onChangeMm={val => onUpdateConfig({ svgOffsetX: val })}
                   />
                   <MeasurementSlider
@@ -412,7 +412,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     stepMm={1}
                     stepIn={0.02}
                     precisionIn={2}
-                    unit={config.unit}
+                    unit="in"
                     onChangeMm={val => onUpdateConfig({ svgOffsetY: val })}
                   />
                 </div>
@@ -441,7 +441,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={1.4}
                       maxMm={4.0}
                       stepMm={0.2}
-                      unit={config.unit}
+                      unit="mm"
                       onChangeMm={val => onUpdateConfig({ bridgeWidth: val })}
                     />
                   )}
@@ -522,7 +522,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                   minMm={75}
                   maxMm={180}
                   stepMm={5}
-                  unit={config.unit}
+                  unit="mm"
                   onChangeMm={val => onUpdateConfig({ lampWidth: val })}
                 />
 
@@ -533,7 +533,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                   minMm={80}
                   maxMm={200}
                   stepMm={5}
-                  unit={config.unit}
+                  unit="mm"
                   onChangeMm={val => onUpdateConfig({ lampHeight: val })}
                 />
 
@@ -545,7 +545,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={1.8}
                     maxMm={4.0}
                     stepMm={0.2}
-                    unit={config.unit}
+                    unit="mm"
                     onChangeMm={val => onUpdateConfig({ wallThickness: val })}
                   />
                   <MeasurementSlider
@@ -555,7 +555,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={6}
                     maxMm={20}
                     stepMm={1}
-                    unit={config.unit}
+                    unit="mm"
                     onChangeMm={val => onUpdateConfig({ frameMargin: val })}
                   />
                 </div>
@@ -637,7 +637,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={0.4}
                       maxMm={1.2}
                       stepMm={0.2}
-                      unit={config.unit}
+                      unit="mm"
                       onChangeMm={val => onUpdateConfig({ diffuserThickness: val })}
                     />
                   )}
@@ -691,11 +691,11 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={0}
                       maxMm={58}
                       stepMm={1}
-                      unit={config.unit}
+                      unit="mm"
                       customDisplayValue={
                         config.ledHoleDiameter === 0
                           ? 'Fechada (Velinha)'
-                          : formatMeasurement(config.ledHoleDiameter, config.unit)
+                          : formatMeasurement(config.ledHoleDiameter, 'mm')
                       }
                       onChangeMm={val => onUpdateConfig({ ledHoleDiameter: val })}
                     />
@@ -708,7 +708,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         minMm={5}
                         maxMm={12}
                         stepMm={1}
-                        unit={config.unit}
+                        unit="mm"
                         onChangeMm={val => onUpdateConfig({ baseHeight: val })}
                       />
                       <MeasurementSlider
@@ -720,7 +720,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         stepMm={0.05}
                         stepIn={0.002}
                         precisionIn={3}
-                        unit={config.unit}
+                        unit="mm"
                         onChangeMm={val => onUpdateConfig({ baseTolerance: val })}
                       />
                     </div>
