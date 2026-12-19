@@ -210,6 +210,8 @@ export interface FlexiReliefPlan {
 /** Peça a desenhar no canvas: uma letra ou um ícone. */
 interface FlexiPiece {
   label: string;
+  /** O ícone é centrado no bloco; as letras partem da linha de base comum. */
+  isIcon: boolean;
   size: LetterCanvas;
   draw: (ctx: CanvasRenderingContext2D, dilationMm: number) => void;
 }
@@ -282,6 +284,7 @@ export function planFlexiLetters(
     }
     return {
       label: `Icone_${symbolId}`,
+      isIcon: true,
       size: iconSize,
       draw: (ctx, dilationMm) => {
         ctx.clearRect(0, 0, iconSize.width, iconSize.height);
@@ -325,6 +328,7 @@ export function planFlexiLetters(
   for (const char of chars) {
     pieces.push({
       label: char,
+      isIcon: false,
       size,
       draw: (ctx, dilationMm) => drawLetter(ctx, char, fontStyle, size, dilationMm),
     });
@@ -362,24 +366,32 @@ export function planFlexiLetters(
         const shapes = buildThreeShapes(contours.outer, contours.holes);
         layers.push({ color: colors[index], shapes, box: contoursBox(contours.outer) });
       }
-      return { char: piece.label, layers };
+      return { char: piece.label, isIcon: piece.isIcon, layers };
     })
     .filter((item) => item.layers.some((layer) => layer.shapes.length > 0));
 
   if (perPiece.length === 0) return [];
 
-  // Linha de base comum: o bloco tem a altura da letra mais alta e da mais funda.
+  // Linha de base comum das letras: o bloco tem a altura da letra mais alta e da mais funda.
   let ascent = 0;
   let descent = 0;
+  let iconSpan = 0;
   for (const item of perPiece) {
     for (const layer of item.layers) {
-      ascent = Math.max(ascent, layer.box.max.y);
-      descent = Math.max(descent, -layer.box.min.y);
+      if (item.isIcon) {
+        iconSpan = Math.max(iconSpan, layer.box.max.y - layer.box.min.y);
+      } else {
+        ascent = Math.max(ascent, layer.box.max.y);
+        descent = Math.max(descent, -layer.box.min.y);
+      }
     }
   }
   if (ascent <= 0) ascent = Math.max(1, config.letterHeight);
-  const height = ascent + descent + 2 * pad;
-  const baseY = pad + descent;
+  // Altura: a maior entre as letras e o ícone (com a margem), para o bloco não crescer.
+  const lettersSpan = ascent + descent;
+  const inner = Math.max(lettersSpan, iconSpan);
+  const height = inner + 2 * pad;
+  const baseY = pad + (inner - lettersSpan) / 2 + descent;
 
   const widths = perPiece.map((item) => {
     const widest = Math.max(...item.layers.map((layer) => layer.box.max.x - layer.box.min.x));
@@ -391,13 +403,14 @@ export function planFlexiLetters(
     // A camada mais larga (base) fica centrada no bloco.
     const baseBox = item.layers[0].box;
     const centerX = (baseBox.min.x + baseBox.max.x) / 2;
+    const centerY = (baseBox.min.y + baseBox.max.y) / 2;
     return {
       char: item.char,
       x: xs[index],
       width: widths[index],
       height,
       shiftX: xs[index] + widths[index] / 2 - centerX,
-      shiftY: baseY,
+      shiftY: item.isIcon ? height / 2 - centerY : baseY,
       layers: item.layers,
     };
   });
