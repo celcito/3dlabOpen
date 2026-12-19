@@ -85,6 +85,17 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
+  // Atraso curto evita que o overlay apareça e suma a cada geração (piscar)
+  const [showLoadingOverlay, setShowLoadingOverlay] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setShowLoadingOverlay(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowLoadingOverlay(true), 200);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const autoRotateRef = useRef(autoRotate);
   autoRotateRef.current = autoRotate;
@@ -567,6 +578,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             <button
               type="button"
               onClick={() => onUpdateConfig({ unit: 'mm' })}
+              aria-label="Usar milímetros"
+              aria-pressed={config.unit === 'mm'}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'mm'
                   ? 'bg-[#632CE5] text-white font-bold shadow-sm'
@@ -578,6 +591,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             <button
               type="button"
               onClick={() => onUpdateConfig({ unit: 'in' })}
+              aria-label="Usar polegadas"
+              aria-pressed={config.unit === 'in'}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'in'
                   ? 'bg-[#632CE5] text-white font-bold shadow-sm'
@@ -609,6 +624,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => onUpdateConfig({ lightEnabled: !config.lightEnabled })}
           title="Acender / Apagar LED interno para testar projeção de sombra"
+          aria-label="Acender ou apagar LED interno"
+          aria-pressed={config.lightEnabled}
           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
             config.lightEnabled
               ? 'bg-amber-400 text-zinc-900 shadow-sm'
@@ -633,6 +650,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
               type="button"
               onClick={cycleNextEffect}
               title={`Efeito RGB atual: ${activeEffect.label} — clique para alternar animação`}
+              aria-label={`Alterar efeito RGB (atual: ${activeEffect.label})`}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 config.lightEffect !== 'static' && config.lightEnabled
                   ? 'bg-[#632CE5]/10 text-[var(--workbench-text)] border border-[#632CE5]'
@@ -658,6 +676,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             })
           }
           title="Alternar entre luminária montada ou peças separadas na mesa"
+          aria-label="Alternar layout entre montada e peças na mesa"
+          aria-pressed={config.baseLayout === 'print_bed'}
           className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
             config.baseLayout === 'print_bed'
               ? 'bg-[#632CE5] text-white'
@@ -674,6 +694,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={focusFrontProjection}
           title="Focar face frontal"
+          aria-label="Focar face frontal"
           className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
         >
           <Eye className="w-4 h-4" />
@@ -683,6 +704,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setWireframe(!wireframe)}
           title="Modo Wireframe"
+          aria-label="Alternar modo wireframe"
+          aria-pressed={wireframe}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             wireframe
               ? 'bg-[#632CE5] text-white font-bold'
@@ -696,6 +719,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setAutoRotate(!autoRotate)}
           title="Auto Rotação 360°"
+          aria-label="Alternar auto rotação 360 graus"
+          aria-pressed={autoRotate}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             autoRotate
               ? 'bg-[#632CE5] text-white font-bold'
@@ -709,6 +734,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setShowGrid(!showGrid)}
           title="Grade da Mesa (240x240mm)"
+          aria-label="Alternar grade da mesa"
+          aria-pressed={showGrid}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             showGrid
               ? 'bg-[#632CE5]/10 text-[#632CE5]'
@@ -724,6 +751,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={resetCamera}
           title="Resetar Câmera 3D"
+          aria-label="Resetar câmera 3D"
           className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
         >
           <Maximize2 className="w-4 h-4" />
@@ -751,15 +779,21 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
         </div>
       )}
 
-      {/* Loading Overlay */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-[var(--workbench-viewport)]/70 flex items-center justify-center z-20">
-          <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] shadow-2xl">
-            <span className="w-4 h-4 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold">Gerando Luminária 3D...</span>
-          </div>
+      {/* Loading Overlay: sempre montado com transição de opacidade para não piscar */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-hidden={!showLoadingOverlay}
+        className={`absolute inset-0 bg-[var(--workbench-viewport)]/70 flex items-center justify-center z-20 transition-opacity duration-150 ${showLoadingOverlay ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      >
+        <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] shadow-2xl">
+          <span
+            aria-hidden="true"
+            className="w-4 h-4 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin"
+          />
+          <span className="text-xs font-semibold">Gerando Luminária 3D...</span>
         </div>
-      )}
+      </div>
     </div>
   );
 };
