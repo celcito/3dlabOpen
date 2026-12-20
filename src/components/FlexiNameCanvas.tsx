@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
-import { Grid, OrbitControls } from '@react-three/drei';
+import { Grid, OrbitControls, Text } from '@react-three/drei';
 import * as THREE from 'three';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Ruler } from 'lucide-react';
 import type { FlexiNameConfig, GeneratedFlexiName, Model3DDimensions } from '../types/flexiName';
 import { generateFlexiNameModel } from '../lib/flexiName/geometry';
 import { ViewportDimensions } from './ViewportDimensions';
@@ -22,6 +22,7 @@ export function FlexiNameCanvas({
   const [model, setModel] = useState<GeneratedFlexiName | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState('');
+  const [showDimensions, setShowDimensions] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +82,11 @@ export function FlexiNameCanvas({
           fadeDistance={320}
         />
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} />
+        {/* Aquece a fonte do troika no primeiro mount: sem isto o <Text> dos
+            rótulos suspende o Suspense da página e esconde a UI depois de pronta. */}
+        <Text position={[0, -1000, 0]} fontSize={0.01} color="#000000">
+          0
+        </Text>
         <CameraFit
           dimX={dimensions.dimX}
           dimY={dimensions.dimY}
@@ -107,6 +113,13 @@ export function FlexiNameCanvas({
             ))}
           </group>
         )}
+        {model && showDimensions && (
+          <DimensionsOverlay
+            dimX={dimensions.dimX}
+            dimY={dimensions.dimY}
+            dimZ={dimensions.dimZ}
+          />
+        )}
       </Canvas>
 
       <div className="absolute top-6 left-6 pointer-events-none">
@@ -123,8 +136,20 @@ export function FlexiNameCanvas({
         </div>
       </div>
 
+      <button
+        onClick={() => setShowDimensions(!showDimensions)}
+        className={`absolute top-6 right-6 z-10 p-2 rounded-lg border backdrop-blur-md transition-colors ${
+          showDimensions
+            ? 'bg-[#632CE5]/10 text-[#632CE5] border-[#632CE5]/30'
+            : 'bg-white/90 text-zinc-400 border-[var(--surface-container-high)] hover:text-zinc-600'
+        }`}
+        title="Dimensões"
+      >
+        <Ruler className="w-3.5 h-3.5" />
+      </button>
+
       {isGenerating && (
-        <div className="absolute top-6 right-6 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-[var(--surface-container-high)] text-[10px] font-black uppercase tracking-widest text-zinc-500">
+        <div className="absolute top-6 right-16 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-[var(--surface-container-high)] text-[10px] font-black uppercase tracking-widest text-zinc-500">
           <Loader2 className="w-3.5 h-3.5 animate-spin" /> A recalcular
         </div>
       )}
@@ -142,6 +167,67 @@ export function FlexiNameCanvas({
   );
 }
 
+/** Barras e rótulos de medida junto à peça, no mesmo estilo do Cake Topper. */
+function DimensionsOverlay({ dimX, dimY, dimZ }: { dimX: number; dimY: number; dimZ: number }) {
+  const color = '#632CE5';
+  const halfX = dimX / 2;
+  const halfY = dimY / 2;
+  const fmt = (value: number) => {
+    const text = value.toFixed(1);
+    return text.endsWith('.0') ? text.slice(0, -2) : text;
+  };
+  return (
+    <group>
+      {/* Comprimento (X) — à frente da peça */}
+      <mesh position={[0, 0.4, halfY + 3.5]}>
+        <boxGeometry args={[dimX, 0.5, 0.5]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <Text
+        position={[0, 0.4, halfY + 7.5]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={4}
+        color={color}
+        anchorX="center"
+        anchorY="middle"
+      >
+        {`${fmt(dimX)} mm`}
+      </Text>
+      {/* Altura (Y) — à direita da peça */}
+      <mesh position={[halfX + 3.5, 0.4, 0]}>
+        <boxGeometry args={[0.5, 0.5, dimY]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <group position={[halfX + 7.5, 0.4, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <Text
+          rotation={[-Math.PI / 2, 0, 0]}
+          fontSize={4}
+          color={color}
+          anchorX="center"
+          anchorY="middle"
+        >
+          {`${fmt(dimY)} mm`}
+        </Text>
+      </group>
+      {/* Profundidade (Z) — à esquerda da peça; o Z do modelo está em Y de cena */}
+      <mesh position={[-halfX - 3.5, dimZ / 2, 0]}>
+        <boxGeometry args={[0.5, dimZ, 0.5]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <Text
+        position={[-halfX - 7.5, Math.max(dimZ / 2, 7.5), 0.05]}
+        rotation={[0, 0, -Math.PI / 2]}
+        fontSize={4}
+        color={color}
+        anchorX="center"
+        anchorY="middle"
+      >
+        {`${fmt(dimZ)} mm`}
+      </Text>
+    </group>
+  );
+}
+
 /** Afasta a câmara o suficiente para o nome todo caber no ecrã. */
 function CameraFit({ dimX, dimY, dimZ }: { dimX: number; dimY: number; dimZ: number }) {
   const camera = useThree((state) => state.camera);
@@ -151,7 +237,7 @@ function CameraFit({ dimX, dimY, dimZ }: { dimX: number; dimY: number; dimZ: num
 
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
-    const span = Math.max(20, dimX, dimY * 1.4);
+    const span = Math.max(20, dimX * 1.25, dimY * 1.4);
     const distance = (span / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.15;
     camera.position.set(distance * 0.15, distance * 0.85, distance * 0.9);
     camera.near = 0.1;
