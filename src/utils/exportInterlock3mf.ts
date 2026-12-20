@@ -80,7 +80,7 @@ export async function generateInterlock3mfBlob(
     if (config.invertPeiPlate2) {
       nameTransform.makeRotationX(Math.PI);
       nameTransform.premultiply(
-        new THREE.Matrix4().makeTranslation(bedOffset, 0, 0)
+        new THREE.Matrix4().makeTranslation(bedOffset, 0, config.nameThickness)
       );
     } else {
       nameTransform.makeTranslation(bedOffset, 0, 0);

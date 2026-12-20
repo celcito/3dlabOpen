@@ -57,7 +57,7 @@ export async function generateInterlockBatchZip(
       if (itemConfig.invertPeiPlate2) {
         stlNameTransform.makeRotationX(Math.PI);
         stlNameTransform.premultiply(
-          new THREE.Matrix4().makeTranslation(0, 0, -itemConfig.nameThickness)
+          new THREE.Matrix4().makeTranslation(0, 0, itemConfig.nameThickness)
         );
       }
       const stlPlate2 = exportBinaryStl(modelData.nameGeometry, stlNameTransform);
