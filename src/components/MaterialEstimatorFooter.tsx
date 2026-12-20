@@ -20,12 +20,15 @@ interface MaterialEstimatorFooterProps {
   draftingData?: GeneratedDraftingData | null;
   interlockData?: GeneratedInterlockData | null;
   lampData?: GeneratedLampData | null;
+  // Notifica o pai sobre densidade e infill ativos (usado pelo viewport da luminária)
+  onFilamentChange?: (density: number, infillPercent: number) => void;
 }
 
 export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = ({
   draftingData = null,
   interlockData = null,
   lampData = null,
+  onFilamentChange,
 }) => {
   // Density and infill configuration state
   const [selectedPresetId, setSelectedPresetId] = useState<string>('pla');
@@ -71,6 +74,11 @@ export const MaterialEstimatorFooter: React.FC<MaterialEstimatorFooterProps> = (
   const estimation = useMemo(() => {
     return estimateFilamentConsumption(solidVolumeCm3, activeDensity, infillPercent);
   }, [solidVolumeCm3, activeDensity, infillPercent]);
+
+  // Repassa densidade e infill ativos para o pai
+  useEffect(() => {
+    onFilamentChange?.(activeDensity, infillPercent);
+  }, [activeDensity, infillPercent, onFilamentChange]);
 
   // Estimate print cost (R$)
   const estimatedCostBrl = useMemo(() => {

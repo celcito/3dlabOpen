@@ -53,7 +53,14 @@ export async function generateInterlockBatchZip(
       const stlPlate1 = exportBinaryStl(modelData.initialGeometry);
       folder.file(`Plate1_Inicial_${initial}.stl`, stlPlate1);
 
-      const stlPlate2 = exportBinaryStl(modelData.nameGeometry);
+      const stlNameTransform = new THREE.Matrix4();
+      if (itemConfig.invertPeiPlate2) {
+        stlNameTransform.makeRotationX(Math.PI);
+        stlNameTransform.premultiply(
+          new THREE.Matrix4().makeTranslation(0, 0, itemConfig.nameThickness)
+        );
+      }
+      const stlPlate2 = exportBinaryStl(modelData.nameGeometry, stlNameTransform);
       folder.file(`Plate2_Nome_${line1}${line2 ? '_' + line2 : ''}.stl`, stlPlate2);
 
       folder.file(

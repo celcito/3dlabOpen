@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { LampConfig, GeneratedLampData } from '../types/lamp';
 import { formatMeasurement } from '../utils/units';
+import { calculateLampModelVolumeCm3, estimateFilamentConsumption } from '../utils/volumeCalculator';
 import {
   computeAnimatedRgbState,
   LAMP_LIGHT_EFFECT_PRESETS,
@@ -27,6 +28,8 @@ interface LampViewport3DProps {
   config: LampConfig;
   modelData: GeneratedLampData | null;
   isLoading: boolean;
+  filamentDensity?: number;
+  infillPercent?: number;
   onUpdateConfig: (partial: Partial<LampConfig>) => void;
 }
 
@@ -34,6 +37,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   config,
   modelData,
   isLoading,
+  filamentDensity = 1.24,
+  infillPercent = 20,
   onUpdateConfig,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -55,10 +60,42 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   const studioHemiLightRef = useRef<THREE.HemisphereLight | null>(null);
   const studioRimLightRef = useRef<THREE.DirectionalLight | null>(null);
   const roomGroupRef = useRef<THREE.Group | null>(null);
+  const modelGeometriesRef = useRef<{
+    housing: THREE.BufferGeometry | null;
+    base: THREE.BufferGeometry | null;
+    diffuser: THREE.BufferGeometry | null;
+  }>({ housing: null, base: null, diffuser: null });
+
+  // Peso e tempo recalculados com a densidade e o infill ativos no MaterialEstimatorFooter
+  const { weightGrams, printTimeMinutes } = useMemo(() => {
+    if (!modelData) return { weightGrams: 0, printTimeMinutes: 0 };
+    const solidVolumeCm3 = calculateLampModelVolumeCm3(modelData);
+    const { weightGrams: grams } = estimateFilamentConsumption(
+      solidVolumeCm3,
+      filamentDensity,
+      infillPercent
+    );
+    const weight = Math.max(0.1, grams);
+    return {
+      weightGrams: weight,
+      printTimeMinutes: Math.max(25, Math.round(weight * 2.2)),
+    };
+  }, [modelData, filamentDensity, infillPercent]);
 
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
+  // Atraso curto evita que o overlay apareça e suma a cada geração (piscar)
+  const [showLoadingOverlay, setShowLoadingOverlay] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setShowLoadingOverlay(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowLoadingOverlay(true), 200);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const autoRotateRef = useRef(autoRotate);
   autoRotateRef.current = autoRotate;
@@ -324,15 +361,42 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
         clearTimeout(animFrameRef.current);
       }
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+      controls.dispose();
+
+      // Descarta malhas, geometrias e materiais da luminária
+      const disposeMesh = (meshRef: React.MutableRefObject<THREE.Mesh | null>) => {
+        const mesh = meshRef.current;
+        if (!mesh) return;
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach(m => m.dispose());
+        else material.dispose();
+        meshRef.current = null;
+      };
+      disposeMesh(housingMeshRef);
+      disposeMesh(baseMeshRef);
+      disposeMesh(diffuserMeshRef);
+
+      // Descarta geometrias antigas do modelData que não estejam mais ligadas a uma malha
+      const previousGeometries = modelGeometriesRef.current;
+      previousGeometries.housing?.dispose();
+      previousGeometries.base?.dispose();
+      previousGeometries.diffuser?.dispose();
+      modelGeometriesRef.current = { housing: null, base: null, diffuser: null };
+
       bulbGeom.dispose();
       bulbMat.dispose();
       floorMesh.geometry.dispose();
       backWall.geometry.dispose();
       leftWall.geometry.dispose();
       ceiling.geometry.dispose();
+      gridHelper.geometry.dispose();
+      (gridHelper.material as THREE.Material).dispose();
       wallMat.dispose();
       floorMat.dispose();
       envTex.dispose();
+      renderer.forceContextLoss();
       renderer.dispose();
     };
   }, []);
@@ -340,13 +404,15 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
   // Update lamp meshes & lighting state
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene || !modelData) return;
+    if (!scene) return;
 
     const cleanupMesh = (ref: React.MutableRefObject<THREE.Mesh | null>) => {
       if (ref.current) {
         scene.remove(ref.current);
         ref.current.geometry.dispose();
-        (ref.current.material as THREE.Material).dispose();
+        const material = ref.current.material;
+        if (Array.isArray(material)) material.forEach(m => m.dispose());
+        else material.dispose();
         ref.current = null;
       }
     };
@@ -354,6 +420,25 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
     cleanupMesh(housingMeshRef);
     cleanupMesh(baseMeshRef);
     cleanupMesh(diffuserMeshRef);
+
+    // Descarta as geometrias do modelData anterior antes de guardar a nova geração
+    const previousGeometries = modelGeometriesRef.current;
+    if (previousGeometries.housing && previousGeometries.housing !== modelData?.housingGeometry) {
+      previousGeometries.housing.dispose();
+    }
+    if (previousGeometries.base && previousGeometries.base !== modelData?.baseGeometry) {
+      previousGeometries.base.dispose();
+    }
+    if (previousGeometries.diffuser && previousGeometries.diffuser !== modelData?.diffuserGeometry) {
+      previousGeometries.diffuser.dispose();
+    }
+    modelGeometriesRef.current = {
+      housing: modelData?.housingGeometry ?? null,
+      base: modelData?.baseGeometry ?? null,
+      diffuser: modelData?.diffuserGeometry ?? null,
+    };
+
+    if (!modelData) return;
 
     // Housing (matte/satin light-blocking filament)
     const housingMat = new THREE.MeshStandardMaterial({
@@ -493,6 +578,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             <button
               type="button"
               onClick={() => onUpdateConfig({ unit: 'mm' })}
+              aria-label="Usar milímetros"
+              aria-pressed={config.unit === 'mm'}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'mm'
                   ? 'bg-[#632CE5] text-white font-bold shadow-sm'
@@ -504,6 +591,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             <button
               type="button"
               onClick={() => onUpdateConfig({ unit: 'in' })}
+              aria-label="Usar polegadas"
+              aria-pressed={config.unit === 'in'}
               className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-all cursor-pointer ${
                 config.unit === 'in'
                   ? 'bg-[#632CE5] text-white font-bold shadow-sm'
@@ -519,11 +608,11 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           <div className="hidden lg:flex items-center gap-3 bg-[var(--workbench-panel)]/90 backdrop-blur-md border border-[var(--surface-container-high)] rounded-xl px-3 py-1.5 text-[11px] text-[var(--on-surface-variant)] font-mono tabular-nums">
             <span className="flex items-center gap-1">
               <Weight className="w-3.5 h-3.5 text-zinc-400" />
-              <strong className="text-[var(--workbench-text)]">{modelData.dimensions.estimatedWeightGrams}g</strong>
+              <strong className="text-[var(--workbench-text)]">{weightGrams}g</strong>
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-zinc-400" />
-              <strong className="text-[var(--workbench-text)]">~{modelData.dimensions.estimatedPrintTimeMinutes} min</strong>
+              <strong className="text-[var(--workbench-text)]">~{printTimeMinutes} min</strong>
             </span>
           </div>
         )}
@@ -535,6 +624,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => onUpdateConfig({ lightEnabled: !config.lightEnabled })}
           title="Acender / Apagar LED interno para testar projeção de sombra"
+          aria-label="Acender ou apagar LED interno"
+          aria-pressed={config.lightEnabled}
           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
             config.lightEnabled
               ? 'bg-amber-400 text-zinc-900 shadow-sm'
@@ -559,6 +650,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
               type="button"
               onClick={cycleNextEffect}
               title={`Efeito RGB atual: ${activeEffect.label} — clique para alternar animação`}
+              aria-label={`Alterar efeito RGB (atual: ${activeEffect.label})`}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 config.lightEffect !== 'static' && config.lightEnabled
                   ? 'bg-[#632CE5]/10 text-[var(--workbench-text)] border border-[#632CE5]'
@@ -584,6 +676,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
             })
           }
           title="Alternar entre luminária montada ou peças separadas na mesa"
+          aria-label="Alternar layout entre montada e peças na mesa"
+          aria-pressed={config.baseLayout === 'print_bed'}
           className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
             config.baseLayout === 'print_bed'
               ? 'bg-[#632CE5] text-white'
@@ -600,6 +694,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={focusFrontProjection}
           title="Focar face frontal"
+          aria-label="Focar face frontal"
           className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
         >
           <Eye className="w-4 h-4" />
@@ -609,6 +704,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setWireframe(!wireframe)}
           title="Modo Wireframe"
+          aria-label="Alternar modo wireframe"
+          aria-pressed={wireframe}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             wireframe
               ? 'bg-[#632CE5] text-white font-bold'
@@ -622,6 +719,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setAutoRotate(!autoRotate)}
           title="Auto Rotação 360°"
+          aria-label="Alternar auto rotação 360 graus"
+          aria-pressed={autoRotate}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             autoRotate
               ? 'bg-[#632CE5] text-white font-bold'
@@ -635,6 +734,8 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={() => setShowGrid(!showGrid)}
           title="Grade da Mesa (240x240mm)"
+          aria-label="Alternar grade da mesa"
+          aria-pressed={showGrid}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             showGrid
               ? 'bg-[#632CE5]/10 text-[#632CE5]'
@@ -650,6 +751,7 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
           type="button"
           onClick={resetCamera}
           title="Resetar Câmera 3D"
+          aria-label="Resetar câmera 3D"
           className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
         >
           <Maximize2 className="w-4 h-4" />
@@ -677,15 +779,21 @@ export const LampViewport3D: React.FC<LampViewport3DProps> = ({
         </div>
       )}
 
-      {/* Loading Overlay */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-[var(--workbench-viewport)]/70 flex items-center justify-center z-20">
-          <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] shadow-2xl">
-            <span className="w-4 h-4 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold">Gerando Luminária 3D...</span>
-          </div>
+      {/* Loading Overlay: sempre montado com transição de opacidade para não piscar */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-hidden={!showLoadingOverlay}
+        className={`absolute inset-0 bg-[var(--workbench-viewport)]/70 flex items-center justify-center z-20 transition-opacity duration-150 ${showLoadingOverlay ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      >
+        <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] text-[var(--workbench-text)] shadow-2xl">
+          <span
+            aria-hidden="true"
+            className="w-4 h-4 border-2 border-[#632CE5] border-t-transparent rounded-full animate-spin"
+          />
+          <span className="text-xs font-semibold">Gerando Luminária 3D...</span>
         </div>
-      )}
+      </div>
     </div>
   );
 };

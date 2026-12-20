@@ -3,6 +3,7 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LampConfig, GeneratedLampData, LampDimensions } from '../types/lamp';
 import { LAMP_SVG_PRESETS } from './lampPresets';
+import { calculateGeometryVolumeCm3, estimateFilamentConsumption } from './volumeCalculator';
 
 interface NormalizedSvgShape {
   outer: THREE.Vector2[]; // CCW points
@@ -60,6 +61,51 @@ function clampPointsToWindow(
       THREE.MathUtils.clamp(p.y, -halfH, halfH)
     )
   );
+}
+
+/**
+ * Clips a polygon to a convex CCW polygon (Sutherland-Hodgman).
+ */
+function clipPolygonToConvex(
+  subject: THREE.Vector2[],
+  clip: THREE.Vector2[]
+): THREE.Vector2[] {
+  if (subject.length < 3 || clip.length < 3) return [];
+
+  let output = subject.map(p => p.clone());
+
+  for (let i = 0; i < clip.length; i++) {
+    if (output.length === 0) break;
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const edgeCross = (p: THREE.Vector2) =>
+      (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    const inside = (p: THREE.Vector2) => edgeCross(p) >= 0;
+    const intersect = (p1: THREE.Vector2, p2: THREE.Vector2) => {
+      const d1 = edgeCross(p1);
+      const d2 = edgeCross(p2);
+      const t = d1 / (d1 - d2);
+      return new THREE.Vector2(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t);
+    };
+
+    const input = output;
+    output = [];
+    let prev = input[input.length - 1];
+    let prevInside = inside(prev);
+    for (const cur of input) {
+      const curInside = inside(cur);
+      if (curInside) {
+        if (!prevInside) output.push(intersect(prev, cur));
+        output.push(cur);
+      } else if (prevInside) {
+        output.push(intersect(prev, cur));
+      }
+      prev = cur;
+      prevInside = curInside;
+    }
+  }
+
+  return output;
 }
 
 function safeNormalizeAndMerge(geoms: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -524,6 +570,13 @@ function buildTopCapGeometry(
 
   // 'svg_cutout': Top cap projects SVG onto ceiling!
   const safeDia = Math.max(20, (R_inner_in - Math.max(4, config.frameMargin * 0.55)) * 2);
+  const clipRadius = safeDia * 0.48;
+  // Clip window follows the real cap polygon (inset by its apothem), not a bounding square
+  const clipPolygon = makeRegularPolygonPoints(
+    sides,
+    clipRadius / Math.cos(Math.PI / sides),
+    startCornerAngle
+  );
   const topSvgShapes = parseSvgToLampShapes(
     config.svgContent,
     safeDia * 0.86,
@@ -531,7 +584,20 @@ function buildTopCapGeometry(
     config.svgScalePercent,
     0,
     0
-  );
+  )
+    .map(item => {
+      const outer = ensureWinding(
+        cleanPolygonPoints(clipPolygonToConvex(item.outer, clipPolygon), 0.12),
+        false
+      );
+      const holes = item.holes
+        .map(h =>
+          ensureWinding(cleanPolygonPoints(clipPolygonToConvex(h, clipPolygon), 0.12), true)
+        )
+        .filter(h => h.length >= 3);
+      return { outer, holes };
+    })
+    .filter(item => item.outer.length >= 3);
 
   if (topSvgShapes.length === 0) {
     const capShape = shapeFromPoints(outerPts);
@@ -545,12 +611,11 @@ function buildTopCapGeometry(
 
   const parts: THREE.BufferGeometry[] = [];
   const capShape = shapeFromPoints(outerPts);
-  const clipRadius = safeDia * 0.48;
   const bridgeThick = Math.max(0.4, wallThickness - 0.04);
   const bridgeZ = (wallThickness - bridgeThick) / 2;
 
   for (const item of topSvgShapes) {
-    const clamped = clampPointsToWindow(item.outer, clipRadius, clipRadius);
+    const clamped = item.outer;
     const cwHole = ensureWinding(clamped, true);
     if (cwHole.length < 3) continue;
 
@@ -561,10 +626,7 @@ function buildTopCapGeometry(
     capShape.holes.push(p);
 
     for (const h of item.holes) {
-      const ccwIsland = ensureWinding(
-        clampPointsToWindow(h, clipRadius - 0.8, clipRadius - 0.8),
-        false
-      );
+      const ccwIsland = ensureWinding(h, false);
       if (ccwIsland.length < 3) continue;
       try {
         parts.push(
@@ -737,6 +799,17 @@ function buildRemovableBaseGeometry(
   }
 
   return safeNormalizeAndMerge(parts);
+}
+
+/**
+ * Distância em X entre o centro da cúpula e a base/difusor quando baseLayout = 'print_bed'.
+ * Também usada na exportação 3MF para manter o mesmo espaçamento do preview.
+ */
+export function getLampSideSpacing(config: LampConfig): number {
+  const sides = config.shapeType === 'square_box' ? 4 : config.shapeType === 'hex_lantern' ? 6 : 8;
+  const R_in = config.lampWidth / 2;
+  const R_out = R_in / Math.cos(Math.PI / sides);
+  return R_out * 2 + 20;
 }
 
 /**
@@ -917,16 +990,21 @@ export function buildLampGeometries(config: LampConfig): GeneratedLampData {
   );
 
   // Position housing & diffuser depending on baseLayout
-  if (config.baseEnabled && baseGeometry) {
-    if (config.baseLayout === 'assembled') {
+  if (config.baseLayout === 'assembled') {
+    if (config.baseEnabled && baseGeometry) {
       housingGeometry.translate(0, 0, config.baseHeight);
       if (diffuserGeometry) {
         diffuserGeometry.translate(0, 0, config.baseHeight);
       }
-    } else {
-      // 'print_bed': Base sits flat beside housing on Z = 0
-      const shiftX = R_out * 2 + 20;
+    }
+  } else {
+    // 'print_bed': Base sits flat on +X and diffuser panels move to -X, both on Z = 0
+    const shiftX = getLampSideSpacing(config);
+    if (config.baseEnabled && baseGeometry) {
       baseGeometry.translate(shiftX, 0, 0);
+    }
+    if (diffuserGeometry) {
+      diffuserGeometry.translate(-shiftX, 0, 0);
     }
   }
 
@@ -939,12 +1017,32 @@ export function buildLampGeometries(config: LampConfig): GeneratedLampData {
   const size = new THREE.Vector3();
   bbox.getSize(size);
 
-  // Quick print weight & time approximation
-  const wallAreaApprox = sides * sideW * panelH;
-  const approxSolidCm3 =
-    ((wallAreaApprox * config.wallThickness * 0.72) / 1000) +
-    (config.baseEnabled ? (sideW * sideW * config.baseHeight * 0.55) / 1000 : 0);
-  const estimatedWeightGrams = Math.max(8, Math.round(approxSolidCm3 * 0.55 * 1.24));
+  // Peso e tempo alinhados ao volume real usado pelo MaterialEstimatorFooter:
+  // mesmo volume sólido de combinedGeometry, densidade padrão do PLA (1,24 g/cm³)
+  // e preenchimento padrão de 20%.
+  let solidVolumeCm3 = calculateGeometryVolumeCm3(combinedGeometry);
+  if (!Number.isFinite(solidVolumeCm3) || solidVolumeCm3 <= 0) {
+    let partsVolume = calculateGeometryVolumeCm3(housingGeometry);
+    if (baseGeometry) partsVolume += calculateGeometryVolumeCm3(baseGeometry);
+    if (diffuserGeometry) partsVolume += calculateGeometryVolumeCm3(diffuserGeometry);
+    solidVolumeCm3 = partsVolume;
+  }
+  if (!Number.isFinite(solidVolumeCm3) || solidVolumeCm3 <= 0) {
+    // Fallback analítico com o número real de lados, espessura da parede, tampa, base e difusor
+    const wallAreaApprox = sides * sideW * panelH;
+    const topCapAreaApprox =
+      config.topMode !== 'open' ? 0.5 * sides * (R_inner_in + config.wallThickness) ** 2 * Math.sin((2 * Math.PI) / sides) : 0;
+    const diffuserAreaApprox = config.diffuserEnabled
+      ? activePanelCount * Math.max(8, panelW - 2) * Math.max(8, panelH - 4)
+      : 0;
+    solidVolumeCm3 =
+      (wallAreaApprox * config.wallThickness * 0.72) / 1000 +
+      (topCapAreaApprox * config.wallThickness * 0.6) / 1000 +
+      (config.baseEnabled ? (sideW * sideW * config.baseHeight * 0.55) / 1000 : 0) +
+      (diffuserAreaApprox * config.diffuserThickness) / 1000;
+  }
+  const { weightGrams } = estimateFilamentConsumption(solidVolumeCm3, 1.24, 20);
+  const estimatedWeightGrams = Math.max(0.1, weightGrams);
   const estimatedPrintTimeMinutes = Math.max(25, Math.round(estimatedWeightGrams * 2.2));
 
   const dimensions: LampDimensions = {

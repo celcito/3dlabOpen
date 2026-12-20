@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import * as THREE from 'three';
 import { LampConfig, GeneratedLampData } from '../types/lamp';
+import { getLampSideSpacing } from './lampGeometryBuilder';
 
 function extractMeshTriangles(geometry: THREE.BufferGeometry): {
   vertices: Array<{ x: number; y: number; z: number }>;
@@ -82,6 +83,7 @@ export async function generateLamp3mfBlob(
 
   const parts: PartItem[] = [];
   let nextId = 1;
+  const sideSpacing = getLampSideSpacing(config);
 
   // Prepare housing flat on Z=0 for slicing if currently elevated in 'assembled' preview
   const housingFlat = modelData.housingGeometry.clone();
@@ -105,7 +107,7 @@ export async function generateLamp3mfBlob(
     }
     // If assembled in preview, shift base beside housing so parts don't collide on the bed
     if (config.baseLayout === 'assembled') {
-      baseFlat.translate(config.lampWidth * 1.25 + 24, 0, 0);
+      baseFlat.translate(sideSpacing, 0, 0);
     }
     parts.push({
       id: nextId++,
@@ -120,6 +122,11 @@ export async function generateLamp3mfBlob(
     diffFlat.computeBoundingBox();
     if (diffFlat.boundingBox && Math.abs(diffFlat.boundingBox.min.z) > 0.01) {
       diffFlat.translate(0, 0, -diffFlat.boundingBox.min.z);
+    }
+    // In 'print_bed' the builder already moves the diffuser to -X; when assembled it sits
+    // inside the housing, so shift it aside to the opposite side of the base on the bed.
+    if (config.baseLayout === 'assembled') {
+      diffFlat.translate(-sideSpacing, 0, 0);
     }
     parts.push({
       id: nextId++,
