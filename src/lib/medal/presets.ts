@@ -45,6 +45,17 @@ export const INNER_RING_RADIUS_MAX = 90;
 export const INNER_RING_WIDTH_MIN = 0.4;
 export const INNER_RING_WIDTH_MAX = 3;
 
+export const INTERLOCK_NAME_SIZE_MIN = 6;
+export const INTERLOCK_NAME_SIZE_MAX = 40;
+export const INTERLOCK_NAME_POS_MIN = -30;
+export const INTERLOCK_NAME_POS_MAX = 30;
+export const INTERLOCK_NAME_THICKNESS_MIN = 1.5;
+export const INTERLOCK_NAME_THICKNESS_MAX = 6;
+export const INTERLOCK_DEPTH_MIN = 0.8;
+export const INTERLOCK_DEPTH_MAX = 4;
+export const INTERLOCK_TOLERANCE_MIN = 0.05;
+export const INTERLOCK_TOLERANCE_MAX = 0.4;
+
 export const MEDAL_PALETTES: MedalPalette[] = [
   { id: 'ouro-olimpico', name: 'Ouro Olímpico', backgroundColor: '#1A1A1A', rimColor: '#E2A829', handleColor: '#E2A829' },
   { id: 'prata-esportiva', name: 'Prata Esportiva', backgroundColor: '#111827', rimColor: '#D1D5DB', handleColor: '#D1D5DB' },
@@ -94,4 +105,14 @@ export const DEFAULT_MEDAL_CONFIG: MedalConfig = {
   innerRingCount: 1,
   innerRingRadiusPct: 62,
   innerRingWidth: 1.2,
+
+  nameEnabled: false,
+  interlockName: 'Nome',
+  interlockNameSize: 14,
+  interlockNamePosX: 0,
+  interlockNamePosY: 0,
+  interlockNameThickness: 3,
+  interlockDepth: 2,
+  interlockTolerance: 0.15,
+  interlockNameColor: '#FFFFFF',
 };

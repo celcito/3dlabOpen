@@ -22,6 +22,16 @@ import {
   INNER_RING_RADIUS_MIN,
   INNER_RING_WIDTH_MAX,
   INNER_RING_WIDTH_MIN,
+  INTERLOCK_DEPTH_MAX,
+  INTERLOCK_DEPTH_MIN,
+  INTERLOCK_NAME_POS_MAX,
+  INTERLOCK_NAME_POS_MIN,
+  INTERLOCK_NAME_SIZE_MAX,
+  INTERLOCK_NAME_SIZE_MIN,
+  INTERLOCK_NAME_THICKNESS_MAX,
+  INTERLOCK_NAME_THICKNESS_MIN,
+  INTERLOCK_TOLERANCE_MAX,
+  INTERLOCK_TOLERANCE_MIN,
   RIBBON_WIDTH_OPTIONS,
   RIM_HEIGHT_MAX,
   RIM_HEIGHT_MIN,
@@ -150,6 +160,16 @@ export function loadSavedMedalConfig(): MedalConfig {
       innerRingCount: Math.round(clamp(parsed.innerRingCount, 0, INNER_RING_MAX, def.innerRingCount)),
       innerRingRadiusPct: clamp(parsed.innerRingRadiusPct, INNER_RING_RADIUS_MIN, INNER_RING_RADIUS_MAX, def.innerRingRadiusPct),
       innerRingWidth: clamp(parsed.innerRingWidth, INNER_RING_WIDTH_MIN, INNER_RING_WIDTH_MAX, def.innerRingWidth),
+
+      nameEnabled: typeof parsed.nameEnabled === 'boolean' ? parsed.nameEnabled : def.nameEnabled,
+      interlockName: typeof parsed.interlockName === 'string' ? parsed.interlockName : def.interlockName,
+      interlockNameSize: clamp(parsed.interlockNameSize, INTERLOCK_NAME_SIZE_MIN, INTERLOCK_NAME_SIZE_MAX, def.interlockNameSize),
+      interlockNamePosX: clamp(parsed.interlockNamePosX, INTERLOCK_NAME_POS_MIN, INTERLOCK_NAME_POS_MAX, def.interlockNamePosX),
+      interlockNamePosY: clamp(parsed.interlockNamePosY, INTERLOCK_NAME_POS_MIN, INTERLOCK_NAME_POS_MAX, def.interlockNamePosY),
+      interlockNameThickness: clamp(parsed.interlockNameThickness, INTERLOCK_NAME_THICKNESS_MIN, INTERLOCK_NAME_THICKNESS_MAX, def.interlockNameThickness),
+      interlockDepth: clamp(parsed.interlockDepth, INTERLOCK_DEPTH_MIN, INTERLOCK_DEPTH_MAX, def.interlockDepth),
+      interlockTolerance: clamp(parsed.interlockTolerance, INTERLOCK_TOLERANCE_MIN, INTERLOCK_TOLERANCE_MAX, def.interlockTolerance),
+      interlockNameColor: readColor(parsed.interlockNameColor, def.interlockNameColor),
     };
   } catch (err) {
     console.warn('Erro ao carregar medalha do localStorage:', err);
