@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { DraftingTextFont as Font } from './fontLoader';
 import { DraftingToolConfig, GeneratedDraftingData } from '../types/drafting';
 import { createStencilHolePath } from './stencilShapes';
+import { drawSymbol, SYMBOL_SHAPES } from '../lib/pencilTopper/symbols';
+import { buildThreeShapes, extractContoursFromImageData } from '../lib/pencilTopper/contourExtractor';
 
 /**
  * Safely merges indexed and non-indexed BufferGeometries into a clean non-indexed BufferGeometry
@@ -560,6 +562,37 @@ function buildLinearScaleShapes(
 }
 
 /**
+ * Gera shapes 2D de um ícone do módulo de símbolos (viewBox 0..100), centrados na
+ * origem, com `sizeMm` de lado. Desenha no canvas e extrai os contornos (mesmo
+ * caminho dos chaveiros), preservando os vazados dos ícones.
+ */
+function buildSymbolReliefShapes(symbolId: string, sizeMm: number): THREE.Shape[] {
+  if (!symbolId || symbolId === 'none' || !SYMBOL_SHAPES[symbolId] || !(sizeMm > 0)) return [];
+  if (typeof document === 'undefined') return [];
+  const pxPerMm = 20;
+  const padPx = 8;
+  const iconPx = Math.max(8, Math.round(sizeMm * pxPerMm));
+  const side = iconPx + padPx * 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [];
+  ctx.fillStyle = '#000000';
+  drawSymbol(ctx, symbolId, side / 2, side / 2, iconPx);
+  const imageData = ctx.getImageData(0, 0, side, side);
+  const contours = extractContoursFromImageData(
+    imageData,
+    1 / pxPerMm,
+    side / 2,
+    side / 2,
+    0.06,
+    { resimplifyMm: 0.03 }
+  );
+  return buildThreeShapes(contours.outer, contours.holes);
+}
+
+/**
  * Safely clamps stencil (x, y) inside a rectangular area with wall padding.
  */
 function clampPointToBox(
@@ -636,6 +669,8 @@ export function buildDraftingGeometries(
   let bodyShape = new THREE.Shape();
   const markShapes: THREE.Shape[] = [];
   let textShapes: THREE.Shape[] = [];
+  let symbolReliefShapes: THREE.Shape[] = [];
+  const symbolPlacements: { x: number; y: number }[] = [];
 
   // Track bounding region for safe text/stencil placement
   let minBodyX = -50;
@@ -691,11 +726,13 @@ export function buildDraftingGeometries(
     const placedHoles: PlacedCircle[] = [];
 
     // Hanging hole on right margin
+    let rightSafeLimit = maxBodyX - 2.5;
     if (config.hangingHole) {
       const hR = Math.min(config.hangingHoleDiameter / 2, (widthH - 8) / 2, 5);
       const holeX = scaleL / 2 + marginRight * 0.58;
       bodyShape.holes.push(createCircularHole(holeX, 0, hR));
       placedHoles.push({ x: holeX, y: 0, r: hR });
+      rightSafeLimit = holeX - hR - 1.5;
     }
 
     // Sewing / Binding Edge Holes on Ruler
@@ -813,6 +850,30 @@ export function buildDraftingGeometries(
         maxTextW,
         0
       );
+    }
+
+    // Ícone em relevo no começo e/ou no fim da régua (módulo de ícones)
+    if (config.symbolId && config.symbolId !== 'none' && SYMBOL_SHAPES[config.symbolId]) {
+      const showLeft = config.symbolPosition === 'left' || config.symbolPosition === 'both';
+      const showRight = config.symbolPosition === 'right' || config.symbolPosition === 'both';
+      const safeLeft = hasLeftHoles
+        ? minBodyX + holeMargin + holeR + 2.5
+        : minBodyX + 2.5;
+      const scaleZone = config.marksEnabled ? (config.showNumbers ? 13.5 : 8) : 2.5;
+      const freeTop = maxBodyY - scaleZone;
+      const freeBot = minBodyY + (hasBottomHoles ? holeMargin + holeR + 2.5 : 2.5);
+      const freeH = freeTop - freeBot;
+      const bothMax = showLeft && showRight ? (rightSafeLimit - safeLeft - 2) / 2 : 30;
+      const maxIconSize = Math.max(5, Math.min(freeH - 1, 30, bothMax));
+      const iconSize = THREE.MathUtils.clamp(config.symbolSize || 12, 5, maxIconSize);
+      const half = iconSize / 2;
+      const cy = (freeTop + freeBot) / 2;
+      const symbolShapes = buildSymbolReliefShapes(config.symbolId, iconSize);
+      if (symbolShapes.length > 0) {
+        symbolReliefShapes = symbolShapes;
+        if (showLeft) symbolPlacements.push({ x: safeLeft + half, y: cy });
+        if (showRight) symbolPlacements.push({ x: rightSafeLimit - half, y: cy });
+      }
     }
   }
 
@@ -1438,6 +1499,21 @@ export function buildDraftingGeometries(
     textGeometry = rawTextGeom;
   }
 
+  // Build Raised Icon Geometry (ícone em relevo no começo / fim da régua)
+  let iconGeometry: THREE.BufferGeometry | null = null;
+  if (symbolReliefShapes.length > 0 && symbolPlacements.length > 0) {
+    const rawIconGeoms = symbolPlacements.map(pos => {
+      const geom = new THREE.ExtrudeGeometry(symbolReliefShapes, {
+        depth: marksDepth,
+        bevelEnabled: false,
+        curveSegments: 10,
+      });
+      geom.translate(pos.x, pos.y, actualTopZ);
+      return geom;
+    });
+    iconGeometry = safeMergeGeometries(rawIconGeoms);
+  }
+
   // Normalize all output geometries cleanly
   bodyGeometry = safeMergeGeometries([bodyGeometry]);
   if (marksGeometry) {
@@ -1446,10 +1522,14 @@ export function buildDraftingGeometries(
   if (textGeometry) {
     textGeometry = safeMergeGeometries([textGeometry]);
   }
+  if (iconGeometry) {
+    iconGeometry = safeMergeGeometries([iconGeometry]);
+  }
 
   const allParts: THREE.BufferGeometry[] = [bodyGeometry];
   if (marksGeometry) allParts.push(marksGeometry);
   if (textGeometry) allParts.push(textGeometry);
+  if (iconGeometry) allParts.push(iconGeometry);
 
   const combinedGeometry = safeMergeGeometries(allParts);
   combinedGeometry.computeBoundingBox();
@@ -1468,6 +1548,7 @@ export function buildDraftingGeometries(
     bodyGeometry,
     marksGeometry,
     textGeometry,
+    iconGeometry,
     combinedGeometry,
     dimensions: {
       x: dimX,

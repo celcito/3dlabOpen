@@ -38,6 +38,7 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
   const bodyMeshRef = useRef<THREE.Mesh | null>(null);
   const marksMeshRef = useRef<THREE.Mesh | null>(null);
   const textMeshRef = useRef<THREE.Mesh | null>(null);
+  const iconMeshRef = useRef<THREE.Mesh | null>(null);
 
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -220,6 +221,7 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
     cleanupMesh(bodyMeshRef);
     cleanupMesh(marksMeshRef);
     cleanupMesh(textMeshRef);
+    cleanupMesh(iconMeshRef);
 
     // Matte/Satin PLA finish for Body, crisp contrasting PLA for Marks/Text
     const bodyMaterial = new THREE.MeshStandardMaterial({
@@ -266,6 +268,14 @@ export const DraftingViewport3D: React.FC<DraftingViewport3DProps> = ({
       textMesh.receiveShadow = true;
       textMeshRef.current = textMesh;
       scene.add(textMesh);
+    }
+
+    if (modelData.iconGeometry) {
+      const iconMesh = new THREE.Mesh(modelData.iconGeometry, textMaterial);
+      iconMesh.castShadow = true;
+      iconMesh.receiveShadow = true;
+      iconMeshRef.current = iconMesh;
+      scene.add(iconMesh);
     }
   }, [
     modelData,

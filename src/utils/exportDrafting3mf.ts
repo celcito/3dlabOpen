@@ -118,6 +118,19 @@ export async function generateDrafting3mfBlob(
     });
   }
 
+  // 4. Ícone em relevo (começo / fim da régua)
+  if (modelData.iconGeometry) {
+    const iColor = config.syncTextColorWithMarks
+      ? config.marksColor
+      : config.textColor || '#FFFFFF';
+    parts.push({
+      id: nextId++,
+      name: `${toolLabel}_Icone_Relevo`,
+      colorHex: (iColor + 'FF').replace('##', '#'),
+      geom: modelData.iconGeometry,
+    });
+  }
+
   const colorItemsXml = parts
     .map(p => `      <color color="${p.colorHex}" />`)
     .join('\n');

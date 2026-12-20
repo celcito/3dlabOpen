@@ -61,6 +61,10 @@ const DEFAULT_CONFIG: DraftingToolConfig = {
     { id: 'st_init_5', shape: 'hexagon', size: 14, x: 56, y: -1.3, rotation: 0 },
   ],
 
+  symbolId: 'none',
+  symbolPosition: 'left',
+  symbolSize: 12,
+
   bodyColor: '#064E3B',
   marksColor: '#FFFFFF',
   textColor: '#FFFFFF',

@@ -12,6 +12,7 @@ import {
   Trash2,
   Wand2,
   Copy,
+  Sparkles,
 } from 'lucide-react';
 import {
   DraftingToolConfig,
@@ -27,6 +28,7 @@ import {
 } from '../utils/stencilShapes';
 import { MeasurementSlider } from './MeasurementSlider';
 import { FontPicker } from '../components/FontPicker';
+import { SymbolPicker } from '../components/SymbolPicker';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 import { formatMeasurement } from '../utils/units';
 
@@ -1141,10 +1143,42 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
           )}
         </section>
 
-        {/* 05. Cores de Filamento (3MF) */}
+        {/* 05. Ícone em Relevo (Régua) */}
+        {config.toolType === 'ruler' && (
+          <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
+            <SectionTitle icon={<Sparkles className="w-3.5 h-3.5 text-[#632CE5]" />}>
+              05. Ícone em Relevo
+            </SectionTitle>
+
+            <p className="text-[10px] text-[var(--on-surface-variant)] leading-relaxed">
+              Ícone em relevo no começo e/ou no fim da régua.
+            </p>
+
+            <SymbolPicker
+              symbolId={config.symbolId}
+              symbolPosition={config.symbolPosition}
+              onChange={patch => onUpdateConfig(patch)}
+            />
+
+            {config.symbolId !== 'none' && (
+              <MeasurementSlider
+                id="drafting-symbol-size"
+                label="Tamanho do Ícone"
+                valueMm={config.symbolSize}
+                minMm={5}
+                maxMm={30}
+                stepMm={1}
+                unit={config.unit}
+                onChangeMm={val => onUpdateConfig({ symbolSize: val })}
+              />
+            )}
+          </section>
+        )}
+
+        {/* 06. Cores de Filamento (3MF) */}
         <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
           <SectionTitle icon={<Palette className="w-3.5 h-3.5 text-[#632CE5]" />}>
-            05. Cores de Filamento (3MF)
+            06. Cores de Filamento (3MF)
           </SectionTitle>
 
           <div className="grid grid-cols-2 gap-1.5">

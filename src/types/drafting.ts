@@ -90,6 +90,11 @@ export interface DraftingToolConfig {
   stencilEnabled: boolean;
   stencils: StencilItem[];
 
+  // Ícone em relevo no começo / fim da régua (módulo de símbolos)
+  symbolId: string; // id de SYMBOL_SHAPES ou 'none'
+  symbolPosition: 'left' | 'right' | 'both';
+  symbolSize: number; // mm
+
   // Colors (3MF Multicolor)
   bodyColor: string;
   marksColor: string;
@@ -101,6 +106,7 @@ export interface GeneratedDraftingData {
   bodyGeometry: any; // THREE.BufferGeometry
   marksGeometry: any | null; // THREE.BufferGeometry (ticks & numbers)
   textGeometry: any | null; // THREE.BufferGeometry (custom text when raised)
+  iconGeometry: any | null; // THREE.BufferGeometry (raised icon on ruler ends)
   combinedGeometry: any; // THREE.BufferGeometry
   dimensions: {
     x: number;
