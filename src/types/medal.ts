@@ -50,11 +50,23 @@ export interface MedalConfig {
   innerRingCount: number;
   innerRingRadiusPct: number;
   innerRingWidth: number;
+
+  // Nome intertravado (peça separada que encaixa na cavidade do corpo)
+  nameEnabled: boolean;
+  interlockName: string;
+  interlockNameSize: number;
+  interlockNamePosX: number;
+  interlockNamePosY: number;
+  interlockNameThickness: number;
+  interlockDepth: number;
+  interlockTolerance: number;
+  interlockNameColor: string;
 }
 
 export interface GeneratedMedal {
   baseMesh?: import('three').Mesh;
   reliefMesh?: import('three').Mesh;
   handleMesh?: import('three').Mesh;
+  nameMesh?: import('three').Mesh;
   dimensions: import('./pencilTopper').Model3DDimensions;
 }

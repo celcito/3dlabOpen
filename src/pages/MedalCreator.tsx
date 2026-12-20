@@ -41,17 +41,31 @@ export default function MedalCreator() {
     try {
       const model = await generateMedalModel(config);
       const handleColor = resolveHandleColor(config);
-      const items = [
-        model.baseMesh
-          ? { geom: model.baseMesh.geometry, color: config.backgroundColor, name: '1_Base_da_Medalha' }
-          : null,
-        model.reliefMesh
-          ? { geom: model.reliefMesh.geometry, color: config.rimColor, name: '2_Borda_e_Relevo' }
-          : null,
-        model.handleMesh
-          ? { geom: model.handleMesh.geometry, color: handleColor, name: '3_Passador_de_Fita' }
-          : null,
-      ].filter(Boolean) as { geom: import('three').BufferGeometry; color: string; name: string }[];
+      const items: { geom: import('three').BufferGeometry; color: string; name: string }[] = [];
+      if (model.baseMesh) {
+        items.push({ geom: model.baseMesh.geometry, color: config.backgroundColor, name: '1_Base_da_Medalha' });
+      }
+      if (model.reliefMesh) {
+        items.push({ geom: model.reliefMesh.geometry, color: config.rimColor, name: '2_Borda_e_Relevo' });
+      }
+      if (model.handleMesh) {
+        items.push({ geom: model.handleMesh.geometry, color: handleColor, name: '3_Passador_de_Fita' });
+      }
+      if (model.nameMesh) {
+        // Nome sai como peça à parte, ao lado da medalha e apoiado no Z = 0.
+        const nameGeom = model.nameMesh.geometry.clone();
+        nameGeom.computeBoundingBox();
+        let medalMaxX = -Infinity;
+        for (const item of items) {
+          item.geom.computeBoundingBox();
+          if (item.geom.boundingBox) medalMaxX = Math.max(medalMaxX, item.geom.boundingBox.max.x);
+        }
+        const nb = nameGeom.boundingBox;
+        if (nb && Number.isFinite(medalMaxX)) {
+          nameGeom.translate(medalMaxX + 8 - nb.min.x, 0, -nb.min.z);
+        }
+        items.push({ geom: nameGeom, color: config.interlockNameColor, name: '4_Nome_Intertravado' });
+      }
 
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
       const filename = `Medalha_${safeName(config)}_${timestamp}.3mf`;
