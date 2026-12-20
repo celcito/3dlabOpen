@@ -1080,9 +1080,34 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
     }
   }
 
+  // Normaliza todas as partes do relevo (recortadas pelo CSG e não recortadas)
+  // para o mesmo formato (sem índice, só posição e normal) antes do merge, para
+  // o merge não falhar quando só algumas partes foram recortadas.
+  const normalizedReliefParts = reliefParts
+    .map(part => {
+      const src = part.index ? part.toNonIndexed() : part;
+      const srcPos = src.getAttribute('position');
+      if (!srcPos || srcPos.count === 0) return null;
+      const normalized = new THREE.BufferGeometry();
+      normalized.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(new Float32Array(srcPos.array), srcPos.itemSize)
+      );
+      normalized.computeVertexNormals();
+      normalized.computeBoundingBox();
+      return normalized;
+    })
+    .filter((g): g is THREE.BufferGeometry => g !== null);
+
   let reliefGeom: THREE.BufferGeometry | null = null;
-  if (reliefParts.length === 1) reliefGeom = reliefParts[0];
-  else if (reliefParts.length > 1) reliefGeom = BufferGeometryUtils.mergeGeometries(reliefParts, false);
+  if (normalizedReliefParts.length === 1) reliefGeom = normalizedReliefParts[0];
+  else if (normalizedReliefParts.length > 1) {
+    reliefGeom = BufferGeometryUtils.mergeGeometries(normalizedReliefParts, false);
+    if (!reliefGeom) {
+      console.warn('Falha ao juntar as partes do relevo da medalha.');
+      reliefGeom = normalizedReliefParts[0];
+    }
+  }
 
   // --- 7) centralizar XY ---------------------------------------------------
   const all: THREE.BufferGeometry[] = [];
