@@ -987,11 +987,9 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
     if (handleRimGeom) reliefParts.push(handleRimGeom);
   }
 
-  let reliefGeom: THREE.BufferGeometry | null = null;
-  if (reliefParts.length === 1) reliefGeom = reliefParts[0];
-  else if (reliefParts.length > 1) reliefGeom = BufferGeometryUtils.mergeGeometries(reliefParts, false);
-
   // --- 6b) nome intertravado: peça do nome + cavidade na base --------------
+  // A cavidade também limpa o relevo (borda, anéis, texto, arte e borda da
+  // alça) sob o nome, para o nome encaixar sem relevo por cima.
   let rawNameGeom: THREE.BufferGeometry | null = null;
   if (config.nameEnabled && config.interlockName.trim() && baseGeom) {
     try {
@@ -1027,8 +1025,16 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
           );
           rawNameGeom = letters;
 
+          const cutterBottomZ = config.baseThickness - depth;
+          const cutterTopZ =
+            Math.max(
+              config.baseThickness + rimHeightMm,
+              config.baseThickness + decorHeightMm,
+              wantsHandleRim ? config.handleThicknessZ + rimHeightMm : 0,
+              config.baseThickness
+            ) + 2;
           const cutter = new THREE.ExtrudeGeometry(nameResult.shapes, {
-            depth: depth + 2,
+            depth: cutterTopZ - cutterBottomZ,
             bevelEnabled: true,
             bevelThickness: 0.001,
             bevelSize: tolerance,
@@ -1037,23 +1043,46 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
           cutter.translate(
             config.interlockNamePosX,
             config.interlockNamePosY,
-            config.baseThickness - depth
+            cutterBottomZ
           );
 
-          const evaluator = new Evaluator();
-          evaluator.useGroups = false;
-          const baseBrush = new Brush(baseGeom);
-          baseBrush.updateMatrixWorld();
-          const cutterBrush = new Brush(cutter);
-          cutterBrush.updateMatrixWorld();
-          const result = evaluator.evaluate(baseBrush, cutterBrush, SUBTRACTION);
-          baseGeom = cleanCsgGeometry(result.geometry);
+          const subtractCutter = (target: THREE.BufferGeometry): THREE.BufferGeometry => {
+            const evaluator = new Evaluator();
+            evaluator.useGroups = false;
+            const targetBrush = new Brush(target);
+            targetBrush.updateMatrixWorld();
+            const cutterBrush = new Brush(cutter);
+            cutterBrush.updateMatrixWorld();
+            const result = evaluator.evaluate(targetBrush, cutterBrush, SUBTRACTION);
+            return cleanCsgGeometry(result.geometry);
+          };
+
+          baseGeom = subtractCutter(baseGeom);
+
+          cutter.computeBoundingBox();
+          const cutterBox = cutter.boundingBox;
+          for (let i = 0; i < reliefParts.length; i++) {
+            const part = reliefParts[i];
+            part.computeBoundingBox();
+            if (!cutterBox || !part.boundingBox || !cutterBox.intersectsBox(part.boundingBox)) {
+              continue;
+            }
+            try {
+              reliefParts[i] = subtractCutter(part);
+            } catch (reliefErr) {
+              console.warn('Falha ao remover o relevo sobre a cavidade do nome:', reliefErr);
+            }
+          }
         }
       }
     } catch (err) {
       console.warn('Erro ao gerar o nome intertravado, a usar a medalha sem cavidade:', err);
     }
   }
+
+  let reliefGeom: THREE.BufferGeometry | null = null;
+  if (reliefParts.length === 1) reliefGeom = reliefParts[0];
+  else if (reliefParts.length > 1) reliefGeom = BufferGeometryUtils.mergeGeometries(reliefParts, false);
 
   // --- 7) centralizar XY ---------------------------------------------------
   const all: THREE.BufferGeometry[] = [];
