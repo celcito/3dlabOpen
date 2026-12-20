@@ -6,7 +6,7 @@ import type {
   GeneratedFlexiName,
 } from '../../types/flexiName';
 import { blockPaddingMm, layoutBlocks, reliefLayerStepMm } from './layout';
-import { computeJointParts, type JointBox } from './joint';
+import { computeJointParts, type FlexiJointParts, type JointBox } from './joint';
 import {
   buildThreeShapes,
   computeEnclosedEmptyMask,
@@ -210,6 +210,8 @@ export interface FlexiReliefPlan {
 /** Peça a desenhar no canvas: uma letra ou um ícone. */
 interface FlexiPiece {
   label: string;
+  /** O ícone é centrado no bloco; as letras partem da linha de base comum. */
+  isIcon: boolean;
   size: LetterCanvas;
   draw: (ctx: CanvasRenderingContext2D, dilationMm: number) => void;
 }
@@ -282,6 +284,7 @@ export function planFlexiLetters(
     }
     return {
       label: `Icone_${symbolId}`,
+      isIcon: true,
       size: iconSize,
       draw: (ctx, dilationMm) => {
         ctx.clearRect(0, 0, iconSize.width, iconSize.height);
@@ -325,6 +328,7 @@ export function planFlexiLetters(
   for (const char of chars) {
     pieces.push({
       label: char,
+      isIcon: false,
       size,
       draw: (ctx, dilationMm) => drawLetter(ctx, char, fontStyle, size, dilationMm),
     });
@@ -362,24 +366,32 @@ export function planFlexiLetters(
         const shapes = buildThreeShapes(contours.outer, contours.holes);
         layers.push({ color: colors[index], shapes, box: contoursBox(contours.outer) });
       }
-      return { char: piece.label, layers };
+      return { char: piece.label, isIcon: piece.isIcon, layers };
     })
     .filter((item) => item.layers.some((layer) => layer.shapes.length > 0));
 
   if (perPiece.length === 0) return [];
 
-  // Linha de base comum: o bloco tem a altura da letra mais alta e da mais funda.
+  // Linha de base comum das letras: o bloco tem a altura da letra mais alta e da mais funda.
   let ascent = 0;
   let descent = 0;
+  let iconSpan = 0;
   for (const item of perPiece) {
     for (const layer of item.layers) {
-      ascent = Math.max(ascent, layer.box.max.y);
-      descent = Math.max(descent, -layer.box.min.y);
+      if (item.isIcon) {
+        iconSpan = Math.max(iconSpan, layer.box.max.y - layer.box.min.y);
+      } else {
+        ascent = Math.max(ascent, layer.box.max.y);
+        descent = Math.max(descent, -layer.box.min.y);
+      }
     }
   }
   if (ascent <= 0) ascent = Math.max(1, config.letterHeight);
-  const height = ascent + descent + 2 * pad;
-  const baseY = pad + descent;
+  // Altura: a maior entre as letras e o ícone (com a margem), para o bloco não crescer.
+  const lettersSpan = ascent + descent;
+  const inner = Math.max(lettersSpan, iconSpan);
+  const height = inner + 2 * pad;
+  const baseY = pad + (inner - lettersSpan) / 2 + descent;
 
   const widths = perPiece.map((item) => {
     const widest = Math.max(...item.layers.map((layer) => layer.box.max.x - layer.box.min.x));
@@ -391,13 +403,14 @@ export function planFlexiLetters(
     // A camada mais larga (base) fica centrada no bloco.
     const baseBox = item.layers[0].box;
     const centerX = (baseBox.min.x + baseBox.max.x) / 2;
+    const centerY = (baseBox.min.y + baseBox.max.y) / 2;
     return {
       char: item.char,
       x: xs[index],
       width: widths[index],
       height,
       shiftX: xs[index] + widths[index] / 2 - centerX,
-      shiftY: baseY,
+      shiftY: item.isIcon ? height / 2 - centerY : baseY,
       layers: item.layers,
     };
   });
@@ -407,6 +420,54 @@ export function planFlexiLetters(
 function jointBox(box: JointBox): THREE.BufferGeometry {
   const geom = new THREE.BoxGeometry(box.x1 - box.x0, box.y1 - box.y0, box.z1 - box.z0);
   geom.translate((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, (box.z0 + box.z1) / 2);
+  return geom;
+}
+
+/**
+ * Dedo da junta: perfil em (x, z) — retângulo da raiz até o arco da ponta —
+ * extrudado na largura da língua, ocupando a altura total do bloco (z 0..T).
+ */
+export function coreGeometry(parts: FlexiJointParts): THREE.BufferGeometry {
+  const { core, yc } = parts;
+  const half = (core.z1 - core.z0) / 2;
+  const mid = (core.z0 + core.z1) / 2;
+  const shape = new THREE.Shape();
+  if (core.tipR >= half) {
+    // O arco encontra as faces de topo e base: recorta o retângulo.
+    const beta = Math.asin(half / core.tipR);
+    const dx = Math.sqrt(core.tipR * core.tipR - half * half);
+    shape.moveTo(core.x0, core.z0);
+    shape.lineTo(core.tipCx + dx, core.z0);
+    shape.absarc(core.tipCx, mid, core.tipR, -beta, beta, false);
+    shape.lineTo(core.x0, core.z1);
+  } else {
+    // Ponta mais estreita que a espessura: arestas verticais + semicírculo.
+    shape.moveTo(core.x0, core.z0);
+    shape.lineTo(core.tipCx, core.z0);
+    shape.lineTo(core.tipCx, mid - core.tipR);
+    shape.absarc(core.tipCx, mid, core.tipR, -Math.PI / 2, Math.PI / 2, false);
+    shape.lineTo(core.tipCx, core.z1);
+    shape.lineTo(core.x0, core.z1);
+  }
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: core.yHalf * 2,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  // Plano (x, z) do desenho vira (x, y, z) do mundo: extrusão em y.
+  geom.rotateX(Math.PI / 2);
+  geom.translate(0, yc + core.yHalf, 0);
+  return geom;
+}
+
+/** Asa cilíndrica em Y atrás do lábio: bate no degrau quando puxam a junta. */
+export function wingsGeometry(parts: FlexiJointParts): THREE.BufferGeometry {
+  const geom = new THREE.CylinderGeometry(parts.wingR, parts.wingR, parts.wingOuter * 2, 32);
+  geom.translate(
+    parts.wingCx,
+    parts.yc,
+    (parts.core.z0 + parts.core.z1) / 2
+  );
   return geom;
 }
 
@@ -501,7 +562,7 @@ export async function generateFlexiNameModel(
     })
   );
 
-  // Dobradiças: língua com cabeça no bloco da esquerda, túnel na direita.
+  // Dobradiças: dedo com asas no bloco da esquerda, fenda aberta na direita.
   for (let i = 0; i < plans.length - 1; i++) {
     const parts = computeJointParts({
       totalThickness: bodyTopZ,
@@ -509,11 +570,12 @@ export async function generateFlexiNameModel(
       jointGap: config.jointGap,
       blockHeight,
       rightFace: plans[i].x + plans[i].width,
+      femaleWidth: plans[i + 1].width,
     });
-    blocks[i] = union(union(blocks[i], jointBox(parts.tongue)), jointBox(parts.head));
+    blocks[i] = union(union(blocks[i], coreGeometry(parts)), wingsGeometry(parts));
     blocks[i + 1] = subtract(
-      subtract(blocks[i + 1], jointBox(parts.throat)),
-      jointBox(parts.chamber)
+      subtract(blocks[i + 1], jointBox(parts.channel)),
+      jointBox(parts.cavity)
     );
   }
 

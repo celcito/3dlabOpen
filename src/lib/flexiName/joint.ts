@@ -19,87 +19,113 @@ export interface FlexiJointInput {
   blockHeight: number;
   /** X da face direita do bloco da esquerda (R). */
   rightFace: number;
+  /** Largura do bloco da direita (fêmea), para a fenda nunca atravessá-lo. */
+  femaleWidth: number;
 }
 
 export interface FlexiJointParts {
-  clear: number;
-  roofT: number;
-  plateT: number;
+  /** Profundidade do lábio que trava a asa ao puxar. */
   lipT: number;
-  headLen: number;
-  root: number;
-  headW: number;
-  tongue: JointBox;
-  head: JointBox;
-  throat: JointBox;
-  chamber: JointBox;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
+  /** Folga em x/z entre asa e cavidade. */
+  clearX: number;
+  /** Raio da asa cilíndrica. */
+  wingR: number;
+  /** Meia-projeção da asa em y. */
+  wingOuter: number;
+  /** Centro da asa em x. */
+  wingCx: number;
+  /** Centro em y do bloco. */
+  yc: number;
+  /** Dedo de altura total: perfil em x/z com ponta arredondada. */
+  core: {
+    /** X da raiz dentro do bloco da esquerda. */
+    x0: number;
+    /** X do centro do arco da ponta. */
+    tipCx: number;
+    tipR: number;
+    z0: number;
+    z1: number;
+    /** Meia-largura do dedo em y. */
+    yHalf: number;
+  };
+  /** Fenda aberta no topo e na base do bloco da direita. */
+  channel: JointBox;
+  /** Bolsa que aloja as asas atrás do lábio. */
+  cavity: JointBox;
 }
 
 /**
- * Trava por forma da junta: a língua com cabeça nasce no bloco da esquerda e
- * entra num túnel (garganta + câmara) aberto no bloco da direita, tudo à
- * meia-espessura para não abrir sulco na face de topo.
+ * Trava por forma da junta: dedo de altura total nasce no bloco da esquerda e
+ * entra na fenda aberta do bloco da direita; as asas cilíndricas atrás do lábio
+ * impedem o desmonte. Proporções medidas na referência 148_flexi_keychain_name.
  * Devolve só números — quem aplica a CSG é `geometry.ts`.
  */
 export function computeJointParts(input: FlexiJointInput): FlexiJointParts {
-  const { totalThickness: T, tongueWidth, jointGap, blockHeight, rightFace } = input;
+  const {
+    totalThickness: T,
+    tongueWidth,
+    jointGap,
+    blockHeight,
+    rightFace,
+    femaleWidth,
+  } = input;
 
-  const clear = Math.max(0.15, tongueWidth * 0.06);
-  const roofT = clamp(T * 0.22, 0.6, 1.2);
-  const plateT = T - 2 * (roofT + clear);
-  const lipT = 1.0;
-  const headLen = 2.5;
-  const root = 0.6;
-  const headW = tongueWidth + 2 * (1.5 + clear);
+  // A fenda nunca atravessa o bloco da direita; a cavidade sempre cabe em H.
+  const Tj = Math.min(T, (femaleWidth - 1.2) / 1.138);
+  const W = Math.min(tongueWidth, (blockHeight / 2 - 1) / 1.114);
 
-  const jointFace = rightFace + jointGap;
+  const lipT = Math.max(0.35, 0.133 * Tj);
+  const clearX = Math.max(0.25, 0.131 * Tj);
+  const wingR = 0.236 * Tj;
+  const tipR = 0.553 * Tj;
+
+  const mouth = rightFace + jointGap;
   const yc = blockHeight / 2;
-  const zc = T / 2;
-  const plateHalf = plateT / 2;
+  const mid = T / 2;
+
+  const wingCx = mouth + lipT + wingR + clearX;
+  const tipCx = wingCx - 0.053 * Tj;
+  const tip = tipCx + tipR;
+  const fundo = tip + Math.max(0.25, 0.138 * Tj);
+
+  const canalHalf = 0.789 * W;
+  const wingOuter = 1.045 * W;
+  const cavityHalf = Math.min(
+    blockHeight / 2 - 0.7,
+    wingOuter + Math.max(0.2, 0.069 * W)
+  );
+  const cavityZHalf = wingR + clearX;
 
   return {
-    clear,
-    roofT,
-    plateT,
     lipT,
-    headLen,
-    root,
-    headW,
-    tongue: {
-      x0: rightFace - root,
-      x1: jointFace + lipT + clear + headLen,
-      y0: yc - tongueWidth / 2,
-      y1: yc + tongueWidth / 2,
-      z0: zc - plateHalf,
-      z1: zc + plateHalf,
+    clearX,
+    wingR,
+    wingOuter,
+    wingCx,
+    yc,
+    core: {
+      x0: rightFace - 0.6,
+      tipCx,
+      tipR,
+      z0: 0,
+      z1: T,
+      yHalf: W / 2,
     },
-    head: {
-      x0: jointFace + lipT + clear,
-      x1: jointFace + lipT + clear + headLen,
-      y0: yc - headW / 2,
-      y1: yc + headW / 2,
-      z0: zc - plateHalf,
-      z1: zc + plateHalf,
+    channel: {
+      x0: mouth - 1,
+      x1: fundo,
+      y0: yc - canalHalf,
+      y1: yc + canalHalf,
+      z0: -1,
+      z1: T + 1,
     },
-    throat: {
-      x0: jointFace,
-      x1: jointFace + lipT + clear,
-      y0: yc - (tongueWidth / 2 + clear),
-      y1: yc + (tongueWidth / 2 + clear),
-      z0: zc - (plateHalf + clear),
-      z1: zc + (plateHalf + clear),
-    },
-    chamber: {
-      x0: jointFace + lipT,
-      x1: jointFace + lipT + clear + headLen + clear,
-      y0: yc - (headW / 2 + clear),
-      y1: yc + (headW / 2 + clear),
-      z0: zc - (plateHalf + clear),
-      z1: zc + (plateHalf + clear),
+    cavity: {
+      x0: mouth + lipT,
+      x1: wingCx + wingR + clearX,
+      y0: yc - cavityHalf,
+      y1: yc + cavityHalf,
+      z0: mid - cavityZHalf,
+      z1: mid + cavityZHalf,
     },
   };
 }

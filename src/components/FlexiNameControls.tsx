@@ -366,8 +366,8 @@ export function FlexiNameControls({
           onChange={(value) => onChange({ ...config, tongueWidth: value })}
         />
         <p className="text-[9px] text-zinc-600 leading-snug -mt-2">
-          A língua com cabeça fica no bloco da esquerda e entra no túnel do bloco da direita; a
-          cabeça impede a junta de desmontar depois de imprimir.
+          O dedo com asas nasce no bloco da esquerda e entra na fenda aberta do bloco da
+          direita; as asas atrás do lábio impedem a junta de desmontar depois de imprimir.
         </p>
       </section>
 
