@@ -6,7 +6,7 @@ import type {
   GeneratedFlexiName,
 } from '../../types/flexiName';
 import { blockPaddingMm, layoutBlocks, reliefLayerStepMm } from './layout';
-import { computeJointParts, type JointBox } from './joint';
+import { computeJointParts, type FlexiJointParts, type JointBox } from './joint';
 import {
   buildThreeShapes,
   computeEnclosedEmptyMask,
@@ -423,6 +423,54 @@ function jointBox(box: JointBox): THREE.BufferGeometry {
   return geom;
 }
 
+/**
+ * Dedo da junta: perfil em (x, z) — retângulo da raiz até o arco da ponta —
+ * extrudado na largura da língua, ocupando a altura total do bloco (z 0..T).
+ */
+export function coreGeometry(parts: FlexiJointParts): THREE.BufferGeometry {
+  const { core, yc } = parts;
+  const half = (core.z1 - core.z0) / 2;
+  const mid = (core.z0 + core.z1) / 2;
+  const shape = new THREE.Shape();
+  if (core.tipR >= half) {
+    // O arco encontra as faces de topo e base: recorta o retângulo.
+    const beta = Math.asin(half / core.tipR);
+    const dx = Math.sqrt(core.tipR * core.tipR - half * half);
+    shape.moveTo(core.x0, core.z0);
+    shape.lineTo(core.tipCx + dx, core.z0);
+    shape.absarc(core.tipCx, mid, core.tipR, -beta, beta, false);
+    shape.lineTo(core.x0, core.z1);
+  } else {
+    // Ponta mais estreita que a espessura: arestas verticais + semicírculo.
+    shape.moveTo(core.x0, core.z0);
+    shape.lineTo(core.tipCx, core.z0);
+    shape.lineTo(core.tipCx, mid - core.tipR);
+    shape.absarc(core.tipCx, mid, core.tipR, -Math.PI / 2, Math.PI / 2, false);
+    shape.lineTo(core.tipCx, core.z1);
+    shape.lineTo(core.x0, core.z1);
+  }
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: core.yHalf * 2,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  // Plano (x, z) do desenho vira (x, y, z) do mundo: extrusão em y.
+  geom.rotateX(Math.PI / 2);
+  geom.translate(0, yc + core.yHalf, 0);
+  return geom;
+}
+
+/** Asa cilíndrica em Y atrás do lábio: bate no degrau quando puxam a junta. */
+export function wingsGeometry(parts: FlexiJointParts): THREE.BufferGeometry {
+  const geom = new THREE.CylinderGeometry(parts.wingR, parts.wingR, parts.wingOuter * 2, 32);
+  geom.translate(
+    parts.wingCx,
+    parts.yc,
+    (parts.core.z0 + parts.core.z1) / 2
+  );
+  return geom;
+}
+
 /** Bloco da letra: retângulo de cantos redondos, da espessura pedida. */
 export function makeBlockGeometry(
   plan: FlexiLetterPlan,
@@ -514,7 +562,7 @@ export async function generateFlexiNameModel(
     })
   );
 
-  // Dobradiças: língua com cabeça no bloco da esquerda, túnel na direita.
+  // Dobradiças: dedo com asas no bloco da esquerda, fenda aberta na direita.
   for (let i = 0; i < plans.length - 1; i++) {
     const parts = computeJointParts({
       totalThickness: bodyTopZ,
@@ -522,11 +570,12 @@ export async function generateFlexiNameModel(
       jointGap: config.jointGap,
       blockHeight,
       rightFace: plans[i].x + plans[i].width,
+      femaleWidth: plans[i + 1].width,
     });
-    blocks[i] = union(union(blocks[i], jointBox(parts.tongue)), jointBox(parts.head));
+    blocks[i] = union(union(blocks[i], coreGeometry(parts)), wingsGeometry(parts));
     blocks[i + 1] = subtract(
-      subtract(blocks[i + 1], jointBox(parts.throat)),
-      jointBox(parts.chamber)
+      subtract(blocks[i + 1], jointBox(parts.channel)),
+      jointBox(parts.cavity)
     );
   }
 

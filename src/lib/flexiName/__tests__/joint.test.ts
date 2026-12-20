@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { intersect, subtract, union } from '../../../../lib/csg';
 import { computeJointParts, type JointBox } from '../joint';
+import { coreGeometry, wingsGeometry } from '../geometry';
 import { blockPaddingMm } from '../layout';
 
 const tongueWidth = 3.2;
@@ -10,15 +11,21 @@ const thickness = 3;
 const letterHeight = 16;
 const bevel = Math.min(0.4, letterHeight * 0.025);
 const totalT = thickness + 2 * bevel;
-const pad = blockPaddingMm(tongueWidth);
-/** Bloco mais estreito possível: a letra tem largura mínima de 0,2 mm. */
-const blockWidth = 0.2 + 2 * pad;
 const blockHeight = 16;
-const rightFace = blockWidth;
 
-function blockBox(x: number): THREE.BufferGeometry {
-  const geom = new THREE.BoxGeometry(blockWidth, blockHeight, totalT);
-  geom.translate(x + blockWidth / 2, blockHeight / 2, totalT / 2);
+/** Bloco mais estreito possível: a letra tem largura mínima de 0,2 mm. */
+function blockWidthFor(W: number): number {
+  return 0.2 + 2 * blockPaddingMm(W);
+}
+
+function blockBox(
+  x: number,
+  width: number,
+  height: number,
+  T: number
+): THREE.BufferGeometry {
+  const geom = new THREE.BoxGeometry(width, height, T);
+  geom.translate(x + width / 2, height / 2, T / 2);
   return geom;
 }
 
@@ -28,20 +35,34 @@ function solid(box: JointBox): THREE.BufferGeometry {
   return geom;
 }
 
-function buildPair() {
+interface PairOpts {
+  T?: number;
+  W?: number;
+  H?: number;
+}
+
+function buildPair(opts: PairOpts = {}) {
+  const T = opts.T ?? totalT;
+  const W = opts.W ?? tongueWidth;
+  const H = opts.H ?? blockHeight;
+  const width = blockWidthFor(W);
   const parts = computeJointParts({
-    totalThickness: totalT,
-    tongueWidth,
+    totalThickness: T,
+    tongueWidth: W,
     jointGap,
-    blockHeight,
-    rightFace,
+    blockHeight: H,
+    rightFace: width,
+    femaleWidth: width,
   });
-  const male = union(union(blockBox(0), solid(parts.tongue)), solid(parts.head));
-  const female = subtract(
-    subtract(blockBox(rightFace + jointGap), solid(parts.throat)),
-    solid(parts.chamber)
+  const male = union(
+    blockBox(0, width, H, T),
+    union(coreGeometry(parts), wingsGeometry(parts))
   );
-  return { parts, male, female };
+  const female = subtract(
+    subtract(blockBox(width + jointGap, width, H, T), solid(parts.channel)),
+    solid(parts.cavity)
+  );
+  return { parts, male, female, width, T, W, H };
 }
 
 function volumeOf(geometry: THREE.BufferGeometry): number {
@@ -59,59 +80,96 @@ function volumeOf(geometry: THREE.BufferGeometry): number {
 }
 
 describe('trava por forma do chaveiro flexi', () => {
-  it('não deixa o macho ser puxado para fora', () => {
+  it('repouso: dedo e asas passam livres na fenda', () => {
     const { male, female } = buildPair();
-    const pulled = male.clone().translate(-2, 0, 0);
-    expect(volumeOf(intersect(pulled, female))).toBeGreaterThan(0);
-  });
-
-  it('põe uma cabeça mais larga que a língua, atrás do lábio', () => {
-    const { parts } = buildPair();
-    expect(parts.headW).toBeGreaterThan(tongueWidth + 2 * parts.clear);
-    expect(parts.head.x0).toBeGreaterThanOrEqual(
-      rightFace + jointGap + parts.lipT + parts.clear
-    );
-  });
-
-  it('deixa clear de folga garganta e câmara nos três eixos', () => {
-    const { parts, male, female } = buildPair();
-    const { clear } = parts;
-
-    expect(parts.throat.y1 - parts.throat.y0 + 1e-9).toBeGreaterThanOrEqual(
-      tongueWidth + 2 * clear
-    );
-    expect(parts.throat.z1 - parts.throat.z0 + 1e-9).toBeGreaterThanOrEqual(
-      parts.plateT + 2 * clear
-    );
-    expect(parts.chamber.y1 - parts.chamber.y0 + 1e-9).toBeGreaterThanOrEqual(
-      parts.headW + 2 * clear
-    );
-    expect(parts.chamber.z1 - parts.chamber.z0 + 1e-9).toBeGreaterThanOrEqual(
-      parts.plateT + 2 * clear
-    );
-    expect(parts.head.x0 - parts.chamber.x0).toBeCloseTo(clear, 6);
-    expect(parts.chamber.x1 - parts.head.x1).toBeCloseTo(clear, 6);
-
     expect(volumeOf(intersect(male, female))).toBeCloseTo(0, 6);
   });
 
-  it('sobre a garganta na câmara para o CSG não deixar folha fantasma', () => {
-    const { parts } = buildPair();
-    expect(parts.throat.x1).toBeGreaterThan(parts.chamber.x0);
-    expect(parts.throat.x1).toBeCloseTo(parts.head.x0, 9);
+  it('não deixa o macho ser puxado para fora', () => {
+    const { male, female } = buildPair();
+    const pulled = male.clone().translate(-1.5, 0, 0);
+    expect(volumeOf(intersect(pulled, female))).toBeGreaterThan(0);
   });
 
-  it('cabe no bloco mais estreito possível e dentro de h e T', () => {
-    const { parts } = buildPair();
-    const chamberDepth = parts.chamber.x1 - (rightFace + jointGap);
+  it('não deixa o macho ser empurrado para dentro', () => {
+    const { male, female } = buildPair();
+    const pushed = male.clone().translate(1.5, 0, 0);
+    expect(volumeOf(intersect(pushed, female))).toBeGreaterThan(0);
+  });
 
-    expect(parts.root + chamberDepth).toBeLessThanOrEqual(2 * pad + 0.2);
+  it('abre a fenda no topo e na base do bloco da direita', () => {
+    const { parts, T } = buildPair();
+    expect(parts.channel.z0).toBeLessThan(0);
+    expect(parts.channel.z1).toBeGreaterThan(T);
+  });
 
-    for (const box of [parts.tongue, parts.head, parts.throat, parts.chamber]) {
-      expect(box.y0).toBeGreaterThanOrEqual(0);
-      expect(box.y1).toBeLessThanOrEqual(blockHeight);
-      expect(box.z0).toBeGreaterThanOrEqual(0);
-      expect(box.z1).toBeLessThanOrEqual(totalT);
+  it('deixa folga em todas as passagens', () => {
+    const { parts, T, W } = buildPair();
+    const canalHalf = (parts.channel.y1 - parts.channel.y0) / 2;
+    const cavityHalf = (parts.cavity.y1 - parts.cavity.y0) / 2;
+    const tip = parts.core.tipCx + parts.core.tipR;
+    const fundo = parts.channel.x1;
+
+    expect(canalHalf - W / 2).toBeGreaterThanOrEqual(0.15);
+    expect(cavityHalf - parts.wingOuter).toBeGreaterThanOrEqual(0.15);
+    expect(parts.cavity.z1 - T / 2 - parts.wingR).toBeGreaterThanOrEqual(0.15);
+    expect(fundo - tip).toBeGreaterThanOrEqual(0.15);
+    expect(parts.wingCx - parts.wingR - parts.cavity.x0).toBeCloseTo(parts.clearX, 6);
+  });
+
+  it('cabe dentro de h e deixa parede atrás da fenda', () => {
+    const { parts, width, H } = buildPair();
+    const mouth = width + jointGap;
+    const canalHalf = (parts.channel.y1 - parts.channel.y0) / 2;
+
+    expect(parts.yc - parts.core.yHalf).toBeGreaterThanOrEqual(0);
+    expect(parts.yc + parts.core.yHalf).toBeLessThanOrEqual(H);
+    expect(parts.cavity.y0).toBeGreaterThanOrEqual(0);
+    expect(parts.cavity.y1).toBeLessThanOrEqual(H);
+    expect(parts.channel.y0).toBeGreaterThanOrEqual(0);
+    expect(parts.channel.y1).toBeLessThanOrEqual(H);
+    expect(parts.wingOuter).toBeLessThanOrEqual(parts.yc);
+    expect(parts.channel.x1 - mouth).toBeLessThanOrEqual(width - 1);
+    expect(parts.wingOuter).toBeGreaterThan(canalHalf);
+  });
+
+  it('invariantes valem nos extremos do intervalo', () => {
+    for (const T of [1.5, 6]) {
+      for (const W of [2, 5]) {
+        const H = 10;
+        const { parts, male, female, width } = buildPair({ T, W, H });
+        const mouth = width + jointGap;
+        const canalHalf = (parts.channel.y1 - parts.channel.y0) / 2;
+        const cavityHalf = (parts.cavity.y1 - parts.cavity.y0) / 2;
+        const tip = parts.core.tipCx + parts.core.tipR;
+
+        expect(parts.channel.z0).toBeLessThan(0);
+        expect(parts.channel.z1).toBeGreaterThan(T);
+        expect(canalHalf - W / 2).toBeGreaterThanOrEqual(0.15);
+        expect(cavityHalf - parts.wingOuter).toBeGreaterThanOrEqual(0.15);
+        expect(parts.cavity.z1 - T / 2 - parts.wingR).toBeGreaterThanOrEqual(0.15);
+        expect(parts.channel.x1 - tip).toBeGreaterThanOrEqual(0.15);
+        expect(parts.wingCx - parts.wingR - parts.cavity.x0).toBeCloseTo(
+          parts.clearX,
+          6
+        );
+        expect(parts.yc - parts.core.yHalf).toBeGreaterThanOrEqual(0);
+        expect(parts.yc + parts.core.yHalf).toBeLessThanOrEqual(H);
+        expect(parts.cavity.y0).toBeGreaterThanOrEqual(0);
+        expect(parts.cavity.y1).toBeLessThanOrEqual(H);
+        expect(parts.channel.x1 - mouth).toBeLessThanOrEqual(width - 1);
+        expect(parts.wingOuter).toBeGreaterThan(canalHalf);
+        expect(parts.wingOuter).toBeLessThanOrEqual(parts.yc);
+        expect(volumeOf(intersect(male, female))).toBeCloseTo(0, 6);
+      }
+    }
+  });
+
+  it('canto arredondado de h=10 não come o lábio na hora de puxar', () => {
+    for (const W of [2, 5]) {
+      const { male, female } = buildPair({ T: 6, W, H: 10 });
+      const pulled = male.clone().translate(-1.5, 0, 0);
+      expect(volumeOf(intersect(pulled, female))).toBeGreaterThan(0);
     }
   });
 });
