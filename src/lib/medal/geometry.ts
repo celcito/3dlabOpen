@@ -1007,9 +1007,14 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
         const nameResult = textToShapes(nameFont, nameTextValue, nameFontSize, 0, 0);
 
         if (nameResult.shapes.length > 0) {
-          const depth = Math.max(0.5, Math.min(config.interlockDepth, config.baseThickness - 0.5));
           const tolerance = Math.max(0.02, config.interlockTolerance);
           const nameThick = Math.max(1, config.interlockNameThickness);
+          // A profundidade efetiva não pode passar da espessura do nome; senão
+          // o nome fica enterrado abaixo da superfície da medalha.
+          const depth = Math.max(
+            0.5,
+            Math.min(config.interlockDepth, config.baseThickness - 0.5, nameThick)
+          );
 
           const letters = new THREE.ExtrudeGeometry(nameResult.shapes, {
             depth: nameThick,
