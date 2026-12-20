@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+import { FontLoader, type Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import type { PencilTopperConfig, Model3DDimensions } from '../types/pencilTopper';
 import { generatePencilTopperModel, type GeneratedPencilTopper } from '../lib/pencilTopper/geometry';
 import { ViewportDimensions } from './ViewportDimensions';
+import { buildDimensionsOverlay } from './dimensionsOverlay';
 import {
   RotateCcw,
   RotateCw,
@@ -14,7 +16,8 @@ import {
   Eye,
   Layers,
   MousePointer,
-  CheckCircle2
+  CheckCircle2,
+  Ruler
 } from 'lucide-react';
 
 interface PencilCanvasProps {
@@ -34,6 +37,7 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const modelGroupRef = useRef<THREE.Group>(new THREE.Group());
   const currentModelRef = useRef<GeneratedPencilTopper | null>(null);
+  const dimensionsGroupRef = useRef<THREE.Group | null>(null);
 
   // Referências para hover e raycasting
   const raycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
@@ -49,6 +53,10 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
   const [captureToast, setCaptureToast] = useState<string | null>(null);
+
+  // Sistema de medidas junto à peça (mesmo do Chaveiro Flexi)
+  const [showDimensions, setShowDimensions] = useState<boolean>(true);
+  const [dimFont, setDimFont] = useState<Font | null>(null);
 
   // Esfera de órbita da câmera
   const sphericalRef = useRef({
@@ -156,6 +164,51 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
     mesh.add(wire);
   };
 
+  // Fonte dos rótulos de medida (carregada uma única vez)
+  useEffect(() => {
+    let cancelled = false;
+    new FontLoader().load('/roboto-three.json', (f) => {
+      if (!cancelled) setDimFont(f);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Barras e rótulos de medida junto à peça (no mesmo estilo do Chaveiro Flexi)
+  const syncDimensionsOverlay = () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const previous = dimensionsGroupRef.current;
+    if (previous) {
+      scene.remove(previous);
+      previous.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const mat = obj.material;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => m.dispose());
+          } else {
+            mat.dispose();
+          }
+        }
+      });
+      dimensionsGroupRef.current = null;
+    }
+
+    if (!showDimensions || !dimFont) return;
+    if (!(dimensions.dimX > 0 && dimensions.dimY > 0 && dimensions.dimZ > 0)) return;
+
+    const group = buildDimensionsOverlay(dimensions.dimX, dimensions.dimY, dimensions.dimZ, dimFont);
+    scene.add(group);
+    dimensionsGroupRef.current = group;
+  };
+
+  useEffect(() => {
+    syncDimensionsOverlay();
+  }, [showDimensions, dimensions.dimX, dimensions.dimY, dimensions.dimZ, dimFont]);
+
   // Inicialização do Three.js
   useEffect(() => {
     const container = containerRef.current;
@@ -209,6 +262,9 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
 
     // Adiciona grupo do modelo
     scene.add(modelGroupRef.current);
+
+    // (Re)cria as barras de medida na nova cena
+    syncDimensionsOverlay();
 
     // Loop de renderização
     let animId: number;
@@ -504,9 +560,23 @@ export const PencilCanvas: React.FC<PencilCanvasProps> = ({
         </div>
       )}
 
+      {/* Botão de Dimensões */}
+      <button
+        type="button"
+        onClick={() => setShowDimensions(!showDimensions)}
+        className={`absolute top-4 right-4 z-20 p-2 rounded-lg border backdrop-blur-md transition-colors ${
+          showDimensions
+            ? 'bg-[#632CE5]/10 text-[#632CE5] border-[#632CE5]/30'
+            : 'bg-white/90 text-zinc-400 border-[var(--surface-container-high)] hover:text-zinc-600'
+        }`}
+        title="Dimensões"
+      >
+        <Ruler className="w-3.5 h-3.5" />
+      </button>
+
       {/* Spinner de Geração 3D */}
       {isGenerating && (
-        <div className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-[var(--workbench-panel)]/90 border border-amber-500/30 shadow-lg backdrop-blur-md flex items-center gap-2 text-xs text-amber-300">
+        <div className="absolute top-4 right-16 z-20 px-3 py-1.5 rounded-full bg-[var(--workbench-panel)]/90 border border-amber-500/30 shadow-lg backdrop-blur-md flex items-center gap-2 text-xs text-amber-300">
           <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
           <span>Recalculando malha 3D...</span>
         </div>
