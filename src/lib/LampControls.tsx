@@ -34,6 +34,7 @@ interface LampControlsProps {
   modelData: GeneratedLampData | null;
   isExporting: boolean;
   canExport?: boolean;
+  exportError?: string | null;
   onUpdateConfig: (partial: Partial<LampConfig>) => void;
   onExport3mf: () => void;
   onExportStl: () => void;
@@ -64,6 +65,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
   modelData,
   isExporting,
   canExport = true,
+  exportError = null,
   onUpdateConfig,
   onExport3mf,
   onExportStl,
@@ -184,7 +186,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
 
   return (
     <>
-      <aside className="order-2 w-full md:w-[400px] lg:w-[430px] h-full bg-[var(--workbench-panel)] border-t md:border-t-0 md:border-l border-[var(--surface-container-high)] flex flex-col shrink-0 overflow-hidden select-none">
+      <aside className="order-2 w-full md:w-[400px] lg:w-[430px] flex-1 min-h-0 md:flex-none md:h-full bg-[var(--workbench-panel)] border-t md:border-t-0 md:border-l border-[var(--surface-container-high)] flex flex-col shrink-0 overflow-hidden select-none">
         <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
           <header>
             <div className="flex items-center gap-3 mb-2">
@@ -205,6 +207,8 @@ export const LampControls: React.FC<LampControlsProps> = ({
             <button
               type="button"
               onClick={() => toggleSection('svg')}
+              aria-expanded={openSections.svg}
+              aria-controls="lamp-section-svg"
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[var(--surface-container-high)]/70 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
@@ -221,7 +225,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
             </button>
 
             {openSections.svg && (
-              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
+              <div id="lamp-section-svg" className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
                 {/* Upload SVG, Image, or 3D Mesh (.stl / .obj / .fbx) */}
                 <div>
                   <input
@@ -229,6 +233,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     type="file"
                     accept=".svg,.png,.jpg,.jpeg,.webp,.stl,.obj,.fbx"
                     onChange={handleFileUpload}
+                    aria-label="Importar arquivo SVG, imagem ou modelo 3D"
                     className="hidden"
                   />
                   <button
@@ -393,7 +398,9 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={-20}
                     maxMm={20}
                     stepMm={1}
-                    unit={config.unit}
+                    stepIn={0.02}
+                    precisionIn={2}
+                    unit="in"
                     onChangeMm={val => onUpdateConfig({ svgOffsetX: val })}
                   />
                   <MeasurementSlider
@@ -403,7 +410,9 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={-20}
                     maxMm={20}
                     stepMm={1}
-                    unit={config.unit}
+                    stepIn={0.02}
+                    precisionIn={2}
+                    unit="in"
                     onChangeMm={val => onUpdateConfig({ svgOffsetY: val })}
                   />
                 </div>
@@ -432,7 +441,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={1.4}
                       maxMm={4.0}
                       stepMm={0.2}
-                      unit={config.unit}
+                      unit="mm"
                       onChangeMm={val => onUpdateConfig({ bridgeWidth: val })}
                     />
                   )}
@@ -441,7 +450,11 @@ export const LampControls: React.FC<LampControlsProps> = ({
                 {modelData && modelData.warnings.length > 0 && (
                   <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-500/30 text-[10.5px] text-amber-700">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
-                    <span>{modelData.warnings[0]}</span>
+                    <ul className="space-y-1 list-disc pl-3.5">
+                      {modelData.warnings.map((warning, idx) => (
+                        <li key={idx}>{warning}</li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </div>
@@ -453,6 +466,8 @@ export const LampControls: React.FC<LampControlsProps> = ({
             <button
               type="button"
               onClick={() => toggleSection('enclosure')}
+              aria-expanded={openSections.enclosure}
+              aria-controls="lamp-section-enclosure"
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[var(--surface-container-high)]/70 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
@@ -469,7 +484,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
             </button>
 
             {openSections.enclosure && (
-              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
+              <div id="lamp-section-enclosure" className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
                 {/* Enclosure Shape */}
                 <div className="space-y-1.5">
                   <span className="text-[9px] uppercase font-bold text-zinc-600 block">
@@ -507,7 +522,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                   minMm={75}
                   maxMm={180}
                   stepMm={5}
-                  unit={config.unit}
+                  unit="mm"
                   onChangeMm={val => onUpdateConfig({ lampWidth: val })}
                 />
 
@@ -518,7 +533,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                   minMm={80}
                   maxMm={200}
                   stepMm={5}
-                  unit={config.unit}
+                  unit="mm"
                   onChangeMm={val => onUpdateConfig({ lampHeight: val })}
                 />
 
@@ -530,7 +545,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={1.8}
                     maxMm={4.0}
                     stepMm={0.2}
-                    unit={config.unit}
+                    unit="mm"
                     onChangeMm={val => onUpdateConfig({ wallThickness: val })}
                   />
                   <MeasurementSlider
@@ -540,7 +555,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     minMm={6}
                     maxMm={20}
                     stepMm={1}
-                    unit={config.unit}
+                    unit="mm"
                     onChangeMm={val => onUpdateConfig({ frameMargin: val })}
                   />
                 </div>
@@ -622,7 +637,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={0.4}
                       maxMm={1.2}
                       stepMm={0.2}
-                      unit={config.unit}
+                      unit="mm"
                       onChangeMm={val => onUpdateConfig({ diffuserThickness: val })}
                     />
                   )}
@@ -636,6 +651,8 @@ export const LampControls: React.FC<LampControlsProps> = ({
             <button
               type="button"
               onClick={() => toggleSection('base')}
+              aria-expanded={openSections.base}
+              aria-controls="lamp-section-base"
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[var(--surface-container-high)]/70 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
@@ -652,7 +669,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
             </button>
 
             {openSections.base && (
-              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
+              <div id="lamp-section-base" className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
                 <label className="flex items-center justify-between p-2 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] cursor-pointer">
                   <span className="text-[11px] font-bold text-[var(--workbench-text)]">
                     Incluir Base de Encaixe LED
@@ -674,11 +691,11 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       minMm={0}
                       maxMm={58}
                       stepMm={1}
-                      unit={config.unit}
+                      unit="mm"
                       customDisplayValue={
                         config.ledHoleDiameter === 0
                           ? 'Fechada (Velinha)'
-                          : formatMeasurement(config.ledHoleDiameter, config.unit)
+                          : formatMeasurement(config.ledHoleDiameter, 'mm')
                       }
                       onChangeMm={val => onUpdateConfig({ ledHoleDiameter: val })}
                     />
@@ -691,7 +708,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         minMm={5}
                         maxMm={12}
                         stepMm={1}
-                        unit={config.unit}
+                        unit="mm"
                         onChangeMm={val => onUpdateConfig({ baseHeight: val })}
                       />
                       <MeasurementSlider
@@ -703,7 +720,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         stepMm={0.05}
                         stepIn={0.002}
                         precisionIn={3}
-                        unit={config.unit}
+                        unit="mm"
                         onChangeMm={val => onUpdateConfig({ baseTolerance: val })}
                       />
                     </div>
@@ -730,6 +747,8 @@ export const LampControls: React.FC<LampControlsProps> = ({
             <button
               type="button"
               onClick={() => toggleSection('lighting')}
+              aria-expanded={openSections.lighting}
+              aria-controls="lamp-section-lighting"
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[var(--surface-container-high)]/70 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
@@ -746,7 +765,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
             </button>
 
             {openSections.lighting && (
-              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
+              <div id="lamp-section-lighting" className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-[var(--surface-container-high)]">
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
@@ -863,6 +882,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         </span>
                         <input
                           type="color"
+                          aria-label="Cor do LED"
                           value={config.lightColor}
                           onChange={e =>
                             onUpdateConfig({
@@ -880,6 +900,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                             key={c.hex}
                             type="button"
                             title={c.name}
+                            aria-label={c.name}
                             onClick={() =>
                               onUpdateConfig({
                                 lightColor: c.hex,
@@ -910,6 +931,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                       </span>
                       <input
                         type="color"
+                        aria-label="Cor secundária do LED"
                         value={config.lightSecondaryColor}
                         onChange={e =>
                           onUpdateConfig({
@@ -926,6 +948,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                           key={`sec-${c.hex}`}
                           type="button"
                           title={`Secundária: ${c.name}`}
+                          aria-label={`Cor secundária: ${c.name}`}
                           onClick={() =>
                             onUpdateConfig({
                               lightSecondaryColor: c.hex,
@@ -965,6 +988,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                     </span>
                     <input
                       type="color"
+                      aria-label="Cor do filamento da cúpula"
                       value={config.housingColor}
                       onChange={e =>
                         onUpdateConfig({ housingColor: e.target.value, baseColor: e.target.value })
@@ -978,6 +1002,7 @@ export const LampControls: React.FC<LampControlsProps> = ({
                         key={c.hex}
                         type="button"
                         title={c.name}
+                        aria-label={c.name}
                         onClick={() =>
                           onUpdateConfig({ housingColor: c.hex, baseColor: c.hex })
                         }
@@ -1014,6 +1039,16 @@ export const LampControls: React.FC<LampControlsProps> = ({
                 : '—'}
             </span>
           </div>
+
+          {exportError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-2.5 rounded-lg bg-red-50 border border-red-500/30 text-[10.5px] text-red-700"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+              <span>{exportError}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button
