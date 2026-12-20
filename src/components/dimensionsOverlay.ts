@@ -61,8 +61,8 @@ export function buildDimensionsOverlay(dimX: number, dimY: number, dimZ: number,
   labelYGroup.add(labelY);
   group.add(labelYGroup);
 
-  // Profundidade (Z) — à esquerda da peça
-  addBar([0.5, 0.5, dimZ], [-halfX - 3.5, dimZ / 2, 0]);
+  // Profundidade (Z) — à esquerda da peça; o Z do modelo está em Y de cena
+  addBar([0.5, dimZ, 0.5], [-halfX - 3.5, dimZ / 2, 0]);
   const labelZ = createLabel(`${fmt(dimZ)} mm`);
   labelZ.position.set(-halfX - 7.5, Math.max(dimZ / 2, 7.5), 0.05);
   labelZ.rotation.z = -Math.PI / 2;

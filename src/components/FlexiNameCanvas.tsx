@@ -209,9 +209,9 @@ function DimensionsOverlay({ dimX, dimY, dimZ }: { dimX: number; dimY: number; d
           {`${fmt(dimY)} mm`}
         </Text>
       </group>
-      {/* Profundidade (Z) — à esquerda da peça */}
+      {/* Profundidade (Z) — à esquerda da peça; o Z do modelo está em Y de cena */}
       <mesh position={[-halfX - 3.5, dimZ / 2, 0]}>
-        <boxGeometry args={[0.5, 0.5, dimZ]} />
+        <boxGeometry args={[0.5, dimZ, 0.5]} />
         <meshBasicMaterial color={color} />
       </mesh>
       <Text
