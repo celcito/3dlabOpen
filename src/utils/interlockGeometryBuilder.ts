@@ -12,7 +12,7 @@ import { safeMergeGeometries } from './draftingGeometryBuilder';
  * Converte o caminho devolvido por font.getPath (Y para baixo) em shapes do THREE
  * (Y para cima), centrados em (cx, cy), com os buracos das letras reconhecidos.
  */
-function textToShapes(
+export function textToShapes(
   font: DraftingTextFont,
   text: string,
   fontSize: number,
@@ -94,7 +94,7 @@ function createRoundedRectShape(x: number, y: number, width: number, height: num
  * Limpa o resultado do CSG para ficar compatível com BufferGeometry, raycaster,
  * STL e exportadores 3MF.
  */
-function cleanCsgGeometry(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+export function cleanCsgGeometry(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const clean = new THREE.BufferGeometry();
   const pos = geom.getAttribute('position');
   const index = geom.index;

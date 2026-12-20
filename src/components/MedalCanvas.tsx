@@ -26,6 +26,7 @@ const HANDLE_LABELS: Record<MedalConfig['handleMode'], string> = {
 function partLabel(name: string): string {
   if (name === '1_Base_da_Medalha') return 'Base da Medalha';
   if (name === '3_Passador_de_Fita') return 'Passador de Fita';
+  if (name === '4_Nome_Intertravado') return 'Nome Intertravado';
   return 'Borda e Relevo';
 }
 
@@ -63,7 +64,7 @@ export const MedalCanvas: React.FC<MedalCanvasProps> = ({ config, onDimensionsCh
   const modelMeshes = useCallback((): THREE.Mesh[] => {
     const model = currentModelRef.current;
     if (!model) return [];
-    return [model.baseMesh, model.reliefMesh, model.handleMesh].filter(Boolean) as THREE.Mesh[];
+    return [model.baseMesh, model.reliefMesh, model.handleMesh, model.nameMesh].filter(Boolean) as THREE.Mesh[];
   }, []);
 
   const updateCameraPosition = useCallback(() => {
@@ -338,7 +339,7 @@ export const MedalCanvas: React.FC<MedalCanvasProps> = ({ config, onDimensionsCh
           });
         }
 
-        const meshes = [model.baseMesh, model.reliefMesh, model.handleMesh].filter(Boolean) as THREE.Mesh[];
+        const meshes = [model.baseMesh, model.reliefMesh, model.handleMesh, model.nameMesh].filter(Boolean) as THREE.Mesh[];
         meshes.forEach(attachWireframeOverlay);
 
         model.baseMesh?.geometry.computeBoundingBox();
@@ -400,6 +401,15 @@ export const MedalCanvas: React.FC<MedalCanvasProps> = ({ config, onDimensionsCh
     config.innerRingCount,
     config.innerRingRadiusPct,
     config.innerRingWidth,
+    config.nameEnabled,
+    config.interlockName,
+    config.interlockNameSize,
+    config.interlockNamePosX,
+    config.interlockNamePosY,
+    config.interlockNameThickness,
+    config.interlockDepth,
+    config.interlockTolerance,
+    config.interlockNameColor,
     onDimensionsChange,
     resetHoverState,
   ]);

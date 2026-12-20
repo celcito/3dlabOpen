@@ -32,6 +32,16 @@ import {
   INNER_RING_RADIUS_MAX,
   INNER_RING_WIDTH_MIN,
   INNER_RING_WIDTH_MAX,
+  INTERLOCK_NAME_SIZE_MIN,
+  INTERLOCK_NAME_SIZE_MAX,
+  INTERLOCK_NAME_POS_MIN,
+  INTERLOCK_NAME_POS_MAX,
+  INTERLOCK_NAME_THICKNESS_MIN,
+  INTERLOCK_NAME_THICKNESS_MAX,
+  INTERLOCK_DEPTH_MIN,
+  INTERLOCK_DEPTH_MAX,
+  INTERLOCK_TOLERANCE_MIN,
+  INTERLOCK_TOLERANCE_MAX,
 } from '../lib/medal/presets';
 import { FontPicker } from './FontPicker';
 import {
@@ -737,6 +747,124 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
         </div>
       </section>
 
+      {/* 07. Nome Intertravado */}
+      <section className="space-y-4 pt-4 border-t border-[var(--surface-container-high)]">
+        <SectionTitle icon={<Link2 className="w-3.5 h-3.5 text-[#632CE5]" />}>
+          07. Nome Intertravado
+        </SectionTitle>
+
+        <button
+          type="button"
+          onClick={() => onChange({ ...config, nameEnabled: !config.nameEnabled })}
+          className="w-full flex items-center justify-between p-3 rounded-lg border border-[var(--surface-container-high)] bg-[var(--surface-container-high)]/50 hover:border-[#632CE5]/40 transition-all"
+        >
+          <span className="text-[9px] uppercase font-bold text-zinc-600">
+            Ativar Nome Intertravado
+          </span>
+          <div
+            className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
+              config.nameEnabled ? 'bg-[#632CE5] border-[#632CE5]' : 'border-[var(--surface-container-high)]'
+            }`}
+          >
+            {config.nameEnabled && <Check className="w-3 h-3 text-black" />}
+          </div>
+        </button>
+
+        {config.nameEnabled && (
+          <>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="medal-interlock-name"
+                className="text-[9px] uppercase font-bold text-zinc-600 block"
+              >
+                Nome (peça separada)
+              </label>
+              <input
+                id="medal-interlock-name"
+                type="text"
+                value={config.interlockName}
+                onChange={(e) =>
+                  onChange({ ...config, interlockName: e.target.value.substring(0, 20) })
+                }
+                placeholder="Ex: MARIA"
+                className="w-full bg-white border border-[var(--surface-container-high)] p-2 rounded text-[10px] text-[var(--workbench-text)] font-bold focus:outline-none focus:border-[#632CE5] transition-colors"
+              />
+            </div>
+
+            <p className="text-[9px] leading-snug text-[var(--on-surface-variant)]">
+              O nome sai numa peça à parte e encaixa na cavidade do corpo. Usa a fonte do texto
+              da medalha. Para pendurar como chaveiro, use o passador "Furo Redondo".
+            </p>
+
+            <RangeControl
+              label="Tamanho do Nome"
+              unit="mm"
+              min={String(INTERLOCK_NAME_SIZE_MIN)}
+              max={String(INTERLOCK_NAME_SIZE_MAX)}
+              step="1"
+              number={config.interlockNameSize}
+              onChange={(value) => onChange({ ...config, interlockNameSize: value })}
+            />
+
+            <RangeControl
+              label="Posição Horizontal (X)"
+              unit="mm"
+              min={String(INTERLOCK_NAME_POS_MIN)}
+              max={String(INTERLOCK_NAME_POS_MAX)}
+              step="1"
+              number={config.interlockNamePosX}
+              onChange={(value) => onChange({ ...config, interlockNamePosX: value })}
+            />
+
+            <RangeControl
+              label="Posição Vertical (Y)"
+              unit="mm"
+              min={String(INTERLOCK_NAME_POS_MIN)}
+              max={String(INTERLOCK_NAME_POS_MAX)}
+              step="1"
+              number={config.interlockNamePosY}
+              onChange={(value) => onChange({ ...config, interlockNamePosY: value })}
+            />
+
+            <RangeControl
+              label="Espessura do Nome"
+              unit="mm"
+              min={String(INTERLOCK_NAME_THICKNESS_MIN)}
+              max={String(INTERLOCK_NAME_THICKNESS_MAX)}
+              step="0.5"
+              number={config.interlockNameThickness}
+              onChange={(value) => onChange({ ...config, interlockNameThickness: value })}
+            />
+
+            <RangeControl
+              label="Profundidade do Encaixe"
+              unit="mm"
+              min={String(INTERLOCK_DEPTH_MIN)}
+              max={String(INTERLOCK_DEPTH_MAX)}
+              step="0.2"
+              number={config.interlockDepth}
+              onChange={(value) => onChange({ ...config, interlockDepth: value })}
+            />
+
+            <RangeControl
+              label="Folga / Tolerância"
+              unit="mm"
+              min={String(INTERLOCK_TOLERANCE_MIN)}
+              max={String(INTERLOCK_TOLERANCE_MAX)}
+              step="0.01"
+              number={config.interlockTolerance}
+              onChange={(value) => onChange({ ...config, interlockTolerance: value })}
+            />
+
+            <ColorField
+              label="Cor do Nome"
+              value={config.interlockNameColor}
+              onChange={(color) => onChange({ ...config, interlockNameColor: color })}
+            />
+          </>
+        )}
+      </section>
+
       {/* Dimensões & Exportação */}
       <section className="space-y-3 pt-4 border-t border-[var(--surface-container-high)]">
         <div className="p-3 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] space-y-1.5">
@@ -771,7 +899,9 @@ export const MedalControls: React.FC<MedalControlsProps> = ({
           className="btn-primary"
         >
           <Download className="w-4 h-4" />
-          {exporting === '3mf' ? 'Gerando 3MF…' : 'Baixar 3MF (3 Objetos)'}
+          {exporting === '3mf'
+            ? 'Gerando 3MF…'
+            : `Baixar 3MF (${config.nameEnabled && config.interlockName.trim() ? 4 : 3} Objetos)`}
         </button>
       </section>
     </aside>

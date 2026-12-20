@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Evaluator, Brush, SUBTRACTION } from 'three-bvh-csg';
 import type { MedalConfig, GeneratedMedal } from '../../types/medal';
+import { cleanCsgGeometry, textToShapes } from '../../utils/interlockGeometryBuilder';
+import { loadDraftingFont } from '../../utils/fontLoader';
 import type { Model3DDimensions } from '../../types/pencilTopper';
 import {
   extractContoursFromImageData,
@@ -12,6 +15,13 @@ import {
 import type { Point2D } from '../pencilTopper/contourExtractor';
 import { ensureGoogleFont } from '../fonts/googleFonts';
 import { resolveHandleColor } from './handleColor';
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
 
 const pxPerMm = 20;
 const mmPerPixel = 1 / pxPerMm;
@@ -964,7 +974,7 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
 
   // --- 6) extrudes ---------------------------------------------------------
   const safeBaseShapes = baseShapes.length > 0 ? baseShapes : decorShapes;
-  const baseGeom = extrude(safeBaseShapes, config.baseThickness, 0);
+  let baseGeom = extrude(safeBaseShapes, config.baseThickness, 0);
   const handleGeom = handle && handleShapes.length > 0 ? extrude(handleShapes, config.handleThicknessZ, 0) : null;
 
   const reliefParts: THREE.BufferGeometry[] = [];
@@ -981,11 +991,76 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
   if (reliefParts.length === 1) reliefGeom = reliefParts[0];
   else if (reliefParts.length > 1) reliefGeom = BufferGeometryUtils.mergeGeometries(reliefParts, false);
 
+  // --- 6b) nome intertravado: peça do nome + cavidade na base --------------
+  let rawNameGeom: THREE.BufferGeometry | null = null;
+  if (config.nameEnabled && config.interlockName.trim() && baseGeom) {
+    try {
+      const customBuffer = config.customFontBase64
+        ? base64ToArrayBuffer(config.customFontBase64)
+        : null;
+      const nameFont = await loadDraftingFont(family, customBuffer, config.customFontName);
+      if (nameFont) {
+        const nameTextValue = config.interlockName.trim();
+        const probe = nameFont.getPath(nameTextValue, 0, 0, 100);
+        const probeBox = probe.getBoundingBox();
+        const probeH = Math.max(1, probeBox.y2 - probeBox.y1);
+        const targetNameHeight = Math.max(4, config.interlockNameSize);
+        const nameFontSize = 100 * (targetNameHeight / probeH);
+        const nameResult = textToShapes(nameFont, nameTextValue, nameFontSize, 0, 0);
+
+        if (nameResult.shapes.length > 0) {
+          const depth = Math.max(0.5, Math.min(config.interlockDepth, config.baseThickness - 0.5));
+          const tolerance = Math.max(0.02, config.interlockTolerance);
+          const nameThick = Math.max(1, config.interlockNameThickness);
+
+          const letters = new THREE.ExtrudeGeometry(nameResult.shapes, {
+            depth: nameThick,
+            bevelEnabled: true,
+            bevelThickness: 0.2,
+            bevelSize: 0.15,
+            bevelSegments: 2,
+          });
+          letters.translate(
+            config.interlockNamePosX,
+            config.interlockNamePosY,
+            config.baseThickness - depth
+          );
+          rawNameGeom = letters;
+
+          const cutter = new THREE.ExtrudeGeometry(nameResult.shapes, {
+            depth: depth + 2,
+            bevelEnabled: true,
+            bevelThickness: 0.001,
+            bevelSize: tolerance,
+            bevelSegments: 1,
+          });
+          cutter.translate(
+            config.interlockNamePosX,
+            config.interlockNamePosY,
+            config.baseThickness - depth
+          );
+
+          const evaluator = new Evaluator();
+          evaluator.useGroups = false;
+          const baseBrush = new Brush(baseGeom);
+          baseBrush.updateMatrixWorld();
+          const cutterBrush = new Brush(cutter);
+          cutterBrush.updateMatrixWorld();
+          const result = evaluator.evaluate(baseBrush, cutterBrush, SUBTRACTION);
+          baseGeom = cleanCsgGeometry(result.geometry);
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao gerar o nome intertravado, a usar a medalha sem cavidade:', err);
+    }
+  }
+
   // --- 7) centralizar XY ---------------------------------------------------
   const all: THREE.BufferGeometry[] = [];
   if (baseGeom) all.push(baseGeom);
   if (handleGeom) all.push(handleGeom);
   if (reliefGeom) all.push(reliefGeom);
+  if (rawNameGeom) all.push(rawNameGeom);
 
   const totalBox = new THREE.Box3();
   for (const g of all) {
@@ -1082,5 +1157,21 @@ export async function generateMedalModel(config: MedalConfig): Promise<Generated
     handleMesh.receiveShadow = true;
   }
 
-  return { baseMesh, reliefMesh, handleMesh, dimensions };
+  const nameMesh = rawNameGeom
+    ? new THREE.Mesh(
+        rawNameGeom,
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(config.interlockNameColor),
+          roughness: 0.32,
+          metalness: 0.08,
+        })
+      )
+    : undefined;
+  if (nameMesh) {
+    nameMesh.name = '4_Nome_Intertravado';
+    nameMesh.castShadow = true;
+    nameMesh.receiveShadow = true;
+  }
+
+  return { baseMesh, reliefMesh, handleMesh, nameMesh, dimensions };
 }
