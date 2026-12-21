@@ -13,8 +13,9 @@ import {
   Flame,
   Ruler,
   LampDesk,
+  Grid3X3,
 } from 'lucide-react';
-type AppMode = 'interlock' | 'medal' | 'drafting' | 'lamp';
+type AppMode = 'interlock' | 'medal' | 'drafting' | 'lamp' | 'puzzle';
 
 interface PrintTipsModalProps {
   isOpen: boolean;
@@ -57,7 +58,7 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
               className={`p-2 rounded-xl ${
                 selectedMode === 'medal'
                   ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                  : selectedMode === 'drafting' || selectedMode === 'lamp'
+                  : selectedMode === 'drafting' || selectedMode === 'lamp' || selectedMode === 'puzzle'
                   ? 'bg-[#632CE5]/10 text-[#632CE5] border border-[#632CE5]/25'
                   : 'bg-sky-50 text-sky-600 border border-sky-500/20'
               }`}
@@ -82,8 +83,8 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           </button>
         </div>
 
-        {/* Mode Selector Tabs (Letra vs Medalha vs Réguas & Stencil vs Luminária SVG) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-[var(--surface-container-high)]/60 p-1.5 rounded-xl border border-[var(--surface-container-high)] shrink-0">
+        {/* Mode Selector Tabs (Letra vs Medalha vs Réguas & Stencil vs Luminária SVG vs Puzzle) */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-[var(--surface-container-high)]/60 p-1.5 rounded-xl border border-[var(--surface-container-high)] shrink-0">
           <button
             type="button"
             onClick={() => setSelectedMode('interlock')}
@@ -134,6 +135,19 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
           >
             <LampDesk className="w-3.5 h-3.5" />
             <span>Luminária SVG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedMode('puzzle')}
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              selectedMode === 'puzzle'
+                ? 'bg-[#632CE5] text-white shadow-md shadow-[#632CE5]/10'
+                : 'text-zinc-500 hover:text-[var(--workbench-text)]'
+            }`}
+          >
+            <Grid3X3 className="w-3.5 h-3.5" />
+            <span>Puzzle</span>
           </button>
         </div>
 
@@ -192,6 +206,10 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                       <p className="text-[var(--on-surface-variant)] mt-0.5">
                         Use <strong>PLA Preto Fosco (Matte)</strong> ou escuro bem pigmentado na cúpula para bloquear vazamentos de luz pelas paredes e projetar sombras nítidas. Use PLA Branco no difusor opcional (apenas com LEDs frios).
                       </p>
+                    ) : selectedMode === 'puzzle' ? (
+                      <p className="text-[var(--on-surface-variant)] mt-0.5">
+                        O filamento <strong>PLA</strong> é altamente recomendado para Sliding Puzzles pela baixa contração e bordas limpas que permitem deslizamento suave. Mantenha a chapa limpa e garanta boa primeira camada.
+                      </p>
                     ) : (
                       <p className="text-[var(--on-surface-variant)] mt-0.5">
                         Definição máxima nos detalhes finos do relevo (arte SVG, tipografia circular e borda). Permite cores metálicas (ouro, prata, bronze, seda/silk) com alto brilho.
@@ -237,6 +255,10 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                     ) : selectedMode === 'lamp' ? (
                       <p className="text-[var(--on-surface-variant)] mt-0.5">
                         Recomendado caso utilize lâmpadas ou módulos LED mais quentes acima de 5W. O PETG Preto Sólido evita deformações pelo calor acumulado no interior da luminária.
+                      </p>
+                    ) : selectedMode === 'puzzle' ? (
+                      <p className="text-[var(--on-surface-variant)] mt-0.5">
+                        O PETG é mais flexível e pode aumentar ligeiramente o atrito entre peças — se as peças travarem, <strong>aumente a folga deslizante</strong> em 0,05 mm e faça um teste 2×2 antes da grade completa.
                       </p>
                     ) : (
                       <p className="text-[var(--on-surface-variant)] mt-0.5">
@@ -352,6 +374,32 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                   </div>
                 </div>
               </div>
+            ) : selectedMode === 'puzzle' ? (
+              <div className="space-y-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] space-y-1">
+                    <span className="font-bold text-[#632CE5] flex items-center gap-1 text-[11px]">
+                      <Grid3X3 className="w-3.5 h-3.5" /> Escolha de Imagem & Cores
+                    </span>
+                    <ul className="space-y-1 text-[var(--on-surface-variant)] text-[10.5px]">
+                      <li>• Prefira imagens com <strong>contornos claros e cores distintas</strong>.</li>
+                      <li>• Evite detalhes muito finos, texturas complexas e gradientes extensos.</li>
+                      <li>• Use <strong>Auto-match</strong> e confirme as atribuições de filamento no Bambu Studio.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-container-high)]/50 border border-[var(--surface-container-high)] space-y-1">
+                    <span className="font-bold text-emerald-600 flex items-center gap-1 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5" /> Ajuste de Folga & Teste 2×2
+                    </span>
+                    <ul className="space-y-1 text-[var(--on-surface-variant)] text-[10.5px]">
+                      <li>• <strong>Teste 2×2 primeiro</strong> antes de imprimir grades maiores (3×3, 4×4, 5×5).</li>
+                      <li>• Ajuste a <strong>folga deslizante</strong> conforme a precisão da sua impressora.</li>
+                      <li>• Após imprimir, inspecione as bordas das peças e remova rebarbas.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="space-y-2 text-[11px]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -437,6 +485,20 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                   Os recortes verticais dispensam suportes se as <strong>Pontes de Stencil</strong> estiverem ligadas (para conectar olhos e detalhes internos). Para vãos muito largos na tampa superior, ative suportes apenas se necessário ou use o modo Aberto / Fechado.
                 </p>
               </div>
+            ) : selectedMode === 'puzzle' ? (
+              <div className="p-3 rounded-lg bg-[#632CE5]/5 border border-[#632CE5]/25 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-[#632CE5]/15 text-[#632CE5] font-extrabold text-[10px] border border-[#632CE5]/30">
+                    ZERO SUPORTES (0%)
+                  </span>
+                  <span className="font-bold text-[var(--workbench-text)] text-xs">
+                    Bandeja & peças planas na mesa
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--on-surface-variant)]">
+                  A bandeja e as peças deslizantes são impressas planas e o <strong>print-in-place</strong> com trilhos em T dispensa qualquer suporte. Mantenha suportes desativados para as peças deslizarem sem obstruções.
+                </p>
+              </div>
             ) : (
               <div className="p-3 rounded-lg bg-[#632CE5]/5 border border-[#632CE5]/25 space-y-2">
                 <div className="flex items-center gap-2">
@@ -485,6 +547,16 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
                 Quanto menor e mais concentrada for a fonte de luz dentro da caixa (como um pequeno módulo LED 5V USB ou puck LED sem cúpula leitosa), mais nítida e dramática será a silhueta projetada nas paredes e no teto!
               </p>
             </div>
+          ) : selectedMode === 'puzzle' ? (
+            <div className="p-3 rounded-xl bg-[#632CE5]/10 border border-[#632CE5]/25 space-y-1.5">
+              <span className="font-bold text-[#632CE5] flex items-center gap-1.5 text-xs">
+                <Sparkles className="w-3.5 h-3.5" />
+                Dica de Deslizamento Perfeito & Primeira Camada
+              </span>
+              <p className="text-[var(--on-surface-variant)] text-[11px]">
+                Mantenha a mesa de impressão limpa e garanta boa qualidade na primeira camada. Impressoras, filamentos e perfis diferentes geram resultados distintos de encaixe — faça um <strong>puzzle de teste 2×2</strong>, teste no modo <strong>Play</strong> antes de exportar o <strong>.3MF</strong> e inspecione as bordas por rebarbas após imprimir.
+              </p>
+            </div>
           ) : (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
               <span className="font-bold text-amber-600 flex items-center gap-1.5 text-xs">
@@ -508,7 +580,7 @@ export const PrintTipsModal: React.FC<PrintTipsModalProps> = ({
             className={`px-4 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer text-white ${
               selectedMode === 'medal'
                 ? 'bg-amber-500 hover:bg-amber-400'
-                : selectedMode === 'drafting' || selectedMode === 'lamp'
+                : selectedMode === 'drafting' || selectedMode === 'lamp' || selectedMode === 'puzzle'
                 ? 'bg-[#632CE5] hover:bg-[#5420C9]'
                 : 'bg-sky-500 hover:bg-sky-400'
             }`}
@@ -537,10 +609,11 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
   const isMedal = activeMode === 'medal';
   const isDrafting = activeMode === 'drafting';
   const isLamp = activeMode === 'lamp';
+  const isPuzzle = activeMode === 'puzzle';
 
   const iconColor = isMedal
     ? 'text-amber-500'
-    : isDrafting || isLamp
+    : isDrafting || isLamp || isPuzzle
     ? 'text-[#632CE5]'
     : 'text-sky-500';
 
@@ -567,23 +640,23 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
         <div className="bg-white p-2 rounded-lg border border-[var(--surface-container-high)] flex flex-col justify-between">
           <span className="text-[9px] text-zinc-500 uppercase font-bold">Material</span>
           <span className="text-[11px] font-bold text-[#632CE5] mt-0.5">{isLamp ? 'PLA Fosco' : 'PLA'}</span>
-          <span className="text-[9px] text-zinc-500">ou PETG</span>
+          <span className="text-[9px] text-zinc-500">{isPuzzle ? 'Recomendado' : 'ou PETG'}</span>
         </div>
 
         {/* 2. Preenchimento */}
         <div className="bg-white p-2 rounded-lg border border-[var(--surface-container-high)] flex flex-col justify-between">
-          <span className="text-[9px] text-zinc-500 uppercase font-bold">Infill</span>
+          <span className="text-[9px] text-zinc-500 uppercase font-bold">{isPuzzle ? 'Teste Inicial' : 'Infill'}</span>
           <span className={`text-[11px] font-bold mt-0.5 ${iconColor}`}>
-            {isDrafting ? '40 - 100%' : isLamp ? '100% Parede' : isMedal ? '20 - 30%' : '15 - 20%'}
+            {isPuzzle ? '2×2 Primeiro' : isDrafting ? '40 - 100%' : isLamp ? '100% Parede' : isMedal ? '20 - 30%' : '15 - 20%'}
           </span>
-          <span className="text-[9px] text-zinc-500">{isLamp ? '3+ Paredes' : isDrafting ? 'Sólido/Grid' : 'Giroide'}</span>
+          <span className="text-[9px] text-zinc-500">{isPuzzle ? 'Ver folga' : isLamp ? '3+ Paredes' : isDrafting ? 'Sólido/Grid' : 'Giroide'}</span>
         </div>
 
         {/* 3. Suporte */}
         <div className="bg-white p-2 rounded-lg border border-[var(--surface-container-high)] flex flex-col justify-between">
           <span className="text-[9px] text-zinc-500 uppercase font-bold">Suporte</span>
           <span className="text-[11px] font-bold text-[#632CE5] mt-0.5">0% Nenhum</span>
-          <span className="text-[9px] text-zinc-500">{isLamp ? 'Com Pontes' : 'Desativar'}</span>
+          <span className="text-[9px] text-zinc-500">{isLamp ? 'Com Pontes' : isPuzzle ? 'Chapa limpa' : 'Desativar'}</span>
         </div>
       </div>
 
@@ -600,6 +673,12 @@ export const PrintTipsCard: React.FC<PrintTipsCardProps> = ({
           <span>
             <strong>Luminária SVG:</strong> Use filamento escuro opaco na cúpula e LED USB pontual para projetar sombras bem definidas na parede.
           </span>
+        ) : isPuzzle ? (
+          <ul className="space-y-0.5 text-[10px] text-[var(--on-surface-variant)]">
+            <li>• Prefira imagens com contornos claros e cores distintas (evite gradientes).</li>
+            <li>• Ajuste a folga deslizante conforme sua impressora e teste em 2×2 primeiro.</li>
+            <li>• Verifique as cores no Bambu Studio e remova rebarbas das bordas após imprimir.</li>
+          </ul>
         ) : (
           <span>
             <strong>Letra:</strong> Imprima o <em>Plate 2 (Nome)</em> invertido no PEI texturizado para acabamento sem linhas visíveis.
