@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
-import { Brush, Cuboid, BoxSelect, Calculator, Megaphone, Sparkles, Scissors, ArrowRightLeft, QrCode, Palette, Gamepad2, Baseline, Waves, UserCircle2, Box, Flower, Image, ImagePlus, Layers, Camera, Settings, HelpCircle, Headset, MonitorPlay, Keyboard, Settings2, CircleDot, WrapText, Nut, Paperclip, Puzzle, Cake, Pencil, PenTool, PenLine, Type, BookOpen, KeyRound, FileSearch, Award, NotebookPen, Shapes, Minimize2, Ruler, LampDesk } from "lucide-react";
+import { Brush, Cuboid, BoxSelect, Calculator, Megaphone, Sparkles, Scissors, ArrowRightLeft, QrCode, Palette, Gamepad2, Baseline, Waves, UserCircle2, Box, Flower, Image, ImagePlus, Layers, Camera, Settings, HelpCircle, Headset, MonitorPlay, Keyboard, Settings2, CircleDot, WrapText, Nut, Paperclip, Puzzle, Cake, Pencil, PenTool, PenLine, Type, BookOpen, KeyRound, FileSearch, Award, NotebookPen, Shapes, Minimize2, Ruler, LampDesk, Grid3X3 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { M2crLogo } from "@/components/M2crLogo";
 import Viewer3D from "./pages/Viewer3D";
@@ -45,6 +45,7 @@ const KeychainCreator = lazy(() => import("./pages/KeychainCreator"));
 const FlexiNameKeychain = lazy(() => import("./pages/FlexiNameKeychain"));
 const DraftingCreator = lazy(() => import("./pages/DraftingCreator"));
 const LuminariaCreator = lazy(() => import("./pages/LuminariaCreator"));
+const PuzzleSlider = lazy(() => import("./pages/PuzzleSlider"));
 const InterlockCreator = lazy(() => import("./pages/InterlockCreator"));
 const PenHolderCreator = lazy(() => import("./pages/PenHolderCreator"));
 const EstojoBorrachaCreator = lazy(() => import("./pages/EstojoBorrachaCreator"));
@@ -92,6 +93,7 @@ const NAV_ITEMS = [
   { to: "/cake-topper", icon: Cake, label: "Criador de Topo de Bolo", description: "Topper 3D Personalizado" },
   { to: "/achatar-topo", icon: Minimize2, label: "Achatar 3D", description: "STL/3MF achatado para topo de bolo" },
   { to: "/puzzle-generator", icon: Puzzle, label: "Puzzle Generator", description: "Quebra-Cabeça Paramétrico" },
+  { to: "/puzzle-slider", icon: Grid3X3, label: "Puzzle Slider", description: "Quebra-cabeça deslizante 3D" },
   { to: "/design-editor", icon: Palette, label: "Editor de Design", description: "Criação de Layouts" },
   { to: "/qr-generator", icon: QrCode, label: "QR Generator", description: "QR Code para Placas" },
   { to: "/svg-converter", icon: ArrowRightLeft, label: "Vetorizador Imagem", description: "PNG para SVG" },
@@ -293,6 +295,7 @@ export default function App() {
           <Route path="/cake-topper" element={<CakeTopperCreator />} />
           <Route path="/achatar-topo" element={<TopperFlattenerRoute />} />
           <Route path="/puzzle-generator" element={<PuzzleGenerator />} />
+          <Route path="/puzzle-slider" element={<PuzzleSlider />} />
         </Routes>
       </Layout>
     </BrowserRouter>

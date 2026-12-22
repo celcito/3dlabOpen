@@ -1314,6 +1314,26 @@ export default function PuzzleGenerator() {
     };
   };
 
+  /** Paleta padrão (filamentos do usuário): export nunca sai sem paleta quando há arte. */
+  const defaultExportPalette = (): PaletteSlot[] =>
+    filaments.map((f, i) => ({ name: f.name, color: f.color, base: i === 0 }));
+
+  /**
+   * Plano mínimo quando a pintura está ligada mas o plano completo falhou
+   * (ex.: arte não lida): paleta padrão + load direto, sem k-means.
+   */
+  const fallbackPaintPlan = (): PaintPlan => ({
+    palette: defaultExportPalette(),
+    loadImage: async (url: string) => {
+      try {
+        return await loadImagePixels(url);
+      } catch {
+        return null;
+      }
+    },
+    subdivideOpts: TEXTURE_DETAIL_OPTIONS.get(glbTextureDetail)!,
+  });
+
   /** Monta o item 3MF de uma peça: pintura assada, fallback UV ou cor base. */
   const buildPieceItem = async (
     p: (typeof finalPieces3D)[number],
@@ -1388,6 +1408,8 @@ export default function PuzzleGenerator() {
       } catch (err) {
         console.warn("Pintura 3MF: preparação falhou, exportando sem pintura", err);
       }
+      // Pintura ligada + arte presente mas plano nulo → força plano com paleta padrão
+      if (!plan && paintReady && hasTexturedArt) plan = fallbackPaintPlan();
 
       const items: ThreeMfMeshItem[] = [];
       for (const p of finalPieces3D) {
@@ -1413,7 +1435,7 @@ export default function PuzzleGenerator() {
         title,
         designer: "Puzzle Studio 3D",
         filaments: filaments.map(f => ({ name: f.name, color: f.color })),
-        palette: plan?.palette,
+        palette: plan?.palette ?? (hasTexturedArt ? defaultExportPalette() : undefined),
         items,
         coverImage: coverImageForExport(isMemory),
         globalTexture: !plan && shadingMode3D === "textured" && currentImage ? {
@@ -1467,6 +1489,7 @@ export default function PuzzleGenerator() {
         title,
         designer: "Puzzle Studio 3D",
         filaments: filaments.map(f => ({ name: f.name, color: f.color })),
+        palette: defaultExportPalette(),
         items,
         coverImage: coverImageForExport(isMemory),
       });
@@ -1497,6 +1520,8 @@ export default function PuzzleGenerator() {
       } catch (err) {
         console.warn("Pintura 3MF: preparação falhou, exportando sem pintura", err);
       }
+      // Pintura ligada + arte presente mas plano nulo → força plano com paleta padrão
+      if (!plan && paintReady && hasTexturedArt) plan = fallbackPaintPlan();
 
       const items: ThreeMfMeshItem[] = [];
 
@@ -1542,7 +1567,7 @@ export default function PuzzleGenerator() {
         title,
         designer: "Puzzle Studio 3D",
         filaments: filaments.map(f => ({ name: f.name, color: f.color })),
-        palette: plan?.palette,
+        palette: plan?.palette ?? (hasTexturedArt ? defaultExportPalette() : undefined),
         items,
         coverImage: coverImageForExport(isMemory),
         globalTexture: !plan && shadingMode3D === "textured" && currentImage ? {

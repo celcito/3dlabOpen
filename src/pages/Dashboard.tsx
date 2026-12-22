@@ -54,6 +54,7 @@ import {
   Minimize2,
   Type,
   LampDesk,
+  Grid3X3,
 } from "lucide-react";
 import { M2crLogo } from "@/components/M2crLogo";
 
@@ -139,6 +140,7 @@ const TOOL_CATEGORIES = [
       { to: "/fidget-clicker", label: "Clicker Maker", desc: "Satisfying mechanical clickers with spring tuning", icon: Gamepad2, featured: true },
       { to: "/fidget-maker", label: "Fidget Maker", desc: "Nested layers, spinners, sliders & gravity toys", icon: Layers, featured: true },
       { to: "/puzzle-generator", label: "Puzzle Generator", desc: "Interlocking puzzles, maze boxes & brain teasers", icon: Puzzle, featured: false },
+      { to: "/puzzle-slider", label: "Puzzle Slider", desc: "Sliding puzzle 3D print-in-place with tiles", icon: Grid3X3, featured: false },
       { to: "/ai-figures", label: "AI Figure Generator", desc: "Poseable character figures with joint systems", icon: Cuboid, featured: false },
     ],
   },

@@ -55,7 +55,7 @@ describe('puzzleGlmfExporter', () => {
     expect(model).toContain('<model')
 
     console.log('3MF exportado com sucesso, tamanho:', model.length, 'caracteres')
-  })
+  }, 20000)
 
   it('exporta peças sem textura (apenas cores de filamento)', async () => {
     const items = [

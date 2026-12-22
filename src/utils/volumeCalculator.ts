@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GeneratedDraftingData } from '../types/drafting';
 import type { GeneratedInterlockData } from '../types/interlock';
 import type { GeneratedLampData } from '../types/lamp';
+import type { GeneratedPuzzleData } from '../types/puzzle';
 
 export interface FilamentPreset {
   id: string;
@@ -162,6 +163,34 @@ export function calculateLampModelVolumeCm3(lampData: GeneratedLampData | null):
   if (totalCm3 <= 0 && lampData.dimensions) {
     const d = lampData.dimensions;
     totalCm3 = ((d.width * d.depth * d.height) / 1000.0) * 0.12;
+  }
+
+  return Math.max(0, totalCm3);
+}
+
+/**
+ * Computes the total solid volume in cm³ for the Sliding Puzzle.
+ */
+export function calculatePuzzleModelVolumeCm3(puzzleData: GeneratedPuzzleData | null): number {
+  if (!puzzleData) return 0;
+
+  if (puzzleData.combinedGeometry) {
+    const vol = calculateGeometryVolumeCm3(puzzleData.combinedGeometry);
+    if (vol > 0) return vol;
+  }
+
+  let totalCm3 = 0;
+  if (puzzleData.frameGeometry) totalCm3 += calculateGeometryVolumeCm3(puzzleData.frameGeometry);
+  if (puzzleData.mergedTilesBaseGeometry) {
+    totalCm3 += calculateGeometryVolumeCm3(puzzleData.mergedTilesBaseGeometry);
+  }
+  for (const part of puzzleData.colorMeshParts) {
+    totalCm3 += calculateGeometryVolumeCm3(part.geometry);
+  }
+
+  if (totalCm3 <= 0 && puzzleData.dimensions) {
+    const d = puzzleData.dimensions;
+    totalCm3 = ((d.outerWidth * d.outerDepth * d.totalHeight) / 1000.0) * 0.48;
   }
 
   return Math.max(0, totalCm3);

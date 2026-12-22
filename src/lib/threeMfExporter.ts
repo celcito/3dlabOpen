@@ -820,8 +820,9 @@ export async function generate3MfBlob(options: ThreeMfExportOptions): Promise<Bl
     settingsObjects.push({
       name: safeName,
       objId,
-      // With a paint palette the object prints on its base-color slot
-      ...(palette ? { extruder: filIdx + 1 } : {}),
+      // Sempre grava o slot do objeto (filIdx + 1), mesmo sem paleta de pintura:
+      // o Bambu usa o `extruder` como via de cor (m:texture2d é ignorado).
+      extruder: filIdx + 1,
     });
 
     let transformAttr = "";
