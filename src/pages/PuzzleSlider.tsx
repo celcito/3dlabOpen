@@ -25,7 +25,7 @@ const DEFAULT_PUZZLE_CONFIG: SlidingPuzzleConfig = {
   sourceFileName: `${PUZZLE_PRESETS[0].id}.png`,
   sourceImageDataUrl: null,
   colorCount: 4,
-  gridResolution: 18,
+  gridResolution: 32,
   imageColors: INITIAL_PUZZLE_PRESET.imageColors,
   colorGrid: INITIAL_PUZZLE_PRESET.colorGrid,
   filamentColors: DEFAULT_FILAMENT_PALETTE,

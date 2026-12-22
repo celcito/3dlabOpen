@@ -99,22 +99,12 @@ export function bakePaintForGeometry(
 
     if (!hasArtworkUV(u0, v0, u1, v1, u2, v2)) continue; // side/back shell → base color
 
-    // Cor do triângulo = média de 4 amostras (centróide + 3 pontos a meio caminho
-    // dos vértices): menos ruído que um único pixel quando o triângulo cobre vários.
+    // Cor do triângulo = pixel no centróide UV (triângulos finos após a
+    // subdivisão: 1 amostra já cai dentro da célula de cor certa).
     const cu = (u0 + u1 + u2) / 3;
     const cv = (v0 + v1 + v2) / 3;
-    const pts: Array<[number, number]> = [
-      [cu, cv],
-      [(cu + u0) / 2, (cv + v0) / 2],
-      [(cu + u1) / 2, (cv + v1) / 2],
-      [(cu + u2) / 2, (cv + v2) / 2],
-    ];
-    let r = 0, g = 0, b = 0;
-    for (const [u, v] of pts) {
-      const px = sample(u, v);
-      r += px[0]; g += px[1]; b += px[2];
-    }
-    const lab = rgbToLab([r / pts.length, g / pts.length, b / pts.length]);
+    const px = sample(cu, cv);
+    const lab = rgbToLab([px[0], px[1], px[2]]);
 
     // Slot mais próximo em CIE Lab (distância perceptual, melhor que RGB).
     let best = 0;

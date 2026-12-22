@@ -36,7 +36,7 @@ export interface SlidingPuzzleConfig {
 
   // Color quantization & vectorized grid
   colorCount: number; // 2 - 6 image colors
-  gridResolution: number; // 16, 20, 24, 32 pixels across entire puzzle face
+  gridResolution: number; // 12-64 pixels across entire puzzle face (default 32)
   imageColors: VectorizedColorLayer[];
   colorGrid: PuzzleColorGrid;
 
