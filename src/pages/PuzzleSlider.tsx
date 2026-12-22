@@ -101,7 +101,7 @@ export default function PuzzleSlider() {
   }, [config]);
 
   const handleExport3mf = useCallback(async () => {
-    if (!modelData || isExporting) return;
+    if (!modelData || isExporting || isLoading) return;
     setExportError(null);
     setIsExporting(true);
     try {
@@ -114,10 +114,10 @@ export default function PuzzleSlider() {
     } finally {
       setIsExporting(false);
     }
-  }, [config, modelData, isExporting]);
+  }, [config, modelData, isExporting, isLoading]);
 
   const handleExportStl = useCallback(() => {
-    if (!modelData || isExporting) return;
+    if (!modelData || isExporting || isLoading) return;
     setExportError(null);
     try {
       const blob = exportBinaryStl(modelData.combinedGeometry);
@@ -127,7 +127,7 @@ export default function PuzzleSlider() {
     } catch (err) {
       setExportError('Erro ao exportar STL: ' + (err as Error).message);
     }
-  }, [config, modelData, isExporting]);
+  }, [config, modelData, isExporting, isLoading]);
 
   return (
     <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-[var(--workbench-page)]">
@@ -144,6 +144,7 @@ export default function PuzzleSlider() {
           config={config}
           modelData={modelData}
           isExporting={isExporting}
+          isLoading={isLoading}
           onUpdateConfig={handleUpdateConfig}
           onExport3mf={handleExport3mf}
           onExportStl={handleExportStl}

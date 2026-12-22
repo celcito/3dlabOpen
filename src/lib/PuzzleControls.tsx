@@ -42,6 +42,7 @@ interface PuzzleControlsProps {
   config: SlidingPuzzleConfig;
   modelData: GeneratedPuzzleData | null;
   isExporting: boolean;
+  isLoading: boolean;
   onUpdateConfig: (partial: Partial<SlidingPuzzleConfig>) => void;
   onExport3mf: () => void;
   onExportStl: () => void;
@@ -60,6 +61,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
   config,
   modelData,
   isExporting,
+  isLoading,
   onUpdateConfig,
   onExport3mf,
   onExportStl,
@@ -875,7 +877,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
           <button
             type="button"
             onClick={onExport3mf}
-            disabled={!modelData || isExporting}
+            disabled={!modelData || isExporting || isLoading}
             className="btn-primary !py-2.5 !rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
@@ -885,7 +887,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
           <button
             type="button"
             onClick={onExportStl}
-            disabled={!modelData || isExporting}
+            disabled={!modelData || isExporting || isLoading}
             className="w-full py-2 px-4 rounded-lg border border-[var(--workbench-line)] bg-white hover:border-[#632CE5]/50 hover:text-[#632CE5] disabled:opacity-50 text-[var(--on-surface-variant)] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Box className="w-3.5 h-3.5 text-[#632CE5]" />
