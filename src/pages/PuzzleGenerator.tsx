@@ -412,7 +412,7 @@ const DEFAULT_SAMPLE_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(`
 
 export default function PuzzleGenerator() {
   // Main Studio Tabs
-  const [activeTab, setActiveTab] = useState<"2d" | "3d">("2d");
+  const [activeTab, setActiveTab] = useState<"2d" | "3d">("3d");
   const [gameType, setGameType] = useState<"puzzle" | "memory">("puzzle");
   const [imageSource, setImageSource] = useState<"ai" | "upload">("ai");
 
@@ -1623,18 +1623,6 @@ export default function PuzzleGenerator() {
         {/* 2D vs 3D STUDIO TAB */}
         <div className="flex items-center gap-1.5 bg-[var(--surface-container-low)] p-1 rounded-xl border border-[var(--surface-container-high)]">
           <button
-            onClick={() => setActiveTab("2d")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === "2d"
-                ? "bg-[#632CE5] text-white shadow-md shadow-[#632CE5]/20"
-                : "text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-white"
-            }`}
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Estúdio 2D / Laser & Print</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab("3d")}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
               activeTab === "3d"
@@ -1644,6 +1632,18 @@ export default function PuzzleGenerator() {
           >
             <Box className="w-3.5 h-3.5" />
             <span>Estúdio 3D / FDM & Bandeja</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("2d")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === "2d"
+                ? "bg-[#632CE5] text-white shadow-md shadow-[#632CE5]/20"
+                : "text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-white"
+            }`}
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Estúdio 2D / Laser & Print</span>
           </button>
         </div>
       </header>
