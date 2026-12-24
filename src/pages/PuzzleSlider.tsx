@@ -137,6 +137,7 @@ export default function PuzzleSlider() {
             config={config}
             modelData={modelData}
             isLoading={isLoading}
+            isExporting={isExporting}
             onUpdateConfig={handleUpdateConfig}
           />
         </main>

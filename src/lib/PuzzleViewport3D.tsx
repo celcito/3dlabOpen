@@ -30,6 +30,7 @@ interface PuzzleViewport3DProps {
   config: SlidingPuzzleConfig;
   modelData: GeneratedPuzzleData | null;
   isLoading: boolean;
+  isExporting?: boolean;
   onUpdateConfig: (partial: Partial<SlidingPuzzleConfig>) => void;
 }
 
@@ -42,6 +43,7 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
   config,
   modelData,
   isLoading,
+  isExporting = false,
   onUpdateConfig,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,6 +54,9 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
   const animFrameRef = useRef<number | null>(null);
   const gridHelperRef = useRef<THREE.GridHelper | null>(null);
   const isSoftwareGlRef = useRef<boolean>(false);
+  // Durante o export o render fica pausado: sem isso o loop de desenho
+  // sufoca a thread principal e o .3MF leva minutos para sair
+  const isExportingRef = useRef<boolean>(false);
 
   const frameMeshRef = useRef<THREE.Mesh | null>(null);
   const tilesGroupRef = useRef<THREE.Group | null>(null);
@@ -95,6 +100,10 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
     },
     []
   );
+
+  useEffect(() => {
+    isExportingRef.current = isExporting;
+  }, [isExporting]);
 
   // Reset board whenever grid size or empty corner changes
   useEffect(() => {
@@ -389,6 +398,10 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
 
     let lastMs = performance.now();
     const animate = () => {
+      if (isExportingRef.current) {
+        animFrameRef.current = window.setTimeout(animate, 80);
+        return;
+      }
       const now = performance.now();
       const dt = Math.min(0.08, Math.max(0.001, (now - lastMs) * 0.001));
       lastMs = now;
