@@ -35,6 +35,7 @@ import {
 import { generate3MfBlob, ThreeMfMeshItem, FilamentDefinition } from "../lib/threeMfExporter";
 import { GlbTextureDetail, TEXTURE_DETAIL_OPTIONS } from "../lib/puzzleGlbExporter";
 import { subdivideFrontFaces } from "../lib/puzzleSubdivideFront";
+import { subdivideFrontFacesAsync } from "../lib/puzzleSubdivideAsync";
 import { bakePaintForGeometry, loadImagePixels, ImagePixels } from "../lib/puzzlePaintBake";
 import { kmeansPalette, mergePalette, PaletteSlot, Rgb } from "../lib/puzzlePalette";
 
@@ -468,10 +469,16 @@ export default function PuzzleGenerator() {
   const [seed3D, setSeed3D] = useState(42);
   const [isProcessing3D, setIsProcessing3D] = useState(false);
   const [isExporting3MF, setIsExporting3MF] = useState(false);
+  // Etapa atual do export (mostrada no botão; evita a sensação de "travou")
+  const [exportProgress, setExportProgress] = useState<string | null>(null);
+  // Aviso quando a arte não pôde ser assada e o .3MF sai sem imagem pintada
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  // Popover "Avançado" da barra de export 3D
+  const [showExportAdvanced, setShowExportAdvanced] = useState(false);
   const [viewMode3D, setViewMode3D] = useState<"both" | "pieces" | "tray">("pieces");
   const [shadingMode3D, setShadingMode3D] = useState<"textured" | "solid">("textured");
   const [puzzleTexture, setPuzzleTexture] = useState<THREE.Texture | null>(null);
-  const [glbTextureDetail, setGlbTextureDetail] = useState<GlbTextureDetail>("high");
+  const [glbTextureDetail, setGlbTextureDetail] = useState<GlbTextureDetail>("medium");
   // Pintura pronta (Bambu): assa a arte como paint_color por triângulo no .3MF
   const [paintReady, setPaintReady] = useState(true);
   const [autoColors, setAutoColors] = useState<0 | 4 | 8 | 12 | 16>(8);
@@ -1362,8 +1369,9 @@ export default function PuzzleGenerator() {
       try {
         const pixels = await plan.loadImage(image);
         if (pixels) {
-          // Subdivisão (mesma tabela do GLB) antecede o assamento
-          const geometry = subdivideFrontFaces(p.geom, plan.subdivideOpts);
+          // Subdivisão (mesma tabela do GLB) antecede o assamento — em Worker,
+          // para a UI continuar responsiva durante o export.
+          const geometry = await subdivideFrontFacesAsync(p.geom, plan.subdivideOpts);
           const states = bakePaintForGeometry(geometry, pixels, plan.palette);
           if (states.some(s => s > 0)) {
             return {
@@ -1400,9 +1408,13 @@ export default function PuzzleGenerator() {
   const export3MFPiecesOnly = async () => {
     if (finalPieces3D.length === 0) return;
     setIsExporting3MF(true);
+    setExportNotice(null);
+    const total = finalPieces3D.length;
+    const step = (msg: string) => setExportProgress(msg);
     try {
       const isMemory = gameType === "memory";
       let plan: PaintPlan | null = null;
+      step("Preparando cores…");
       try {
         plan = await buildPaintPlan(isMemory);
       } catch (err) {
@@ -1412,7 +1424,8 @@ export default function PuzzleGenerator() {
       if (!plan && paintReady && hasTexturedArt) plan = fallbackPaintPlan();
 
       const items: ThreeMfMeshItem[] = [];
-      for (const p of finalPieces3D) {
+      for (let pi = 0; pi < total; pi++) {
+        const p = finalPieces3D[pi];
         const filIdx = getPieceFilamentSlotIndex(
           p.col,
           p.row,
@@ -1424,6 +1437,7 @@ export default function PuzzleGenerator() {
           ? `Ficha_${p.index + 1}_Par_${(p.pairIndex !== undefined ? p.pairIndex + 1 : 1)}`
           : `Peca_Linha${p.row + 1}_Col${p.col + 1}`;
 
+        step(`Pintando peça ${pi + 1}/${total}…`);
         items.push(await buildPieceItem(p, plan, isMemory, filIdx, name));
       }
 
@@ -1431,6 +1445,7 @@ export default function PuzzleGenerator() {
         ? `Jogo da Memoria ${finalPieces3D.length} Fichas Multi-Color`
         : `Quebra-Cabeca ${config3D.columns}x${config3D.rows} Multi-Color`;
 
+      step("Compactando .3MF…");
       const blob = await generate3MfBlob({
         title,
         designer: "Puzzle Studio 3D",
@@ -1445,6 +1460,16 @@ export default function PuzzleGenerator() {
         } : undefined,
       });
 
+      // Pintura esperada mas alguma peça caiu no caminho de textura (ignorado pelo Bambu)
+      const textured = items.filter(i => i.textureImage && !i.paintSampler).length;
+      if (paintReady && hasTexturedArt && textured > 0) {
+        setExportNotice(
+          textured === total
+            ? "A arte não pôde ser pintada: o .3MF saiu sem a imagem (Bambu ignora textura 3MF)."
+            : `${textured} de ${total} peças saíram sem pintura — a arte pode aparecer incompleta no Bambu.`
+        );
+      }
+
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1452,11 +1477,14 @@ export default function PuzzleGenerator() {
         ? `jogomemoria_3mf_fichas_multicor_${finalPieces3D.length}pecas.3mf`
         : `quebracabeca_3mf_pecas_multicor_${config3D.columns}x${config3D.rows}.3mf`;
       link.click();
-      URL.revokeObjectURL(url);
+      // Revoga depois: revogar no mesmo tick pode cancelar o download em alguns navegadores
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch (err) {
       console.error("Erro exportando 3MF de peças:", err);
+      setExportNotice("Falha ao gerar o .3MF. Veja o console para detalhes.");
     } finally {
       setIsExporting3MF(false);
+      setExportProgress(null);
     }
   };
 
@@ -1501,7 +1529,8 @@ export default function PuzzleGenerator() {
         ? `jogomemoria_3mf_estojo_organizador.3mf`
         : `quebracabeca_3mf_bandeja_molde.3mf`;
       link.click();
-      URL.revokeObjectURL(url);
+      // Revoga depois: revogar no mesmo tick pode cancelar o download em alguns navegadores
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch (err) {
       console.error("Erro exportando 3MF da bandeja:", err);
     } finally {
@@ -1512,9 +1541,13 @@ export default function PuzzleGenerator() {
   const export3MFCompleteSet = async () => {
     if (finalPieces3D.length === 0) return;
     setIsExporting3MF(true);
+    setExportNotice(null);
+    const total = finalPieces3D.length;
+    const step = (msg: string) => setExportProgress(msg);
     try {
       const isMemory = gameType === "memory";
       let plan: PaintPlan | null = null;
+      step("Preparando cores…");
       try {
         plan = await buildPaintPlan(isMemory);
       } catch (err) {
@@ -1526,7 +1559,8 @@ export default function PuzzleGenerator() {
       const items: ThreeMfMeshItem[] = [];
 
       // Add each piece with its assigned filament
-      for (const p of finalPieces3D) {
+      for (let pi = 0; pi < total; pi++) {
+        const p = finalPieces3D[pi];
         const filIdx = getPieceFilamentSlotIndex(
           p.col,
           p.row,
@@ -1538,6 +1572,7 @@ export default function PuzzleGenerator() {
           ? `Ficha_${p.index + 1}_Par_${(p.pairIndex !== undefined ? p.pairIndex + 1 : 1)}`
           : `Peca_Linha${p.row + 1}_Col${p.col + 1}`;
 
+        step(`Pintando peça ${pi + 1}/${total}…`);
         items.push(await buildPieceItem(p, plan, isMemory, filIdx, name));
       }
 
@@ -1563,6 +1598,7 @@ export default function PuzzleGenerator() {
         ? `Jogo da Memoria Conjunto Completo Multi-Color ${finalPieces3D.length} Fichas`
         : `Quebra-Cabeca Conjunto Completo Multi-Color ${config3D.columns}x${config3D.rows}`;
 
+      step("Compactando .3MF…");
       const blob = await generate3MfBlob({
         title,
         designer: "Puzzle Studio 3D",
@@ -1577,6 +1613,15 @@ export default function PuzzleGenerator() {
         } : undefined,
       });
 
+      const textured = items.filter(i => i.textureImage && !i.paintSampler).length;
+      if (paintReady && hasTexturedArt && textured > 0) {
+        setExportNotice(
+          textured === total
+            ? "A arte não pôde ser pintada: o .3MF saiu sem a imagem (Bambu ignora textura 3MF)."
+            : `${textured} de ${total} peças saíram sem pintura — a arte pode aparecer incompleta no Bambu.`
+        );
+      }
+
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1584,11 +1629,14 @@ export default function PuzzleGenerator() {
         ? `jogomemoria_3mf_conjunto_completo_${finalPieces3D.length}pecas.3mf`
         : `quebracabeca_3mf_conjunto_completo_${config3D.columns}x${config3D.rows}.3mf`;
       link.click();
-      URL.revokeObjectURL(url);
+      // Revoga depois: revogar no mesmo tick pode cancelar o download em alguns navegadores
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch (err) {
       console.error("Erro exportando 3MF Completo:", err);
+      setExportNotice("Falha ao gerar o .3MF. Veja o console para detalhes.");
     } finally {
       setIsExporting3MF(false);
+      setExportProgress(null);
     }
   };
 
@@ -1832,7 +1880,14 @@ export default function PuzzleGenerator() {
                 </div>
               )}
 
-              <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 0, 240], fov: 45 }}>
+              <Canvas
+                shadows
+                dpr={[1, 2]}
+                camera={{ position: [0, 0, 240], fov: 45 }}
+                // Congela o loop de render durante o export: devolve a thread
+                // principal para o .3MF (zip/subdivisão) e evita a sensação de travar
+                frameloop={isExporting3MF ? "never" : "always"}
+              >
                 <color attach="background" args={["#F3F4EE"]} />
                 <ambientLight intensity={0.85} />
                 <directionalLight position={[100, 140, 120]} castShadow intensity={1.8} shadow-bias={-0.0001} />
@@ -1971,88 +2026,158 @@ export default function PuzzleGenerator() {
               </div>
 
               {/* 3D BOTTOM ACTIONS (3MF MULTI-COLOR & STL) */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center flex-wrap justify-center gap-2 bg-white/95 backdrop-blur-md p-2.5 rounded-2xl border border-[var(--surface-container-high)] shadow-2xl max-w-[95%]">
-                {/* 3MF Multi-Color Primary Export */}
-                <button
-                  onClick={export3MFPiecesOnly}
-                  disabled={isProcessing3D || isExporting3MF || finalPieces3D.length === 0}
-                  className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#632CE5] to-[#7C4DFF] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-[#632CE5]/20"
-                  title="Exporta todas as peças/fichas com metadados de cor de filamento e tags AMS compatíveis com Bambu Studio, OrcaSlicer e PrusaSlicer. Com 'Pintura pronta (Bambu)' ligado, a arte já sai pintada por triângulo (paint_color) e o Bambu abre sem passos extras. Desligue o toggle para embutir como textura 3MF (m:texture2d) no formato antigo."
-                >
-                  {isExporting3MF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Palette className="w-3.5 h-3.5" />}
-                  <span>{gameType === "memory" ? "Exportar Fichas (.3MF Multi-Cor)" : "Exportar Peças (.3MF Multi-Cor)"}</span>
-                </button>
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 max-w-[95%]">
+                {exportNotice && (
+                  <div className="flex items-center gap-2 bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-md max-w-full">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{exportNotice}</span>
+                    <button
+                      type="button"
+                      onClick={() => setExportNotice(null)}
+                      className="ml-1 text-amber-700 hover:text-amber-900 cursor-pointer"
+                      aria-label="Fechar aviso"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
-                {config3D.generateTray && (
+                {showExportAdvanced && (
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setShowExportAdvanced(false)}
+                    aria-hidden
+                  />
+                )}
+
+                <div className="flex items-center flex-wrap justify-center gap-2 bg-white/95 backdrop-blur-md p-2.5 rounded-2xl border border-[var(--surface-container-high)] shadow-2xl">
+                  {/* 3MF Multi-Color Primary Export */}
                   <button
-                    onClick={export3MFCompleteSet}
+                    onClick={export3MFPiecesOnly}
                     disabled={isProcessing3D || isExporting3MF || finalPieces3D.length === 0}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#632CE5]/15 hover:bg-[#632CE5]/25 text-[#632CE5] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 border border-[#632CE5]/30"
-                    title="Exporta o conjunto completo (fichas/peças + estojo/bandeja) com cores de cada filamento atribuídas"
+                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#632CE5] to-[#7C4DFF] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-[#632CE5]/20"
+                    title="Exporta todas as peças/fichas com a arte já pintada por triângulo (paint_color), pronta para o Bambu Studio. Detalhe e cores ficam em Avançado."
                   >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Conjunto (.3MF)</span>
+                    {isExporting3MF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Palette className="w-3.5 h-3.5" />}
+                    <span>
+                      {isExporting3MF
+                        ? exportProgress || "Gerando .3MF…"
+                        : gameType === "memory"
+                          ? "Exportar Fichas (.3MF Multi-Cor)"
+                          : "Exportar Peças (.3MF Multi-Cor)"}
+                    </span>
                   </button>
-                )}
 
-                {config3D.generateTray && (
-                  <button
-                    onClick={export3MFTrayOnly}
-                    disabled={isProcessing3D || isExporting3MF}
-                    className="px-3 py-2.5 rounded-xl bg-[var(--surface-container-low)] hover:bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border border-[var(--surface-container-high)] disabled:opacity-50"
-                    title="Exporta apenas o estojo/bandeja em 3MF com a cor do filamento 2"
-                  >
-                    <Box className="w-3.5 h-3.5 text-[#632CE5]" />
-                    <span>{gameType === "memory" ? "Estojo (.3MF)" : "Bandeja (.3MF)"}</span>
-                  </button>
-                )}
-
-                {/* Detalhe da textura: densidade da subdivisão frontal da pintura no .3MF */}
-                <div className="flex items-center gap-1.5">
-                  {([["low", "Baixo"], ["medium", "Médio"], ["high", "Alto"], ["ultra", "Ultra"]] as const).map(([v, label]) => (
+                  {config3D.generateTray && (
                     <button
-                      key={v}
-                      type="button"
-                      onClick={() => setGlbTextureDetail(v)}
-                      disabled={!hasTexturedArt}
-                      className={`px-1.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${glbTextureDetail === v ? "bg-[#632CE5] text-white border-[#632CE5] shadow-sm" : "bg-white/95 text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#632CE5]/40"}`}
-                      title={`Detalhe: ${label} — ${v === "low" ? "1 iteração, ~gyro menor" : v === "medium" ? "2 iterações, equilíbrio" : v === "high" ? "3 iterações, arte mais fiel" : "4 iterações, máxima fidelidade (arquivo maior)"}. Aplica na subdivisão da pintura do .3MF.`}
+                      onClick={export3MFCompleteSet}
+                      disabled={isProcessing3D || isExporting3MF || finalPieces3D.length === 0}
+                      className="px-3.5 py-2.5 rounded-xl bg-[#632CE5]/15 hover:bg-[#632CE5]/25 text-[#632CE5] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 border border-[#632CE5]/30"
+                      title="Exporta o conjunto completo (fichas/peças + estojo/bandeja) com cores de cada filamento atribuídas"
                     >
-                      {label}
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>Conjunto (.3MF)</span>
                     </button>
-                  ))}
-                </div>
+                  )}
 
-                {/* Pintura pronta: o .3MF abre no Bambu já com a arte pintada (paint_color) */}
-                {hasTexturedArt && (
-                  <div className="flex items-center gap-1.5">
+                  {config3D.generateTray && (
+                    <button
+                      onClick={export3MFTrayOnly}
+                      disabled={isProcessing3D || isExporting3MF}
+                      className="px-3 py-2.5 rounded-xl bg-[var(--surface-container-low)] hover:bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border border-[var(--surface-container-high)] disabled:opacity-50"
+                      title="Exporta apenas o estojo/bandeja em 3MF com a cor do filamento 2"
+                    >
+                      <Box className="w-3.5 h-3.5 text-[#632CE5]" />
+                      <span>{gameType === "memory" ? "Estojo (.3MF)" : "Bandeja (.3MF)"}</span>
+                    </button>
+                  )}
+
+                  {/* Avançado: detalhe da arte, pintura pronta e cores automáticas */}
+                  <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setPaintReady(v => !v)}
-                      className={`px-1.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer border transition-all ${paintReady ? "bg-[#16A34A] text-white border-[#16A34A] shadow-sm" : "bg-white/95 text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#16A34A]/40"}`}
-                      title="Pintura pronta (Bambu): o .3MF abre já com a arte pintada por triângulo (paint_color) — sem usar Texture to Color Painting. Desligue para voltar ao export atual com textura UV."
+                      onClick={() => setShowExportAdvanced(v => !v)}
+                      className={`px-2.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border ${
+                        showExportAdvanced
+                          ? "bg-[#632CE5] text-white border-[#632CE5] shadow-sm"
+                          : "bg-[var(--surface-container-low)] hover:bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] border-[var(--surface-container-high)]"
+                      }`}
+                      title="Opções avançadas do export: detalhe da arte, pintura pronta (Bambu) e cores automáticas"
                     >
-                      Pintura pronta (Bambu)
+                      <Sliders className="w-3.5 h-3.5" />
+                      <span>Avançado</span>
                     </button>
-                    {paintReady && (
-                      <div className="flex items-center gap-1">
-                        {([0, 4, 8, 12, 16] as const).map(k => (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => setAutoColors(k)}
-                            className={`px-1.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer border transition-all ${autoColors === k ? "bg-[#632CE5] text-white border-[#632CE5] shadow-sm" : "bg-white/95 text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#632CE5]/40"}`}
-                            title={k === 0
-                              ? "Nenhuma cor automática: pinta apenas com os seus 5 filamentos."
-                              : `Extrai até ${k} cores dominantes da arte (k-means) como filamentos extras Auto_1…Auto_${k} e pinta com eles.`}
-                          >
-                            {k === 0 ? "Auto 0" : `Auto ${k}`}
-                          </button>
-                        ))}
+
+                    {showExportAdvanced && (
+                      <div className="absolute bottom-full right-0 mb-2 w-64 bg-white rounded-xl border border-[var(--surface-container-high)] shadow-2xl p-3 space-y-3 z-20">
+                        <div className="space-y-1.5">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-[var(--on-surface-variant)]">
+                            Detalhe da arte
+                          </p>
+                          <div className="grid grid-cols-4 gap-1">
+                            {([["low", "Baixo"], ["medium", "Médio"], ["high", "Alto"], ["ultra", "Ultra"]] as const).map(([v, label]) => (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() => setGlbTextureDetail(v)}
+                                disabled={!hasTexturedArt}
+                                className={`px-1.5 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${glbTextureDetail === v ? "bg-[#632CE5] text-white border-[#632CE5] shadow-sm" : "bg-white text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#632CE5]/40"}`}
+                                title={v === "low" ? "Mais rápido, arte bem simples" : v === "medium" ? "Equilíbrio entre velocidade e fidelidade (recomendado)" : v === "high" ? "Arte mais fiel, export mais demorado" : "Máxima fidelidade, export bem mais demorado"}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[9px] text-[var(--on-surface-variant)]">
+                            Resolução da pintura no .3MF. Mais detalhe = export mais lento.
+                          </p>
+                        </div>
+
+                        {hasTexturedArt && (
+                          <>
+                            <div className="space-y-1.5">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--on-surface-variant)]">
+                                Pintura pronta (Bambu)
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setPaintReady(v => !v)}
+                                className={`w-full px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer border transition-all ${paintReady ? "bg-[#16A34A] text-white border-[#16A34A]" : "bg-white text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#16A34A]/40"}`}
+                                title="Ligado: o .3MF abre no Bambu já com a arte pintada por triângulo (paint_color), sem passos extras. Desligado: embute como textura 3MF, que o Bambu ignora."
+                              >
+                                {paintReady ? "Ligada — abre pintada no Bambu" : "Desligada (textura 3MF)"}
+                              </button>
+                            </div>
+
+                            {paintReady && (
+                              <div className="space-y-1.5">
+                                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--on-surface-variant)]">
+                                  Cores automáticas
+                                </p>
+                                <div className="grid grid-cols-5 gap-1">
+                                  {([0, 4, 8, 12, 16] as const).map(k => (
+                                    <button
+                                      key={k}
+                                      type="button"
+                                      onClick={() => setAutoColors(k)}
+                                      className={`px-1 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider cursor-pointer border transition-all ${autoColors === k ? "bg-[#632CE5] text-white border-[#632CE5] shadow-sm" : "bg-white text-[var(--on-surface-variant)] border-[var(--surface-container-high)] hover:border-[#632CE5]/40"}`}
+                                      title={k === 0 ? "Pinta só com os seus filamentos." : `Extrai até ${k} cores da arte como filamentos extras (Auto_1…Auto_${k}).`}
+                                    >
+                                      {k === 0 ? "0" : k}
+                                    </button>
+                                  ))}
+                                </div>
+                                <p className="text-[9px] text-[var(--on-surface-variant)]">
+                                  Quantas cores da imagem viram filamentos extras.
+                                </p>
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
+                </div>
               </div>
             </div>
           )}
