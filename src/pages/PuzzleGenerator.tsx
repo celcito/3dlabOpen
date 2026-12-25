@@ -13,7 +13,7 @@ import {
   Layers, RefreshCw, Eye, Sparkles, CheckCircle2, Shield,
   Wand2, LayoutGrid, FileImage, Scissors, Heart, Star,
   Egg, Play, Undo2, ZoomIn, Printer, ChevronRight, Copy, Maximize2,
-  AlertCircle, X, Palette, Check
+  AlertCircle, X, Palette, Check, Ruler
 } from "lucide-react";
 // @ts-ignore
 import ImageTracer from "imagetracerjs";
@@ -38,6 +38,8 @@ import { subdivideFrontFaces } from "../lib/puzzleSubdivideFront";
 import { subdivideFrontFacesAsync } from "../lib/puzzleSubdivideAsync";
 import { bakePaintForGeometry, loadImagePixels, ImagePixels } from "../lib/puzzlePaintBake";
 import { kmeansPalette, mergePalette, PaletteSlot, Rgb } from "../lib/puzzlePalette";
+import { DimensionsOverlayR3F } from "../components/DimensionsOverlayR3F";
+import { ViewportDimensions } from "../components/ViewportDimensions";
 
 export interface FilamentSlot {
   id: string;
@@ -477,6 +479,7 @@ export default function PuzzleGenerator() {
   const [showExportAdvanced, setShowExportAdvanced] = useState(false);
   const [viewMode3D, setViewMode3D] = useState<"both" | "pieces" | "tray">("pieces");
   const [shadingMode3D, setShadingMode3D] = useState<"textured" | "solid">("textured");
+  const [showDimensions, setShowDimensions] = useState(true);
   const [puzzleTexture, setPuzzleTexture] = useState<THREE.Texture | null>(null);
   const [glbTextureDetail, setGlbTextureDetail] = useState<GlbTextureDetail>("medium");
   // Pintura pronta (Bambu): assa a arte como paint_color por triângulo no .3MF
@@ -1980,6 +1983,14 @@ export default function PuzzleGenerator() {
                   </group>
                 </Center>
 
+                {showDimensions && (
+                  <DimensionsOverlayR3F
+                    dimX={config3D.width}
+                    dimY={config3D.height}
+                    dimZ={config3D.thickness}
+                  />
+                )}
+
                 <ContactShadows position={[0, -110, 0]} opacity={0.5} scale={450} blur={2.5} far={240} />
                 <OrbitControls makeDefault enableDamping dampingFactor={0.05} />
               </Canvas>
@@ -2022,6 +2033,20 @@ export default function PuzzleGenerator() {
                       </button>
                     );
                   })}
+                </div>
+
+                <div className="bg-white/90 backdrop-blur-md p-1.5 rounded-xl border border-[var(--surface-container-high)] flex items-center gap-1">
+                  <button
+                    onClick={() => setShowDimensions(!showDimensions)}
+                    title="Dimensões"
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                      showDimensions
+                        ? "bg-[#632CE5] text-white"
+                        : "text-zinc-500 hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]"
+                    }`}
+                  >
+                    <Ruler className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
@@ -2178,6 +2203,15 @@ export default function PuzzleGenerator() {
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Dimensões em Tempo Real (Canto Inferior Direito) */}
+              <div className="absolute bottom-4 right-4 z-10 hidden sm:block">
+                <ViewportDimensions
+                  dimX={config3D.width}
+                  dimY={config3D.height}
+                  dimZ={config3D.thickness}
+                />
               </div>
             </div>
           )}

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
+import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import confetti from 'canvas-confetti';
 import {
   RotateCcw,
@@ -17,9 +19,12 @@ import {
   Compass,
   RotateCw,
   Layers,
+  Ruler,
 } from 'lucide-react';
 import { SlidingPuzzleConfig, GeneratedPuzzleData, PuzzleViewMode } from '../types/puzzle';
 import { formatMeasurement } from '../utils/units';
+import { buildDimensionsOverlay } from '../components/dimensionsOverlay';
+import { ViewportDimensions } from '../components/ViewportDimensions';
 import {
   createShuffledBoard,
   createSolvedBoard,
@@ -68,6 +73,9 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
   const [xrayRails, setXrayRails] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
+  const [showDimensions, setShowDimensions] = useState(true);
+  const [dimFont, setDimFont] = useState<Font | null>(null);
+  const dimensionsGroupRef = useRef<THREE.Group | null>(null);
 
   // Interactive Play mode state
   const [board, setBoard] = useState<number[]>([]);
@@ -578,6 +586,51 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
     };
   }, [modelData, config.baseColor, config.gridSize, wireframe, xrayRails, getSlotWorldXY]);
 
+  // Fonte dos rótulos de medida (carregada uma única vez)
+  useEffect(() => {
+    let cancelled = false;
+    new FontLoader().load('/roboto-three.json', (f) => {
+      if (!cancelled) setDimFont(f);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Barras e rótulos de medida junto à peça (estilo Chaveiro)
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const previous = dimensionsGroupRef.current;
+    if (previous) {
+      scene.remove(previous);
+      previous.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const mat = obj.material;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => m.dispose());
+          } else {
+            mat.dispose();
+          }
+        }
+      });
+      dimensionsGroupRef.current = null;
+    }
+
+    const dims = modelData?.dimensions;
+    if (!showDimensions || !dimFont || config.viewMode !== '3d') return;
+    if (!(dims && dims.outerWidth > 0 && dims.outerDepth > 0 && dims.totalHeight > 0)) return;
+
+    // Cena Z-up: X=largura, Y=profundidade, Z=altura. O overlay espera
+    // dimX→X, dimY→Z (altura) e dimZ→Y (profundidade), com Y 0-based e Z centrado.
+    const group = buildDimensionsOverlay(dims.outerWidth, dims.totalHeight, dims.outerDepth, dimFont);
+    group.position.set(0, -dims.outerDepth / 2, dims.totalHeight / 2);
+    scene.add(group);
+    dimensionsGroupRef.current = group;
+  }, [showDimensions, dimFont, modelData, config.viewMode]);
+
   return (
     <div className="relative flex-1 h-full bg-[var(--workbench-viewport)] overflow-hidden select-none">
       <div
@@ -724,6 +777,19 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
 
         <button
           type="button"
+          onClick={() => setShowDimensions(!showDimensions)}
+          title="Dimensões"
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            showDimensions
+              ? 'bg-[#632CE5] text-white'
+              : 'text-zinc-500 hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)]'
+          }`}
+        >
+          <Ruler className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => triggerViewCamera(config.viewMode)}
           title="Centralizar Câmera"
           className="p-1.5 rounded-lg text-[var(--on-surface-variant)] hover:text-[var(--workbench-text)] hover:bg-[var(--surface-container-high)] transition-colors cursor-pointer"
@@ -792,6 +858,17 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
               {modelData.colorMeshParts.length}
             </strong>
           </span>
+        </div>
+      )}
+
+      {/* Bottom Right: Dimensions Card (estilo Chaveiro) */}
+      {modelData && config.viewMode !== 'play' && (
+        <div className="absolute bottom-3 right-3 z-10 hidden sm:block">
+          <ViewportDimensions
+            dimX={modelData.dimensions.outerWidth}
+            dimY={modelData.dimensions.totalHeight}
+            dimZ={modelData.dimensions.outerDepth}
+          />
         </div>
       )}
 
