@@ -37,6 +37,7 @@ import {
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
+import { computePuzzleRailMetrics } from '../utils/puzzleGeometryBuilder';
 
 interface PuzzleControlsProps {
   config: SlidingPuzzleConfig;
@@ -100,6 +101,12 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     config.emptyCorner,
     config.gridSize,
   ]);
+
+  // Altura máxima do número: 60% da face da peça (0 = sem números)
+  const maxNumberSizeMm = useMemo(
+    () => Math.max(2, Math.floor(computePuzzleRailMetrics(config).faceSizeMm * 0.6 * 2) / 2),
+    [config.gridSize, config.puzzleSizeMm, config.frameBorderMm, config.clearanceMm, config.tileThicknessMm, config.baseThicknessMm, config.colorLayerHeightMm]
+  );
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -849,6 +856,33 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                     unit={config.unit}
                     onChangeMm={val => onUpdateConfig({ colorLayerHeightMm: val })}
                   />
+                </div>
+
+                {/* Números em relevo nas peças (0 = desligado) */}
+                <div className="p-2.5 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-viewport)] space-y-2">
+                  <MeasurementSlider
+                    id="puzzle-number-size"
+                    label="Números nas Peças (0 = desligado)"
+                    valueMm={config.numberSizeMm}
+                    minMm={0}
+                    maxMm={maxNumberSizeMm}
+                    stepMm={0.5}
+                    unit={config.unit}
+                    customDisplayValue={config.numberSizeMm <= 0 ? 'Desligado' : undefined}
+                    onChangeMm={val => onUpdateConfig({ numberSizeMm: val })}
+                  />
+                  {config.numberSizeMm > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
+                      <input
+                        type="color"
+                        value={config.numberColor}
+                        onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
+                        className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
+                        title="Cor do filamento dos números"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {modelData && (

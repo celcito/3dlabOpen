@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { FontLoader, type Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { PuzzleViewport3D } from '../lib/PuzzleViewport3D';
 import { PuzzleControls } from '../lib/PuzzleControls';
 import { MaterialEstimatorFooter } from '../components/MaterialEstimatorFooter';
@@ -37,6 +38,8 @@ const DEFAULT_PUZZLE_CONFIG: SlidingPuzzleConfig = {
   baseThicknessMm: 2.2,
   colorLayerHeightMm: 0.6,
   clearanceMm: 0.35,
+  numberSizeMm: 0,
+  numberColor: '#FFFFFF',
   emptyCorner: 'bottom_right',
   printLayout: 'assembled',
   viewMode: '3d',
@@ -49,6 +52,18 @@ export default function PuzzleSlider() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const generationRef = useRef(0);
+  const [numberFont, setNumberFont] = useState<Font | null>(null);
+
+  // Fonte usada para os números em relevo das peças
+  useEffect(() => {
+    let cancelled = false;
+    new FontLoader().load('/roboto-three.json', (font) => {
+      if (!cancelled) setNumberFont(font);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleUpdateConfig = useCallback((partial: Partial<SlidingPuzzleConfig>) => {
     setConfig(prev => ({ ...prev, ...partial }));
@@ -62,7 +77,7 @@ export default function PuzzleSlider() {
     const timer = setTimeout(() => {
       try {
         if (!isMounted || generation !== generationRef.current) return;
-        const generated = buildPuzzleGeometries(config);
+        const generated = buildPuzzleGeometries(config, numberFont);
         if (!isMounted || generation !== generationRef.current) {
           generated.frameGeometry.dispose();
           generated.mergedTilesBaseGeometry.dispose();
@@ -98,7 +113,7 @@ export default function PuzzleSlider() {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [config]);
+  }, [config, numberFont]);
 
   const handleExport3mf = useCallback(async () => {
     if (!modelData || isExporting || isLoading) return;
