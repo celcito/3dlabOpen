@@ -289,7 +289,7 @@ ${componentsXml}
   </resources>
   <build>
     <item objectid="${assemblyId}" />
-    <item objectid="${shellId}" transform="1 0 0 0 1 0 0 0 1 ${shellOffsetX} 0 0" />
+    <item objectid="${shellId}" transform="1 0 0 0 1 0 0 0 1 ${shellOffsetX} 0 0" printable="1" />
   </build>
 </model>`;
 
@@ -316,10 +316,16 @@ ${modelSettingsPartsXml}
   <object id="${shellId}">
     <metadata key="name" value="Puzzle_Outer_Frame"/>
     <metadata key="extruder" value="${baseColorIdx + 1}"/>
-    <metadata key="face_count" value="${shellData.triangles.length}"/>
+    <metadata face_count="${shellData.triangles.length}"/>
+    <part id="1" subtype="normal_part">
+      <metadata key="name" value="Puzzle_Outer_Frame"/>
+      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
+      <metadata key="extruder" value="${baseColorIdx + 1}"/>
+    </part>
   </object>
   <plate>
     <metadata key="plater_id" value="1"/>
+    <metadata key="plater_name" value=""/>
     <metadata key="locked" value="false"/>
     <metadata key="filament_map_mode" value="Auto For Flush"/>
     <model_instance>
@@ -330,6 +336,7 @@ ${modelSettingsPartsXml}
   </plate>
   <plate>
     <metadata key="plater_id" value="2"/>
+    <metadata key="plater_name" value=""/>
     <metadata key="locked" value="false"/>
     <metadata key="filament_map_mode" value="Auto For Flush"/>
     <model_instance>

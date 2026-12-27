@@ -358,17 +358,70 @@ export function buildPuzzleGeometries(
   });
   frameParts.push(floorGeom);
 
+  // Degrau de encaixe da moldura externa: crista no perímetro do piso e
+  // sulco correspondente na face inferior da moldura, para alinhar na colagem.
+  const shellStepH = Math.min(0.8, zFloorTop * 0.45);
+  const shellOuterInset = 1.2;
+  const shellRimWidth = 1.3;
+  const shellFit = 0.15;
+  const rimOuterSize = outerSize - 2 * shellOuterInset;
+  const rimInnerSize = rimOuterSize - 2 * shellRimWidth;
+  const rimRadius = Math.max(0.35, cornerR - shellOuterInset);
+  const grooveOuterSize = rimOuterSize + 2 * shellFit;
+  const grooveInnerSize = rimInnerSize - 2 * shellFit;
+  const grooveRadius = Math.max(0.35, rimRadius + shellFit);
+
+  // Crista no piso (sobe shellStepH acima do piso)
+  const rimShape = createRoundedRectShape(rimOuterSize, rimOuterSize, rimRadius);
+  rimShape.holes.push(
+    createRoundedRectHolePath(rimInnerSize, rimInnerSize, Math.max(0.35, rimRadius - shellRimWidth))
+  );
+  const rimGeom = new THREE.ExtrudeGeometry(rimShape, {
+    depth: shellStepH,
+    bevelEnabled: false,
+    curveSegments: 8,
+  });
+  rimGeom.translate(0, 0, zFloorTop);
+  frameParts.push(rimGeom);
+
+  // Moldura externa (objeto e prato separados): anel superior + anel externo
+  // e anel interno inferiores, que deixam o sulco do degrau na face de baixo
+  const shellParts: THREE.BufferGeometry[] = [];
   const wallShape = createRoundedRectShape(outerSize, outerSize, cornerR);
   // Crisp square inner well hole (tiny 0.35mm radius so perimeter tiles match cleanly)
   wallShape.holes.push(createRoundedRectHolePath(innerWellSize, innerWellSize, 0.35));
   const wallGeom = new THREE.ExtrudeGeometry(wallShape, {
-    depth: Math.max(2, wallTopZ - zFloorTop),
+    depth: Math.max(2, wallTopZ - zFloorTop - shellStepH),
     bevelEnabled: false,
     curveSegments: 8,
   });
-  wallGeom.translate(0, 0, zFloorTop);
-  // Moldura externa: exportada como objeto e prato separados
-  const shellGeometry = wallGeom;
+  wallGeom.translate(0, 0, zFloorTop + shellStepH);
+  shellParts.push(wallGeom);
+
+  const shellLowerOuterShape = createRoundedRectShape(outerSize, outerSize, cornerR);
+  shellLowerOuterShape.holes.push(
+    createRoundedRectHolePath(grooveOuterSize, grooveOuterSize, grooveRadius)
+  );
+  const shellLowerOuterGeom = new THREE.ExtrudeGeometry(shellLowerOuterShape, {
+    depth: shellStepH,
+    bevelEnabled: false,
+    curveSegments: 8,
+  });
+  shellLowerOuterGeom.translate(0, 0, zFloorTop);
+  shellParts.push(shellLowerOuterGeom);
+
+  const shellLowerInnerShape = createRoundedRectShape(grooveInnerSize, grooveInnerSize, grooveRadius);
+  shellLowerInnerShape.holes.push(createRoundedRectHolePath(innerWellSize, innerWellSize, 0.35));
+  const shellLowerInnerGeom = new THREE.ExtrudeGeometry(shellLowerInnerShape, {
+    depth: shellStepH,
+    bevelEnabled: false,
+    curveSegments: 8,
+  });
+  shellLowerInnerGeom.translate(0, 0, zFloorTop);
+  shellParts.push(shellLowerInnerGeom);
+
+  const shellGeometry = safeMerge(shellParts);
+  shellParts.forEach(g => g.dispose());
 
   // 1B. Concealed grid of (N+1)×(N+1) 45° mushroom/dovetail rail posts anchored to the floor!
   // Clamped to well bounds (with 0.4mm embed into perimeter walls) so outer frame stays spotless.
