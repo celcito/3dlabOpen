@@ -37,7 +37,6 @@ import {
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
-import { computePuzzleRailMetrics } from '../utils/puzzleGeometryBuilder';
 
 interface PuzzleControlsProps {
   config: SlidingPuzzleConfig;
@@ -102,11 +101,8 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     config.gridSize,
   ]);
 
-  // Altura máxima do número: 60% da face da peça (0 = sem números)
-  const maxNumberSizeMm = useMemo(
-    () => Math.max(2, Math.floor(computePuzzleRailMetrics(config).faceSizeMm * 0.6 * 2) / 2),
-    [config.gridSize, config.puzzleSizeMm, config.frameBorderMm, config.clearanceMm, config.tileThicknessMm, config.baseThicknessMm, config.colorLayerHeightMm]
-  );
+  // Altura máxima do número no slider: 50 mm (0 = sem números)
+  const maxNumberSizeMm = 50;
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
