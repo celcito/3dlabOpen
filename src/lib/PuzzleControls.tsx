@@ -895,10 +895,10 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                 {modelData && (
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-[10px] text-emerald-700 leading-snug">
                     <div className="font-bold text-emerald-700">
-                      Trilhos Anti-Queda 45° Ativos ({modelData.railOverlapMm.toFixed(2)} mm/canto)
+                      Encaixe em V ({modelData.railOverlapMm.toFixed(2)} mm de retenção)
                     </div>
                     <p className="text-[var(--on-surface-variant)] mt-0.5">
-                      O .3MF exporta as peças <strong>dentro da base</strong> (print-in-place) travadas sob os pinos em T para não caírem mesmo virando de cabeça para baixo. Use o botão <strong>Trilhos</strong> no 3D para inspecionar.
+                      O .3MF exporta as peças <strong>dentro da base</strong> (print-in-place) travadas pelo encaixe em V para não caírem mesmo virando de cabeça para baixo. Use o botão <strong>Trilhos</strong> no 3D para inspecionar.
                     </p>
                   </div>
                 )}

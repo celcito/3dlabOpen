@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import * as THREE from 'three';
 import { SlidingPuzzleConfig, GeneratedPuzzleData } from '../types/puzzle';
+import { buildProjectSettingsConfig } from '../lib/threeMfExporter';
 
 function escapeXml(str: string): string {
   return String(str)
@@ -202,7 +203,7 @@ export async function generatePuzzle3mfBlob(
   shellGeom.computeBoundingBox();
   const shellMinZ = shellGeom.boundingBox ? shellGeom.boundingBox.min.z : 0;
   if (Math.abs(shellMinZ) > 1e-4) shellGeom.translate(0, 0, -shellMinZ);
-  const shellOffsetX = modelData.dimensions.outerWidth + 30;
+  const shellOffsetX = 128 + 307.2; // centro do prato 2
   const shellPaintToken = encodeBambuPaintColor(baseColorIdx + 1);
   const shellData = extractMeshTriangles(shellGeom);
   const shellVertexXml = shellData.vertices
@@ -288,8 +289,8 @@ ${componentsXml}
     </object>
   </resources>
   <build>
-    <item objectid="${assemblyId}" />
-    <item objectid="${shellId}" transform="1 0 0 0 1 0 0 0 1 ${shellOffsetX} 0 0" printable="1" />
+    <item objectid="${assemblyId}" transform="1 0 0 0 1 0 0 0 1 128 128 0" />
+    <item objectid="${shellId}" transform="1 0 0 0 1 0 0 0 1 ${shellOffsetX} 128 0" printable="1" />
   </build>
 </model>`;
 
@@ -349,18 +350,12 @@ ${modelSettingsPartsXml}
 
   zip.file('Metadata/model_settings.config', modelSettingsXml);
 
-  // Bambu Studio / OrcaSlicer project filament color definitions (JSON!)
-  // Maps slot 1..N to the exact hex RGB colors chosen by the user.
-  const projectSettings = {
-    from: 'project',
-    version: '01.09.00.00',
-    filament_colour: palette.map(p => p.rgb),
-    filament_type: palette.map(() => 'PLA'),
-    filament_settings_id: palette.map(() => 'Generic PLA'),
-    filament_vendor: palette.map(() => 'Generic'),
-    filament_soluble: palette.map(() => '0'),
-  };
-  zip.file('Metadata/project_settings.config', JSON.stringify(projectSettings, null, 2));
+  // Projeto Bambu Lab A1: com o preset de impressora declarado, o fatiador não
+  // cria um preset com o nome do arquivo
+  zip.file(
+    'Metadata/project_settings.config',
+    buildProjectSettingsConfig(palette.map(p => ({ name: p.name, color: p.rgb })))
+  );
 
   // Dispose temporary cloned geometries
   parts.forEach(p => p.geom.dispose());
