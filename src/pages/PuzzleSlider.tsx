@@ -80,6 +80,7 @@ export default function PuzzleSlider() {
         const generated = buildPuzzleGeometries(config, numberFont);
         if (!isMounted || generation !== generationRef.current) {
           generated.frameGeometry.dispose();
+          generated.shellGeometry.dispose();
           generated.mergedTilesBaseGeometry.dispose();
           generated.combinedGeometry.dispose();
           generated.colorMeshParts.forEach(p => p.geometry.dispose());
@@ -92,6 +93,7 @@ export default function PuzzleSlider() {
         setModelData(prev => {
           if (prev) {
             prev.frameGeometry.dispose();
+            prev.shellGeometry.dispose();
             prev.mergedTilesBaseGeometry.dispose();
             prev.combinedGeometry.dispose();
             prev.colorMeshParts.forEach(p => p.geometry.dispose());

@@ -194,6 +194,36 @@ export async function generatePuzzle3mfBlob(
   });
 
   const assemblyId = nextId++;
+  const shellId = nextId++;
+
+  // 4. Moldura externa em objeto separado, no prato 2 (como nos modelos de referência)
+  const shellGeom = modelData.shellGeometry.clone();
+  if (frameZShift !== 0) shellGeom.translate(0, 0, frameZShift);
+  shellGeom.computeBoundingBox();
+  const shellMinZ = shellGeom.boundingBox ? shellGeom.boundingBox.min.z : 0;
+  if (Math.abs(shellMinZ) > 1e-4) shellGeom.translate(0, 0, -shellMinZ);
+  const shellOffsetX = modelData.dimensions.outerWidth + 30;
+  const shellPaintToken = encodeBambuPaintColor(baseColorIdx + 1);
+  const shellData = extractMeshTriangles(shellGeom);
+  const shellVertexXml = shellData.vertices
+    .map(v => `        <vertex x="${v.x}" y="${v.y}" z="${v.z}" />`)
+    .join('\n');
+  const shellTriXml = shellData.triangles
+    .map(
+      t =>
+        `        <triangle v1="${t.v1}" v2="${t.v2}" v3="${t.v3}" pid="1" p1="${baseColorIdx}" paint_color="${shellPaintToken}" />`
+    )
+    .join('\n');
+  const shellObjectXml = `    <object id="${shellId}" type="model" name="Puzzle_Outer_Frame" pid="1" pindex="${baseColorIdx}">
+      <mesh>
+        <vertices>
+${shellVertexXml}
+        </vertices>
+        <triangles>
+${shellTriXml}
+        </triangles>
+      </mesh>
+    </object>`;
 
   const baseMaterialsXml = palette
     .map(p => `      <base name="${escapeXml(p.name)}" displaycolor="${p.rgba}" />`)
@@ -250,6 +280,7 @@ ${baseMaterialsXml}
 ${colorGroupXml}
     </m:colorgroup>
 ${objectsXml}
+${shellObjectXml}
     <object id="${assemblyId}" type="model" name="${escapeXml(assemblyName)}">
       <components>
 ${componentsXml}
@@ -258,6 +289,7 @@ ${componentsXml}
   </resources>
   <build>
     <item objectid="${assemblyId}" />
+    <item objectid="${shellId}" transform="1 0 0 0 1 0 0 0 1 ${shellOffsetX} 0 0" />
   </build>
 </model>`;
 
@@ -281,6 +313,31 @@ ${componentsXml}
     <metadata key="extruder" value="1"/>
 ${modelSettingsPartsXml}
   </object>
+  <object id="${shellId}">
+    <metadata key="name" value="Puzzle_Outer_Frame"/>
+    <metadata key="extruder" value="${baseColorIdx + 1}"/>
+    <metadata key="face_count" value="${shellData.triangles.length}"/>
+  </object>
+  <plate>
+    <metadata key="plater_id" value="1"/>
+    <metadata key="locked" value="false"/>
+    <metadata key="filament_map_mode" value="Auto For Flush"/>
+    <model_instance>
+      <metadata key="object_id" value="${assemblyId}"/>
+      <metadata key="instance_id" value="0"/>
+      <metadata key="identify_id" value="1"/>
+    </model_instance>
+  </plate>
+  <plate>
+    <metadata key="plater_id" value="2"/>
+    <metadata key="locked" value="false"/>
+    <metadata key="filament_map_mode" value="Auto For Flush"/>
+    <model_instance>
+      <metadata key="object_id" value="${shellId}"/>
+      <metadata key="instance_id" value="0"/>
+      <metadata key="identify_id" value="2"/>
+    </model_instance>
+  </plate>
 </config>`;
 
   zip.file('Metadata/model_settings.config', modelSettingsXml);
@@ -300,6 +357,7 @@ ${modelSettingsPartsXml}
 
   // Dispose temporary cloned geometries
   parts.forEach(p => p.geom.dispose());
+  shellGeom.dispose();
 
   return await zip.generateAsync({
     type: 'blob',

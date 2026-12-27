@@ -511,6 +511,10 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
     const frameMesh = new THREE.Mesh(modelData.frameGeometry, frameMat);
     frameMesh.castShadow = true;
     frameMesh.receiveShadow = true;
+    const shellMesh = new THREE.Mesh(modelData.shellGeometry, frameMat);
+    shellMesh.castShadow = true;
+    shellMesh.receiveShadow = true;
+    frameMesh.add(shellMesh);
     frameMeshRef.current = frameMesh;
     scene.add(frameMesh);
 

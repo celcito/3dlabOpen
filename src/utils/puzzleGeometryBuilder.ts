@@ -367,7 +367,8 @@ export function buildPuzzleGeometries(
     curveSegments: 8,
   });
   wallGeom.translate(0, 0, zFloorTop);
-  frameParts.push(wallGeom);
+  // Moldura externa: exportada como objeto e prato separados
+  const shellGeometry = wallGeom;
 
   // 1B. Concealed grid of (N+1)×(N+1) 45° mushroom/dovetail rail posts anchored to the floor!
   // Clamped to well bounds (with 0.4mm embed into perimeter walls) so outer frame stays spotless.
@@ -680,6 +681,7 @@ export function buildPuzzleGeometries(
 
   const allGeomsForCombined = [
     frameGeometry,
+    shellGeometry,
     mergedTilesBaseGeometry,
     ...colorMeshParts.map(p => p.geometry),
   ];
@@ -697,6 +699,7 @@ export function buildPuzzleGeometries(
 
   return {
     frameGeometry,
+    shellGeometry,
     tiles,
     mergedTilesBaseGeometry,
     colorMeshParts,
