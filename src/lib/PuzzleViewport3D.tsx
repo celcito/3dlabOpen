@@ -329,6 +329,7 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
     const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), floorMat);
     floorMesh.position.z = -0.25;
     floorMesh.receiveShadow = true;
+    floorMesh.name = 'ground';
     scene.add(floorMesh);
 
     const tilesGroup = new THREE.Group();
@@ -511,6 +512,19 @@ export const PuzzleViewport3D: React.FC<PuzzleViewport3DProps> = ({
     const frameMesh = new THREE.Mesh(modelData.frameGeometry, frameMat);
     frameMesh.castShadow = true;
     frameMesh.receiveShadow = true;
+    const shellMesh = new THREE.Mesh(modelData.shellGeometry, frameMat);
+    shellMesh.castShadow = true;
+    shellMesh.receiveShadow = true;
+    frameMesh.add(shellMesh);
+    // Desce a mesa e a grade para baixo do piso da moldura
+    modelData.shellGeometry.computeBoundingBox();
+    const bedZ = modelData.shellGeometry.boundingBox?.min.z ?? 0;
+    const grid = gridHelperRef.current;
+    if (grid) {
+      grid.position.z = bedZ - 0.15;
+      const ground = grid.parent?.getObjectByName('ground');
+      if (ground) ground.position.z = bedZ - 0.25;
+    }
     frameMeshRef.current = frameMesh;
     scene.add(frameMesh);
 

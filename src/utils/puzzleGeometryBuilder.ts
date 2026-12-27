@@ -10,49 +10,6 @@ import {
 } from '../types/puzzle';
 import { getEmptySolvedIndex } from './puzzleColorUtils';
 
-function createRoundedRectShape(
-  width: number,
-  height: number,
-  radius: number
-): THREE.Shape {
-  const hw = width / 2;
-  const hh = height / 2;
-  const r = Math.min(radius, hw * 0.4, hh * 0.4);
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw + r, -hh);
-  shape.lineTo(hw - r, -hh);
-  if (r > 0.05) shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
-  shape.lineTo(hw, hh - r);
-  if (r > 0.05) shape.quadraticCurveTo(hw, hh, hw - r, hh);
-  shape.lineTo(-hw + r, hh);
-  if (r > 0.05) shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
-  shape.lineTo(-hw, -hh + r);
-  if (r > 0.05) shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
-  return shape;
-}
-
-function createRoundedRectHolePath(
-  width: number,
-  height: number,
-  radius: number
-): THREE.Path {
-  const hw = width / 2;
-  const hh = height / 2;
-  const r = Math.min(radius, hw * 0.35, hh * 0.35);
-  const path = new THREE.Path();
-  // Clockwise hole inside CCW outer shape
-  path.moveTo(-hw + r, -hh);
-  if (r > 0.05) path.quadraticCurveTo(-hw, -hh, -hw, -hh + r);
-  path.lineTo(-hw, hh - r);
-  if (r > 0.05) path.quadraticCurveTo(-hw, hh, -hw + r, hh);
-  path.lineTo(hw - r, hh);
-  if (r > 0.05) path.quadraticCurveTo(hw, hh, hw, hh - r);
-  path.lineTo(hw, -hh + r);
-  if (r > 0.05) path.quadraticCurveTo(hw, -hh, hw - r, -hh);
-  path.closePath();
-  return path;
-}
-
 /**
  * Creates a watertight, outward-normal-oriented axis-aligned rectangular frustum
  * (prism whose bottom rectangle [bMinX..bMaxX, bMinY..bMaxY] at z0 connects linearly
@@ -213,104 +170,126 @@ function safeMerge(geoms: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 export interface PuzzleRailMetrics {
   tileStepMm: number;
-  clearanceMm: number;
-  rStem: number;
-  rCap: number;
-  railOverlapMm: number;
-  footSizeMm: number;
-  neckSizeMm: number;
+  clearanceMm: number; // folga horizontal entre superfícies em V
+  heightMm: number; // peças e moldura têm a mesma altura, apoiadas na mesa
+  vDepthMm: number;
+  cornerRadiusMm: number;
+  shellWidthMm: number;
   faceSizeMm: number;
-  zFloorTop: number;
-  zFootBottom: number;
-  zFootTop: number;
-  zCapFlareStart: number;
-  zCapFlareEnd: number;
-  zCapTop: number;
-  zChamferStart: number;
-  zTileTop: number;
-  wallTopZ: number;
 }
 
 /**
- * Computes exact collision-free, print-in-place concealed T-rail metrics
- * that physically trap every sliding tile inside the tray in both X and Y
- * (including center tiles on 3×3, 4×4, and 5×5 boards) so tiles NEVER fall out
- * even when the tray is flipped upside down.
+ * Encaixe lingueta/canal em V: cada peça tem lingueta em +X/+Y e canal em -X/-Y.
+ * Não há piso nem pinos, então nada é impresso no ar e as peças deslizam em trilhos contínuos.
  */
 export function computePuzzleRailMetrics(config: SlidingPuzzleConfig): PuzzleRailMetrics {
-  const gridSize = config.gridSize;
   const outerSize = Math.max(60, config.puzzleSizeMm);
   const frameBorder = Math.max(4, Math.min(outerSize * 0.16, config.frameBorderMm));
-  const innerWellSize = outerSize - frameBorder * 2;
-  const S = innerWellSize / gridSize;
-  const clearance = Math.max(0.2, Math.min(S * 0.04, config.clearanceMm));
-
-  // Concealed corner dovetail/mushroom rail posts placed at every grid intersection (k*S, m*S)
-  const rStem = Number(Math.max(0.85, Math.min(1.25, S * 0.036)).toFixed(3));
-  const railOverlap = Number(Math.max(0.95, Math.min(1.5, S * 0.046)).toFixed(3));
-  const rCap = Number((rStem + clearance + railOverlap).toFixed(3));
-
-  // Tile horizontal footprints (strictly non-colliding during BOTH X and Y slides):
-  const footSizeMm = Math.max(4, S - 2 * (rStem + clearance));
-  const neckSizeMm = Math.max(3, S - 2 * (rCap + clearance));
-  const faceSizeMm = Math.max(5, S - 2 * clearance);
-
-  // Vertical Z stack (clean 45° self-supporting overhangs, breakaway print-in-place floor gap):
-  const baseThickness = Math.max(1.4, config.baseThicknessMm);
-  const zFloorTop = baseThickness;
-  // Vertical print-in-place gaps must fit at least 2 empty layers (0.2-0.3 mm
-  // layer heights), otherwise the tile's first layer bonds to the floor/caps.
-  const zGapFloor = Math.max(0.6, Math.min(1.0, clearance * 1.6));
-  const zGapRail = Math.max(0.6, Math.min(1.0, clearance * 1.6));
-
-  const footH = Math.max(1.3, Math.min(2.0, config.tileThicknessMm * 0.3));
-  const zFootBottom = zFloorTop + zGapFloor;
-  const zFootTop = zFootBottom + footH;
-
-  // Rail cap flares out at exact 45° angle from rStem to rCap (zero supports needed!)
-  const zCapFlareStart = zFootTop + zGapRail;
-  const capFlareH = rCap - rStem;
-  const zCapFlareEnd = zCapFlareStart + capFlareH;
-  const capTopH = 0.55;
-  const zCapTop = zCapFlareEnd + capTopH;
-
-  // Tile upper face flares cleanly above ALL rail caps (hides rails completely from top view!)
-  const zChamferStart = zCapTop + zGapRail;
-  const faceFlareH = Math.max(1.6, Math.min(2.6, rCap * 0.82));
-  const faceTopH = Math.max(1.0, Math.min(2.2, config.tileThicknessMm * 0.28));
-  const zTileTop = zChamferStart + faceFlareH + faceTopH;
-
-  const colorHeight = Math.max(0.25, config.colorLayerHeightMm);
-  const wallTopZ = zTileTop + colorHeight * 0.4;
-
+  const S = (outerSize - frameBorder * 2) / config.gridSize;
+  const clearance = Math.max(0.25, Math.min(0.6, config.clearanceMm));
+  const heightMm = Math.max(7, config.tileThicknessMm + 2);
+  const vDepthMm = Math.min(2.4, (heightMm / 2 - 0.8) / 1.2, S * 0.17, frameBorder - 2.7);
   return {
     tileStepMm: S,
     clearanceMm: clearance,
-    rStem,
-    rCap,
-    railOverlapMm: railOverlap,
-    footSizeMm,
-    neckSizeMm,
-    faceSizeMm,
-    zFloorTop,
-    zFootBottom,
-    zFootTop,
-    zCapFlareStart,
-    zCapFlareEnd,
-    zCapTop,
-    zChamferStart,
-    zTileTop,
-    wallTopZ,
+    heightMm,
+    vDepthMm,
+    cornerRadiusMm: 1.5,
+    shellWidthMm: Math.min(3, frameBorder - vDepthMm - 1.5),
+    faceSizeMm: S - clearance,
   };
 }
 
-/**
- * Generates the complete 3D-printable Sliding Puzzle with REAL mechanical captive rails:
- * - Outer tray frame (`frameGeometry`) with floor, walls, AND (N+1)×(N+1) concealed 45° mushroom/dovetail rail posts
- * - Individual interlocking tiles (`tiles`) with lower captive foot + narrow neck + chamfered full-size face
- * - Merged color inlay parts grouped by deduplicated mapped filament (`colorMeshParts`)
- *   sitting embedded 0.05mm into the tile top face for rock-solid multicolor 3MF slicing
- */
+interface Level {
+  z: number;
+  half: number; // meia largura do retângulo
+  shift: number; // deslocamento em X e Y (perfil em V)
+  r: number;
+}
+
+/** Contorno de retângulo arredondado, CCW, sempre com o mesmo número de pontos. */
+function loop({ z, half, shift, r }: Level): THREE.Vector3[] {
+  const points: THREE.Vector3[] = [];
+  const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  corners.forEach(([sx, sy], c) => {
+    for (let i = 0; i <= 6; i++) {
+      const t = ((c + i / 6) * Math.PI) / 2;
+      points.push(new THREE.Vector3(
+        shift + sx * (half - r) + r * Math.cos(t),
+        shift + sy * (half - r) + r * Math.sin(t),
+        z
+      ));
+    }
+  });
+  return points;
+}
+
+/** Malha estanque: sólido (só outer), anel (inner nos mesmos Z) ou caixa com piso (inner começa acima). */
+function loft(outer: Level[], inner?: Level[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) =>
+    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  const walls = (levels: Level[], flip: boolean) => {
+    const loops = levels.map(loop);
+    for (let k = 0; k < loops.length - 1; k++) {
+      const a = loops[k];
+      const b = loops[k + 1];
+      a.forEach((_, i) => {
+        const j = (i + 1) % a.length;
+        if (flip) {
+          tri(a[i], b[j], a[j]);
+          tri(a[i], b[i], b[j]);
+        } else {
+          tri(a[i], a[j], b[j]);
+          tri(a[i], b[j], b[i]);
+        }
+      });
+    }
+    return loops;
+  };
+  const o = walls(outer, false);
+  const n = inner ? walls(inner, true) : null;
+  const hasFloor = !!inner && inner[0].z > outer[0].z;
+  const caps: Array<[THREE.Vector3[], THREE.Vector3[] | null, boolean]> = [
+    [o[0], n && !hasFloor ? n[0] : null, false],
+    [o[o.length - 1], n ? n[n.length - 1] : null, true],
+  ];
+  if (n && hasFloor) caps.push([n[0], null, true]); // face superior do piso
+  for (const [a, b, top] of caps) {
+    for (let i = 0; i < a.length; i++) {
+      const j = (i + 1) % a.length;
+      const faces = b
+        ? [[a[i], a[j], b[j]], [a[i], b[j], b[i]]]
+        : i > 0 && j > 0 ? [[a[0], a[i], a[j]]] : [];
+      for (const [p, q, r] of faces) {
+        if (top) tri(p, q, r);
+        else tri(p, r, q);
+      }
+    }
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/** Alturas e deslocamentos do perfil em V (~50°, imprime sem suporte). */
+function vProfile(H: number, D: number): Array<{ z: number; shift: number; end: boolean }> {
+  const flat = 0.2;
+  const rise = D * 1.2;
+  return [
+    { z: 0, shift: 0, end: true },
+    { z: 0.2, shift: 0, end: false },
+    { z: H / 2 - flat - rise, shift: 0, end: false },
+    { z: H / 2 - flat, shift: D, end: false },
+    { z: H / 2 + flat, shift: D, end: false },
+    { z: H / 2 + flat + rise, shift: 0, end: false },
+    { z: H - 0.2, shift: 0, end: false },
+    { z: H, shift: 0, end: true },
+  ];
+}
+
+/** Gera o puzzle deslizante print-in-place: moldura, peças encaixadas em V e cores. */
 export function buildPuzzleGeometries(
   config: SlidingPuzzleConfig,
   numberFont?: Font | null
@@ -321,125 +300,37 @@ export function buildPuzzleGeometries(
   const frameBorder = Math.max(4, Math.min(outerSize * 0.16, config.frameBorderMm));
   const innerWellSize = outerSize - frameBorder * 2;
   const metrics = computePuzzleRailMetrics(config);
-  const {
-    tileStepMm,
-    rStem,
-    rCap,
-    footSizeMm,
-    neckSizeMm,
-    faceSizeMm,
-    zFloorTop,
-    zFootBottom,
-    zFootTop,
-    zCapFlareStart,
-    zCapFlareEnd,
-    zCapTop,
-    zChamferStart,
-    zTileTop,
-    wallTopZ,
-  } = metrics;
+  const { tileStepMm, clearanceMm, heightMm, vDepthMm, cornerRadiusMm, shellWidthMm, faceSizeMm } = metrics;
 
   const colorHeight = Math.max(0.25, config.colorLayerHeightMm);
   const emptySolvedIndex = getEmptySolvedIndex(gridSize, config.emptyCorner);
   const wellMinX = -innerWellSize / 2;
-  const wellMaxX = innerWellSize / 2;
   const wellMinY = -innerWellSize / 2;
-  const wellMaxY = innerWellSize / 2;
-
-  // 1. Frame tray floor + outer walls
-  const frameParts: THREE.BufferGeometry[] = [];
   const cornerR = Math.min(6, frameBorder * 0.65);
+  const profile = vProfile(heightMm, vDepthMm);
 
-  const floorShape = createRoundedRectShape(outerSize, outerSize, cornerR);
-  const floorGeom = new THREE.ExtrudeGeometry(floorShape, {
-    depth: zFloorTop,
-    bevelEnabled: false,
-    curveSegments: 8,
-  });
-  frameParts.push(floorGeom);
-
-  const wallShape = createRoundedRectShape(outerSize, outerSize, cornerR);
-  // Crisp square inner well hole (tiny 0.35mm radius so perimeter tiles match cleanly)
-  wallShape.holes.push(createRoundedRectHolePath(innerWellSize, innerWellSize, 0.35));
-  const wallGeom = new THREE.ExtrudeGeometry(wallShape, {
-    depth: Math.max(2, wallTopZ - zFloorTop),
-    bevelEnabled: false,
-    curveSegments: 8,
-  });
-  wallGeom.translate(0, 0, zFloorTop);
-  frameParts.push(wallGeom);
-
-  // 1B. Concealed grid of (N+1)×(N+1) 45° mushroom/dovetail rail posts anchored to the floor!
-  // Clamped to well bounds (with 0.4mm embed into perimeter walls) so outer frame stays spotless.
-  const wallEmbed = 0.4;
-  for (let row = 0; row <= gridSize; row++) {
-    const py = wellMinY + row * tileStepMm;
-    for (let col = 0; col <= gridSize; col++) {
-      const px = wellMinX + col * tileStepMm;
-
-      // Clamp bounds cleanly against outer walls (with embed into wall where touching perimeter)
-      const stemMinX = col === 0 ? wellMinX - wallEmbed : px - rStem;
-      const stemMaxX = col === gridSize ? wellMaxX + wallEmbed : px + rStem;
-      const stemMinY = row === 0 ? wellMinY - wallEmbed : py - rStem;
-      const stemMaxY = row === gridSize ? wellMaxY + wallEmbed : py + rStem;
-
-      const capMinX = col === 0 ? wellMinX - wallEmbed : px - rCap;
-      const capMaxX = col === gridSize ? wellMaxX + wallEmbed : px + rCap;
-      const capMinY = row === 0 ? wellMinY - wallEmbed : py - rCap;
-      const capMaxY = row === gridSize ? wellMaxY + wallEmbed : py + rCap;
-
-      // Lower stem (embedded 0.2mm into tray floor so slicer unions cleanly)
-      frameParts.push(
-        createFrustumGeometry(
-          stemMinX,
-          stemMaxX,
-          stemMinY,
-          stemMaxY,
-          stemMinX,
-          stemMaxX,
-          stemMinY,
-          stemMaxY,
-          zFloorTop - 0.2,
-          zCapFlareStart
-        )
-      );
-
-      // 45° self-supporting flare from rStem to rCap
-      frameParts.push(
-        createFrustumGeometry(
-          stemMinX,
-          stemMaxX,
-          stemMinY,
-          stemMaxY,
-          capMinX,
-          capMaxX,
-          capMinY,
-          capMaxY,
-          zCapFlareStart,
-          zCapFlareEnd
-        )
-      );
-
-      // Solid top cap lip
-      frameParts.push(
-        createFrustumGeometry(
-          capMinX,
-          capMaxX,
-          capMinY,
-          capMaxY,
-          capMinX,
-          capMaxX,
-          capMinY,
-          capMaxY,
-          zCapFlareEnd,
-          zCapTop
-        )
-      );
-    }
-  }
-
-  const frameGeometry = safeMerge(frameParts);
-  frameParts.forEach(g => g.dispose());
+  // 1. Moldura interna sem piso: a cavidade segue o mesmo perfil em V das peças
+  const frameHalf = outerSize / 2 - shellWidthMm;
+  const flat = (half: number, r: number): Level[] =>
+    [0, heightMm].map(z => ({ z, half, shift: 0, r }));
+  const frameGeometry = loft(
+    flat(frameHalf, Math.max(1, cornerR - shellWidthMm)),
+    profile.map(p => ({
+      z: p.z,
+      half: innerWellSize / 2 + clearanceMm / 2 + (p.end ? 0.2 : 0),
+      shift: p.shift,
+      r: cornerRadiusMm,
+    }))
+  );
+  // Moldura externa com piso (objeto e prato separados): recebe a moldura interna e as peças.
+  // O piso fica abaixo de Z = 0, para as peças apoiarem sobre ele na montagem.
+  const floorMm = Math.max(1, config.baseThicknessMm);
+  const innerHalf = frameHalf + 0.15;
+  const innerR = Math.max(1, cornerR - shellWidthMm);
+  const shellGeometry = loft(
+    [-floorMm, heightMm].map(z => ({ z, half: outerSize / 2, shift: 0, r: cornerR })),
+    [0, heightMm].map(z => ({ z, half: innerHalf, shift: 0, r: innerR }))
+  );
 
   // 2. Map source color index -> assigned filament swatch, deduplicated by hex so
   // multiple image layers mapped to the same filament share ONE color part & AMS slot!
@@ -461,45 +352,16 @@ export function buildPuzzleGeometries(
     };
   });
 
-  // 3. Shared interlocking tile base template (local coordinates, centered at 0,0,
-  // bottom sitting at Z = 0 relative to zFootBottom -> shifts smoothly to zFootBottom in world!)
-  const zRelFootTop = zFootTop - zFootBottom;
-  const zRelChamferStart = zChamferStart - zFootBottom;
-  const zRelTileTop = zTileTop - zFootBottom;
-  const faceFlareH = Math.max(1.6, Math.min(2.6, rCap * 0.82));
-  const zRelFaceFlatStart = zRelChamferStart + faceFlareH;
-
-  const tileBaseParts: THREE.BufferGeometry[] = [
-    // Lower captive wide foot (tucked underneath ALL 4 corner rail caps!)
-    createCenteredBox(footSizeMm, footSizeMm, zRelFootTop, 0, 0, 0),
-    // Narrow neck column sliding freely between the rail caps in X and Y
-    createCenteredBox(
-      neckSizeMm,
-      neckSizeMm,
-      zRelChamferStart - zRelFootTop + 0.05,
-      0,
-      0,
-      zRelFootTop - 0.05
-    ),
-    // Chamfered flare expanding above ALL rail caps to full crisp tile face
-    createFrustumGeometry(
-      -neckSizeMm / 2,
-      neckSizeMm / 2,
-      -neckSizeMm / 2,
-      neckSizeMm / 2,
-      -faceSizeMm / 2,
-      faceSizeMm / 2,
-      -faceSizeMm / 2,
-      faceSizeMm / 2,
-      zRelChamferStart,
-      zRelFaceFlatStart
-    ),
-    // Full crisp square top face (hides rails cleanly from top view!)
-    createCenteredBox(faceSizeMm, faceSizeMm, zRelTileTop - zRelFaceFlatStart, 0, 0, zRelFaceFlatStart),
-  ];
-
-  const tileBaseTemplate = safeMerge(tileBaseParts);
-  tileBaseParts.forEach(g => g.dispose());
+  // 3. Peça base (coordenadas locais, apoiada em Z = 0)
+  const zRelTileTop = heightMm;
+  const tileBaseTemplate = loft(
+    profile.map(p => ({
+      z: p.z,
+      half: faceSizeMm / 2 - (p.end ? 0.2 : 0),
+      shift: p.shift,
+      r: cornerRadiusMm,
+    }))
+  );
 
   // 4. Build individual tiles & merged world-space color inlay meshes (grouped by normalized hex!)
   const res = Math.max(2, config.colorGrid.resolution);
@@ -529,7 +391,7 @@ export function buildPuzzleGeometries(
 
       const localBaseGeom = tileBaseTemplate.clone();
       const solvedBaseGeom = localBaseGeom.clone();
-      solvedBaseGeom.translate(worldCenterX, worldCenterY, zFootBottom);
+      solvedBaseGeom.translate(worldCenterX, worldCenterY, 0);
       mergedTileBaseGeoms.push(solvedBaseGeom);
 
       const tileColorGeoms = new Map<string, { filamentId: string; colorHex: string; geoms: THREE.BufferGeometry[] }>();
@@ -569,7 +431,7 @@ export function buildPuzzleGeometries(
           localEntry.geoms.push(box);
 
           const worldBox = box.clone();
-          worldBox.translate(worldCenterX, worldCenterY, zFootBottom);
+          worldBox.translate(worldCenterX, worldCenterY, 0);
           let globalEntry = globalColorGeoms.get(currentKey);
           if (!globalEntry) {
             globalEntry = {
@@ -630,7 +492,7 @@ export function buildPuzzleGeometries(
           localNumber.geoms.push(numberGeom);
 
           const worldNumber = numberGeom.clone();
-          worldNumber.translate(worldCenterX, worldCenterY, zFootBottom);
+          worldNumber.translate(worldCenterX, worldCenterY, 0);
           let globalNumber = globalColorGeoms.get(numberHex);
           if (!globalNumber) {
             globalNumber = { filamentId: 'numbers', name: 'Números', colorHex: numberHex, geoms: [] };
@@ -678,25 +540,30 @@ export function buildPuzzleGeometries(
     });
   });
 
+  // No STL único a caixa vai ao lado, na mesa: sobreposta, o piso fundiria com as peças
+  const shellBeside = shellGeometry.clone().translate(outerSize + 10, 0, floorMm);
   const allGeomsForCombined = [
     frameGeometry,
+    shellBeside,
     mergedTilesBaseGeometry,
     ...colorMeshParts.map(p => p.geometry),
   ];
   const combinedGeometry = safeMerge(allGeomsForCombined);
+  shellBeside.dispose();
 
   const tileTopRelief = showNumbers ? colorHeight * 2 - 0.05 : colorHeight;
-  const totalHeight = Math.max(wallTopZ, zTileTop + tileTopRelief);
+  const totalHeight = floorMm + heightMm + tileTopRelief;
   const approxVolCm3 =
-    (outerSize * outerSize * zFloorTop +
-      (outerSize * outerSize - innerWellSize * innerWellSize) * (wallTopZ - zFloorTop) +
-      tiles.length * (faceSizeMm * faceSizeMm * (zTileTop - zFootBottom) * 0.8 + faceSizeMm * faceSizeMm * colorHeight * 0.8)) /
+    (outerSize * outerSize * floorMm +
+      (outerSize * outerSize - innerWellSize * innerWellSize) * heightMm +
+      tiles.length * faceSizeMm * faceSizeMm * (heightMm + colorHeight) * 0.8) /
     1000;
   const estimatedWeightGrams = Math.round(approxVolCm3 * 0.52 * 1.24);
   const estimatedPrintTimeMinutes = Math.max(25, Math.round(estimatedWeightGrams * 2.2));
 
   return {
     frameGeometry,
+    shellGeometry,
     tiles,
     mergedTilesBaseGeometry,
     colorMeshParts,
@@ -715,7 +582,7 @@ export function buildPuzzleGeometries(
     wellMinX,
     wellMinY,
     emptySolvedIndex,
-    tileOriginZ: zFootBottom,
-    railOverlapMm: metrics.railOverlapMm,
+    tileOriginZ: 0,
+    railOverlapMm: vDepthMm - clearanceMm,
   };
 }

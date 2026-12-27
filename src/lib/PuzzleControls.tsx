@@ -37,7 +37,6 @@ import {
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
-import { computePuzzleRailMetrics } from '../utils/puzzleGeometryBuilder';
 
 interface PuzzleControlsProps {
   config: SlidingPuzzleConfig;
@@ -102,11 +101,8 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     config.gridSize,
   ]);
 
-  // Altura máxima do número: 60% da face da peça (0 = sem números)
-  const maxNumberSizeMm = useMemo(
-    () => Math.max(2, Math.floor(computePuzzleRailMetrics(config).faceSizeMm * 0.6 * 2) / 2),
-    [config.gridSize, config.puzzleSizeMm, config.frameBorderMm, config.clearanceMm, config.tileThicknessMm, config.baseThicknessMm, config.colorLayerHeightMm]
-  );
+  // Altura máxima do número no slider: 50 mm (0 = sem números)
+  const maxNumberSizeMm = 50;
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -899,10 +895,10 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                 {modelData && (
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-[10px] text-emerald-700 leading-snug">
                     <div className="font-bold text-emerald-700">
-                      Trilhos Anti-Queda 45° Ativos ({modelData.railOverlapMm.toFixed(2)} mm/canto)
+                      Encaixe em V ({modelData.railOverlapMm.toFixed(2)} mm de retenção)
                     </div>
                     <p className="text-[var(--on-surface-variant)] mt-0.5">
-                      O .3MF exporta as peças <strong>dentro da base</strong> (print-in-place) travadas sob os pinos em T para não caírem mesmo virando de cabeça para baixo. Use o botão <strong>Trilhos</strong> no 3D para inspecionar.
+                      O .3MF exporta as peças <strong>dentro da base</strong> (print-in-place) travadas pelo encaixe em V para não caírem mesmo virando de cabeça para baixo. Use o botão <strong>Trilhos</strong> no 3D para inspecionar.
                     </p>
                   </div>
                 )}

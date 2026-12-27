@@ -94,7 +94,8 @@ export interface PuzzleDimensions {
 }
 
 export interface GeneratedPuzzleData {
-  frameGeometry: THREE.BufferGeometry; // Outer tray + recessed rails
+  frameGeometry: THREE.BufferGeometry; // Tray floor + recessed rails
+  shellGeometry: THREE.BufferGeometry; // Outer frame wall (exported on its own plate)
   tiles: PuzzleTileVisual[]; // Individual tiles (used in 3D/Front/Play animated positions)
   // Merged flat print-bed export helpers
   mergedTilesBaseGeometry: THREE.BufferGeometry;
