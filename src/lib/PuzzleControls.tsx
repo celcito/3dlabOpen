@@ -201,10 +201,17 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     onUpdateConfig({ imageColors: nextMappings });
   };
 
-  // Bambu AMS slot calculation (mapped inlay colors + baseColor)
+  // Bambu AMS slot calculation (mapped inlay colors + baseColor + number color when enabled)
+  const numbersEnabled = config.numberSizeMm > 0;
   const usedAmsColors = useMemo(
-    () => getUsedAmsColors(config.imageColors, config.filamentColors, config.baseColor),
-    [config.imageColors, config.filamentColors, config.baseColor]
+    () =>
+      getUsedAmsColors(
+        config.imageColors,
+        config.filamentColors,
+        config.baseColor,
+        numbersEnabled ? config.numberColor : null
+      ),
+    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, config.numberColor]
   );
   const amsCount = usedAmsColors.length;
   const exceedsSingleAms = amsCount > 4;
@@ -222,11 +229,15 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
   };
 
   const handleReduceToFourColors = () => {
+    // When numbers use an extra color distinct from the base, leave one slot for them.
+    const numberExtra =
+      numbersEnabled &&
+      config.numberColor.trim().toUpperCase() !== config.baseColor.trim().toUpperCase();
     const reduced = reduceMappingsToMaxColors(
       config.imageColors,
       config.filamentColors,
       config.baseColor,
-      4
+      numberExtra ? 3 : 4
     );
     onUpdateConfig({ imageColors: reduced });
   };
@@ -476,7 +487,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                         </div>
                         <p className="text-[9.5px] text-zinc-500 leading-snug">
                           {exceedsSingleAms
-                            ? 'Inclui a Base Color. Remapeie camadas parecidas ou use 2× AMS.'
+                            ? 'Inclui Base Color e cor dos números. Remapeie camadas parecidas ou use 2× AMS.'
                             : 'Cores mapeadas + Base Color prontas para 1 unidade AMS / AMS Lite.'}
                         </p>
                       </div>

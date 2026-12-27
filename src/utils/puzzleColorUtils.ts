@@ -108,12 +108,14 @@ export const BAMBU_AMS_PALETTES: BambuAmsPalettePreset[] = [
 ];
 
 /**
- * Counts unique printing filament colors required across mapped top inlays + base color.
+ * Counts unique printing filament colors required across mapped top inlays + base color
+ * (+ the number color when numbers are enabled).
  */
 export function getUsedAmsColors(
   imageColors: VectorizedColorLayer[],
   filaments: FilamentSwatch[],
-  baseColor: string
+  baseColor: string,
+  numberColor?: string | null
 ): Array<{ hex: string; name: string; isBase: boolean }> {
   const filMap = new Map(filaments.map(f => [f.id, f]));
   const seen = new Map<string, { hex: string; name: string; isBase: boolean }>();
@@ -127,6 +129,11 @@ export function getUsedAmsColors(
     if (!seen.has(hex)) {
       seen.set(hex, { hex, name: fil?.name || hex, isBase: false });
     }
+  }
+
+  const normNumber = (numberColor ?? '').trim().toUpperCase();
+  if (normNumber && !seen.has(normNumber)) {
+    seen.set(normNumber, { hex: normNumber, name: 'Números', isBase: false });
   }
 
   return Array.from(seen.values());
