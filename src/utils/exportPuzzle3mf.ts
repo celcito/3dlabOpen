@@ -352,10 +352,13 @@ ${modelSettingsPartsXml}
 
   // Projeto Bambu Lab A1: com o preset de impressora declarado, o fatiador não
   // cria um preset com o nome do arquivo
-  zip.file(
-    'Metadata/project_settings.config',
+  const settings = JSON.parse(
     buildProjectSettingsConfig(palette.map(p => ({ name: p.name, color: p.rgb })))
   );
+  // O Bambu Studio usa a grafia "elefant"; com "elephant" o valor é ignorado
+  delete settings.elephant_foot_compensation;
+  settings.elefant_foot_compensation = '0.15';
+  zip.file('Metadata/project_settings.config', JSON.stringify(settings, null, 2));
 
   // Dispose temporary cloned geometries
   parts.forEach(p => p.geom.dispose());
