@@ -37,6 +37,7 @@ import {
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
+import { computePuzzleRailMetrics } from '../utils/puzzleGeometryBuilder';
 
 interface PuzzleControlsProps {
   config: SlidingPuzzleConfig;
@@ -100,6 +101,12 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     config.emptyCorner,
     config.gridSize,
   ]);
+
+  // Altura máxima do número: 60% da face da peça (0 = sem números)
+  const maxNumberSizeMm = useMemo(
+    () => Math.max(2, Math.floor(computePuzzleRailMetrics(config).faceSizeMm * 0.6 * 2) / 2),
+    [config.gridSize, config.puzzleSizeMm, config.frameBorderMm, config.clearanceMm, config.tileThicknessMm, config.baseThicknessMm, config.colorLayerHeightMm]
+  );
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -194,10 +201,17 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
     onUpdateConfig({ imageColors: nextMappings });
   };
 
-  // Bambu AMS slot calculation (mapped inlay colors + baseColor)
+  // Bambu AMS slot calculation (mapped inlay colors + baseColor + number color when enabled)
+  const numbersEnabled = config.numberSizeMm > 0;
   const usedAmsColors = useMemo(
-    () => getUsedAmsColors(config.imageColors, config.filamentColors, config.baseColor),
-    [config.imageColors, config.filamentColors, config.baseColor]
+    () =>
+      getUsedAmsColors(
+        config.imageColors,
+        config.filamentColors,
+        config.baseColor,
+        numbersEnabled ? config.numberColor : null
+      ),
+    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, config.numberColor]
   );
   const amsCount = usedAmsColors.length;
   const exceedsSingleAms = amsCount > 4;
@@ -215,11 +229,15 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
   };
 
   const handleReduceToFourColors = () => {
+    // When numbers use an extra color distinct from the base, leave one slot for them.
+    const numberExtra =
+      numbersEnabled &&
+      config.numberColor.trim().toUpperCase() !== config.baseColor.trim().toUpperCase();
     const reduced = reduceMappingsToMaxColors(
       config.imageColors,
       config.filamentColors,
       config.baseColor,
-      4
+      numberExtra ? 3 : 4
     );
     onUpdateConfig({ imageColors: reduced });
   };
@@ -469,7 +487,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                         </div>
                         <p className="text-[9.5px] text-zinc-500 leading-snug">
                           {exceedsSingleAms
-                            ? 'Inclui a Base Color. Remapeie camadas parecidas ou use 2× AMS.'
+                            ? 'Inclui Base Color e cor dos números. Remapeie camadas parecidas ou use 2× AMS.'
                             : 'Cores mapeadas + Base Color prontas para 1 unidade AMS / AMS Lite.'}
                         </p>
                       </div>
@@ -742,7 +760,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-[#632CE5]" />
                 <span className="text-xs font-black uppercase tracking-wider text-[var(--workbench-text)]">
-                  03. Grade, Dimensões & Folga
+                  03. Grade, Dimensões, Folga & Números
                 </span>
               </div>
               {openSections.layout ? (
@@ -754,6 +772,33 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
 
             {openSections.layout && (
               <div className="px-3.5 pb-3.5 pt-2 space-y-3 border-t border-[var(--surface-container-high)]">
+                {/* Números em relevo nas peças (0 = desligado) */}
+                <div className="p-2.5 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-viewport)] space-y-2">
+                  <MeasurementSlider
+                    id="puzzle-number-size"
+                    label="Números nas Peças (0 = desligado)"
+                    valueMm={config.numberSizeMm}
+                    minMm={0}
+                    maxMm={maxNumberSizeMm}
+                    stepMm={0.5}
+                    unit={config.unit}
+                    customDisplayValue={config.numberSizeMm <= 0 ? 'Desligado' : undefined}
+                    onChangeMm={val => onUpdateConfig({ numberSizeMm: val })}
+                  />
+                  {config.numberSizeMm > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
+                      <input
+                        type="color"
+                        value={config.numberColor}
+                        onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
+                        className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
+                        title="Cor do filamento dos números"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Grid Size */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-semibold text-zinc-500 block">

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
+import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import {
   SlidingPuzzleConfig,
   GeneratedPuzzleData,
@@ -132,6 +134,46 @@ function createCenteredBox(
   return createFrustumGeometry(cx - hw, cx + hw, cy - hd, cy + hd, cx - hw, cx + hw, cy - hd, cy + hd, z0, z0 + height);
 }
 
+/**
+ * Creates the relief number geometry centered on a tile face. The number sits
+ * on top of the artwork inlay (embedded 0.05 mm) and rises by `reliefHeight`.
+ */
+function createNumberGeometry(
+  text: string,
+  font: Font,
+  sizeMm: number,
+  faceSizeMm: number,
+  reliefHeight: number,
+  zTileTopRel: number
+): THREE.BufferGeometry | null {
+  const raw = new TextGeometry(text, {
+    font,
+    size: 1,
+    depth: reliefHeight,
+    curveSegments: 4,
+    bevelEnabled: false,
+  });
+  raw.computeBoundingBox();
+  const bbox = raw.boundingBox;
+  if (!bbox) {
+    raw.dispose();
+    return null;
+  }
+  const w = bbox.max.x - bbox.min.x;
+  const h = bbox.max.y - bbox.min.y;
+  if (w <= 0 || h <= 0) {
+    raw.dispose();
+    return null;
+  }
+
+  const targetH = Math.min(sizeMm, faceSizeMm * 0.7);
+  const scale = Math.min(targetH / h, (faceSizeMm * 0.72) / w);
+  raw.translate(-(bbox.min.x + bbox.max.x) / 2, -(bbox.min.y + bbox.max.y) / 2, 0);
+  raw.scale(scale, scale, 1);
+  raw.translate(0, 0, zTileTopRel + reliefHeight - 0.05);
+  return raw;
+}
+
 function normalizeForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const nonIdx = g.index ? g.toNonIndexed() : g.clone();
   for (const attr of Object.keys(nonIdx.attributes)) {
@@ -216,8 +258,10 @@ export function computePuzzleRailMetrics(config: SlidingPuzzleConfig): PuzzleRai
   // Vertical Z stack (clean 45° self-supporting overhangs, breakaway print-in-place floor gap):
   const baseThickness = Math.max(1.4, config.baseThicknessMm);
   const zFloorTop = baseThickness;
-  const zGapFloor = Math.max(0.22, Math.min(0.32, clearance * 0.78));
-  const zGapRail = Math.max(0.25, Math.min(0.4, clearance * 0.85));
+  // Vertical print-in-place gaps must fit at least 2 empty layers (0.2-0.3 mm
+  // layer heights), otherwise the tile's first layer bonds to the floor/caps.
+  const zGapFloor = Math.max(0.6, Math.min(1.0, clearance * 1.6));
+  const zGapRail = Math.max(0.6, Math.min(1.0, clearance * 1.6));
 
   const footH = Math.max(1.3, Math.min(2.0, config.tileThicknessMm * 0.3));
   const zFootBottom = zFloorTop + zGapFloor;
@@ -267,8 +311,12 @@ export function computePuzzleRailMetrics(config: SlidingPuzzleConfig): PuzzleRai
  * - Merged color inlay parts grouped by deduplicated mapped filament (`colorMeshParts`)
  *   sitting embedded 0.05mm into the tile top face for rock-solid multicolor 3MF slicing
  */
-export function buildPuzzleGeometries(config: SlidingPuzzleConfig): GeneratedPuzzleData {
+export function buildPuzzleGeometries(
+  config: SlidingPuzzleConfig,
+  numberFont?: Font | null
+): GeneratedPuzzleData {
   const gridSize = config.gridSize;
+  const showNumbers = !!numberFont && config.numberSizeMm > 0;
   const outerSize = Math.max(60, config.puzzleSizeMm);
   const frameBorder = Math.max(4, Math.min(outerSize * 0.16, config.frameBorderMm));
   const innerWellSize = outerSize - frameBorder * 2;
@@ -561,6 +609,37 @@ export function buildPuzzleGeometries(config: SlidingPuzzleConfig): GeneratedPuz
         flushRun(samplesPerTile);
       }
 
+      // Número da peça na ordem de solução (sem contar o espaço vazio), em relevo sobre a arte
+      if (showNumbers) {
+        const pieceNumber = solvedIndex - (solvedIndex > emptySolvedIndex ? 1 : 0) + 1;
+        const numberGeom = createNumberGeometry(
+          String(pieceNumber),
+          numberFont!,
+          config.numberSizeMm,
+          faceSizeMm,
+          colorHeight,
+          zRelTileTop
+        );
+        if (numberGeom) {
+          const numberHex = config.numberColor.trim().toUpperCase();
+          let localNumber = tileColorGeoms.get(numberHex);
+          if (!localNumber) {
+            localNumber = { filamentId: 'numbers', colorHex: numberHex, geoms: [] };
+            tileColorGeoms.set(numberHex, localNumber);
+          }
+          localNumber.geoms.push(numberGeom);
+
+          const worldNumber = numberGeom.clone();
+          worldNumber.translate(worldCenterX, worldCenterY, zFootBottom);
+          let globalNumber = globalColorGeoms.get(numberHex);
+          if (!globalNumber) {
+            globalNumber = { filamentId: 'numbers', name: 'Números', colorHex: numberHex, geoms: [] };
+            globalColorGeoms.set(numberHex, globalNumber);
+          }
+          globalNumber.geoms.push(worldNumber);
+        }
+      }
+
       const colorParts: PuzzleTileVisual['colorParts'] = [];
       tileColorGeoms.forEach(entry => {
         const merged = safeMerge(entry.geoms);
@@ -606,7 +685,8 @@ export function buildPuzzleGeometries(config: SlidingPuzzleConfig): GeneratedPuz
   ];
   const combinedGeometry = safeMerge(allGeomsForCombined);
 
-  const totalHeight = Math.max(wallTopZ, zTileTop + colorHeight);
+  const tileTopRelief = showNumbers ? colorHeight * 2 - 0.05 : colorHeight;
+  const totalHeight = Math.max(wallTopZ, zTileTop + tileTopRelief);
   const approxVolCm3 =
     (outerSize * outerSize * zFloorTop +
       (outerSize * outerSize - innerWellSize * innerWellSize) * (wallTopZ - zFloorTop) +
