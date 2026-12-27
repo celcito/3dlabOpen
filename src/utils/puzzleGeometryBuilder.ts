@@ -258,8 +258,10 @@ export function computePuzzleRailMetrics(config: SlidingPuzzleConfig): PuzzleRai
   // Vertical Z stack (clean 45° self-supporting overhangs, breakaway print-in-place floor gap):
   const baseThickness = Math.max(1.4, config.baseThicknessMm);
   const zFloorTop = baseThickness;
-  const zGapFloor = Math.max(0.22, Math.min(0.32, clearance * 0.78));
-  const zGapRail = Math.max(0.25, Math.min(0.4, clearance * 0.85));
+  // Vertical print-in-place gaps must fit at least 2 empty layers (0.2-0.3 mm
+  // layer heights), otherwise the tile's first layer bonds to the floor/caps.
+  const zGapFloor = Math.max(0.6, Math.min(1.0, clearance * 1.6));
+  const zGapRail = Math.max(0.6, Math.min(1.0, clearance * 1.6));
 
   const footH = Math.max(1.3, Math.min(2.0, config.tileThicknessMm * 0.3));
   const zFootBottom = zFloorTop + zGapFloor;
