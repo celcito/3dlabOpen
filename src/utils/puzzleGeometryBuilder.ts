@@ -8,7 +8,7 @@ import {
   PuzzleTileVisual,
   PuzzleColorMeshPart,
 } from '../types/puzzle';
-import { getEmptySolvedIndex } from './puzzleColorUtils';
+import { getEmptySolvedIndex, resolveNumberColorHex } from './puzzleColorUtils';
 
 /**
  * Creates a watertight, outward-normal-oriented axis-aligned rectangular frustum
@@ -483,7 +483,12 @@ export function buildPuzzleGeometries(
           zRelTileTop
         );
         if (numberGeom) {
-          const numberHex = config.numberColor.trim().toUpperCase();
+          const numberHex = resolveNumberColorHex(
+            config.numberColor,
+            config.imageColors,
+            config.filamentColors,
+            config.baseColor
+          );
           let localNumber = tileColorGeoms.get(numberHex);
           if (!localNumber) {
             localNumber = { filamentId: 'numbers', colorHex: numberHex, geoms: [] };

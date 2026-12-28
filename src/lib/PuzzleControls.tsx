@@ -30,6 +30,7 @@ import {
   BAMBU_AMS_PALETTES,
   getUsedAmsColors,
   reduceMappingsToMaxColors,
+  resolveNumberColorHex,
   getPresetPuzzleData,
   autoMatchColorMappings,
   vectorizeImageToPuzzleGrid,
@@ -199,15 +200,26 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
 
   // Bambu AMS slot calculation (mapped inlay colors + baseColor + number color when enabled)
   const numbersEnabled = config.numberSizeMm > 0;
+  // Reuse an existing white/color when the number color is nearly the same
+  const resolvedNumberHex = useMemo(
+    () =>
+      resolveNumberColorHex(
+        config.numberColor,
+        config.imageColors,
+        config.filamentColors,
+        config.baseColor
+      ),
+    [config.numberColor, config.imageColors, config.filamentColors, config.baseColor]
+  );
   const usedAmsColors = useMemo(
     () =>
       getUsedAmsColors(
         config.imageColors,
         config.filamentColors,
         config.baseColor,
-        numbersEnabled ? config.numberColor : null
+        numbersEnabled ? resolvedNumberHex : null
       ),
-    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, config.numberColor]
+    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, resolvedNumberHex]
   );
   const amsCount = usedAmsColors.length;
   const exceedsSingleAms = amsCount > 4;
@@ -225,10 +237,17 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
   };
 
   const handleReduceToFourColors = () => {
-    // When numbers use an extra color distinct from the base, leave one slot for them.
+    // When numbers use an extra color distinct from the base and the image, leave one slot for them.
+    const filMap = new Map(config.filamentColors.map(f => [f.id, f]));
+    const numberUsesImageColor = config.imageColors.some(layer => {
+      const fil = filMap.get(layer.mappedFilamentId);
+      const hex = (fil?.hex || layer.sourceHex).trim().toUpperCase();
+      return hex === resolvedNumberHex;
+    });
     const numberExtra =
       numbersEnabled &&
-      config.numberColor.trim().toUpperCase() !== config.baseColor.trim().toUpperCase();
+      resolvedNumberHex !== config.baseColor.trim().toUpperCase() &&
+      !numberUsesImageColor;
     const reduced = reduceMappingsToMaxColors(
       config.imageColors,
       config.filamentColors,

@@ -140,6 +140,39 @@ export function getUsedAmsColors(
 }
 
 /**
+ * Resolves the number color to an existing print color when the chosen color is
+ * nearly the same as the base color or a mapped image color. Without this, pure
+ * white numbers (#FFFFFF) would add a duplicate AMS slot next to the white of
+ * the image (#F4F4F5) and the white background could be remapped away.
+ */
+export function resolveNumberColorHex(
+  numberColor: string,
+  imageColors: VectorizedColorLayer[],
+  filaments: FilamentSwatch[],
+  baseColor: string
+): string {
+  const norm = numberColor.trim().toUpperCase();
+  if (!norm) return norm;
+  const filMap = new Map(filaments.map(f => [f.id, f]));
+  const used: string[] = [baseColor.trim().toUpperCase()];
+  for (const layer of imageColors) {
+    const fil = filMap.get(layer.mappedFilamentId);
+    const hex = (fil?.hex || layer.sourceHex).trim().toUpperCase();
+    if (!used.includes(hex)) used.push(hex);
+  }
+  let best = norm;
+  let bestDist = Infinity;
+  for (const hex of used) {
+    const d = colorDistance(norm, hex);
+    if (d < bestDist) {
+      bestDist = d;
+      best = hex;
+    }
+  }
+  return bestDist <= 40 ? best : norm;
+}
+
+/**
  * Remaps the least-used color layers onto the closest filament among the most-used ones
  * so the total distinct colors (including baseColor) fits within maxSlots (e.g. 4 for 1× AMS).
  */
