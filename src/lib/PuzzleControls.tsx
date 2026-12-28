@@ -31,6 +31,7 @@ import {
   getUsedAmsColors,
   reduceMappingsToMaxColors,
   resolveNumberColorHex,
+  PUZZLE_WHITE_HEX,
   getPresetPuzzleData,
   autoMatchColorMappings,
   vectorizeImageToPuzzleGrid,
@@ -200,25 +201,29 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
 
   // Bambu AMS slot calculation (mapped inlay colors + baseColor + number color when enabled)
   const numbersEnabled = config.numberSizeMm > 0;
-  // Reuse an existing white/color when the number color is nearly the same
+  // Reuse the white background or base color when the number color is nearly the same
   const resolvedNumberHex = useMemo(
-    () =>
-      resolveNumberColorHex(
-        config.numberColor,
-        config.imageColors,
-        config.filamentColors,
-        config.baseColor
-      ),
-    [config.numberColor, config.imageColors, config.filamentColors, config.baseColor]
+    () => resolveNumberColorHex(config.numberColor, config.baseColor),
+    [config.numberColor, config.baseColor]
   );
   const usedAmsColors = useMemo(
     () =>
-      getUsedAmsColors(
-        config.imageColors,
-        config.filamentColors,
-        config.baseColor,
-        numbersEnabled ? resolvedNumberHex : null
-      ),
+      numbersEnabled
+        ? // Com números, as peças imprimem só fundo branco + números (sem a imagem)
+          getUsedAmsColors(
+            [
+              {
+                id: 'white_bg',
+                sourceHex: PUZZLE_WHITE_HEX,
+                coveragePercent: 100,
+                mappedFilamentId: '',
+              },
+            ],
+            config.filamentColors,
+            config.baseColor,
+            resolvedNumberHex
+          )
+        : getUsedAmsColors(config.imageColors, config.filamentColors, config.baseColor, null),
     [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, resolvedNumberHex]
   );
   const amsCount = usedAmsColors.length;

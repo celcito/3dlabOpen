@@ -8,7 +8,7 @@ import {
   PuzzleTileVisual,
   PuzzleColorMeshPart,
 } from '../types/puzzle';
-import { getEmptySolvedIndex, resolveNumberColorHex } from './puzzleColorUtils';
+import { getEmptySolvedIndex, PUZZLE_WHITE_HEX, resolveNumberColorHex } from './puzzleColorUtils';
 
 /**
  * Creates a watertight, outward-normal-oriented axis-aligned rectangular frustum
@@ -396,7 +396,32 @@ export function buildPuzzleGeometries(
 
       const tileColorGeoms = new Map<string, { filamentId: string; colorHex: string; geoms: THREE.BufferGeometry[] }>();
 
-      for (let sy = 0; sy < samplesPerTile; sy++) {
+      // Com números ligados, o topo da peça é branco liso: a imagem não é aplicada
+      if (showNumbers) {
+        const bgBox = createCenteredBox(
+          usableFaceSize,
+          usableFaceSize,
+          colorHeight + inlayEmbed,
+          0,
+          0,
+          zRelTileTop - inlayEmbed
+        );
+        tileColorGeoms.set(PUZZLE_WHITE_HEX, {
+          filamentId: 'white_bg',
+          colorHex: PUZZLE_WHITE_HEX,
+          geoms: [bgBox],
+        });
+        const worldBg = bgBox.clone();
+        worldBg.translate(worldCenterX, worldCenterY, 0);
+        globalColorGeoms.set(PUZZLE_WHITE_HEX, {
+          filamentId: 'white_bg',
+          name: 'PLA Branco',
+          colorHex: PUZZLE_WHITE_HEX,
+          geoms: [worldBg],
+        });
+      }
+
+      for (let sy = 0; !showNumbers && sy < samplesPerTile; sy++) {
         const normY = (row + (sy + 0.5) / samplesPerTile) / gridSize;
         const srcY = Math.min(res - 1, Math.max(0, Math.floor(normY * res)));
 
@@ -483,12 +508,7 @@ export function buildPuzzleGeometries(
           zRelTileTop
         );
         if (numberGeom) {
-          const numberHex = resolveNumberColorHex(
-            config.numberColor,
-            config.imageColors,
-            config.filamentColors,
-            config.baseColor
-          );
+          const numberHex = resolveNumberColorHex(config.numberColor, config.baseColor);
           let localNumber = tileColorGeoms.get(numberHex);
           if (!localNumber) {
             localNumber = { filamentId: 'numbers', colorHex: numberHex, geoms: [] };
