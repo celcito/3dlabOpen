@@ -162,8 +162,8 @@ function createNumberGeometry(
     bevelSize: 0.06,
     bevelSegments: 2,
   });
-  // Top stays at zTileTopRel + reliefHeight - 0.05; bottom stays embedded 0.05 mm
-  raw.translate(0, 0, zTileTopRel + bevelThickness - 0.05);
+  // Bottom stays embedded 0.05 mm in the white background; top rises reliefHeight above it
+  raw.translate(0, 0, zTileTopRel + reliefHeight + bevelThickness - 0.05);
   return toCreasedNormals(raw, Math.PI / 3);
 }
 
