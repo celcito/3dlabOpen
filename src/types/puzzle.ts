@@ -54,6 +54,9 @@ export interface SlidingPuzzleConfig {
   clearanceMm: number; // Sliding gap per side between tiles & rails (0.20 - 0.60)
   numberSizeMm: number; // Height of the number printed on each tile in mm (0 = no numbers)
   numberColor: string; // Filament hex color for the tile numbers
+  numberFontFamily: string; // Font family used for the tile numbers
+  numberFontCustomName?: string;
+  numberFontCustomBase64?: string;
   emptyCorner: PuzzleEmptyCorner;
   printLayout: 'assembled' | 'print_bed';
 

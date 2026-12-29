@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { FontLoader, type Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { PuzzleViewport3D } from '../lib/PuzzleViewport3D';
 import { PuzzleControls } from '../lib/PuzzleControls';
 import { MaterialEstimatorFooter } from '../components/MaterialEstimatorFooter';
 import type { SlidingPuzzleConfig, GeneratedPuzzleData } from '../types/puzzle';
 import { buildPuzzleGeometries } from '../utils/puzzleGeometryBuilder';
+import { loadDraftingFont, type DraftingTextFont } from '../utils/fontLoader';
 import {
   PUZZLE_PRESETS,
   DEFAULT_FILAMENT_PALETTE,
@@ -40,6 +40,7 @@ const DEFAULT_PUZZLE_CONFIG: SlidingPuzzleConfig = {
   clearanceMm: 0.35,
   numberSizeMm: 0,
   numberColor: '#FFFFFF',
+  numberFontFamily: 'Poppins',
   emptyCorner: 'bottom_right',
   printLayout: 'assembled',
   viewMode: '3d',
@@ -52,18 +53,36 @@ export default function PuzzleSlider() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const generationRef = useRef(0);
-  const [numberFont, setNumberFont] = useState<Font | null>(null);
+  const [numberFont, setNumberFont] = useState<DraftingTextFont | null>(null);
 
   // Fonte usada para os números em relevo das peças
   useEffect(() => {
     let cancelled = false;
-    new FontLoader().load('/roboto-three.json', (font) => {
+    (async () => {
+      let font: DraftingTextFont | null = null;
+      try {
+        let buffer: ArrayBuffer | null = null;
+        if (config.numberFontCustomBase64) {
+          const binary = atob(config.numberFontCustomBase64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          buffer = bytes.buffer;
+        }
+        font = await loadDraftingFont(
+          config.numberFontFamily,
+          buffer,
+          config.numberFontCustomName
+        );
+      } catch (err) {
+        console.warn('Falha ao carregar fonte dos números:', err);
+      }
+      if (!font) font = await loadDraftingFont('Poppins');
       if (!cancelled) setNumberFont(font);
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [config.numberFontFamily, config.numberFontCustomName, config.numberFontCustomBase64]);
 
   const handleUpdateConfig = useCallback((partial: Partial<SlidingPuzzleConfig>) => {
     setConfig(prev => ({ ...prev, ...partial }));

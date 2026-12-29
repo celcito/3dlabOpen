@@ -38,6 +38,7 @@ import {
   renderMappedPreviewDataUrl,
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
+import { FontPicker } from '../components/FontPicker';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 
 interface PuzzleControlsProps {
@@ -806,14 +807,27 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                     onChangeMm={val => onUpdateConfig({ numberSizeMm: val })}
                   />
                   {config.numberSizeMm > 0 && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
-                      <input
-                        type="color"
-                        value={config.numberColor}
-                        onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
-                        className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
-                        title="Cor do filamento dos números"
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
+                        <input
+                          type="color"
+                          value={config.numberColor}
+                          onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
+                          className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
+                          title="Cor do filamento dos números"
+                        />
+                      </div>
+                      <FontPicker
+                        fontFamily={config.numberFontFamily}
+                        customFontName={config.numberFontCustomName}
+                        onChange={patch =>
+                          onUpdateConfig({
+                            numberFontFamily: patch.fontFamily,
+                            numberFontCustomName: patch.customFontName,
+                            numberFontCustomBase64: patch.customFontBase64,
+                          })
+                        }
                       />
                     </div>
                   )}

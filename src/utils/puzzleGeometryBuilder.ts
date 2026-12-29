@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
-import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { DraftingTextFont } from './fontLoader';
 import {
   SlidingPuzzleConfig,
   GeneratedPuzzleData,
@@ -97,38 +96,75 @@ function createCenteredBox(
  */
 function createNumberGeometry(
   text: string,
-  font: Font,
+  font: DraftingTextFont,
   sizeMm: number,
   faceSizeMm: number,
   reliefHeight: number,
   zTileTopRel: number
 ): THREE.BufferGeometry | null {
-  const raw = new TextGeometry(text, {
-    font,
-    size: 1,
-    depth: reliefHeight,
-    curveSegments: 4,
-    bevelEnabled: false,
-  });
-  raw.computeBoundingBox();
-  const bbox = raw.boundingBox;
-  if (!bbox) {
-    raw.dispose();
-    return null;
-  }
-  const w = bbox.max.x - bbox.min.x;
-  const h = bbox.max.y - bbox.min.y;
-  if (w <= 0 || h <= 0) {
-    raw.dispose();
-    return null;
-  }
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const path = font.getPath(trimmed, 0, 0, 100);
+  if (!path || !path.commands || path.commands.length === 0) return null;
+
+  const box = path.getBoundingBox();
+  const w = box.x2 - box.x1;
+  const h = box.y2 - box.y1;
+  if (w <= 0 || h <= 0) return null;
 
   const targetH = Math.min(sizeMm, faceSizeMm * 0.7);
   const scale = Math.min(targetH / h, (faceSizeMm * 0.72) / w);
-  raw.translate(-(bbox.min.x + bbox.max.x) / 2, -(bbox.min.y + bbox.max.y) / 2, 0);
-  raw.scale(scale, scale, 1);
-  raw.translate(0, 0, zTileTopRel + reliefHeight - 0.05);
-  return raw;
+  const bx = (box.x1 + box.x2) / 2;
+  const by = (box.y1 + box.y2) / 2;
+  const mapPt = (px: number, py: number) => ({
+    x: (px - bx) * scale,
+    y: -(py - by) * scale,
+  });
+
+  const shapePath = new THREE.ShapePath();
+  for (const cmd of path.commands) {
+    switch (cmd.type) {
+      case 'M': {
+        const p = mapPt(cmd.x, cmd.y);
+        shapePath.moveTo(p.x, p.y);
+        break;
+      }
+      case 'L': {
+        const p = mapPt(cmd.x, cmd.y);
+        shapePath.lineTo(p.x, p.y);
+        break;
+      }
+      case 'Q': {
+        const p1 = mapPt(cmd.x1, cmd.y1);
+        const p = mapPt(cmd.x, cmd.y);
+        shapePath.quadraticCurveTo(p1.x, p1.y, p.x, p.y);
+        break;
+      }
+      case 'C': {
+        const p1 = mapPt(cmd.x1, cmd.y1);
+        const p2 = mapPt(cmd.x2, cmd.y2);
+        const p = mapPt(cmd.x, cmd.y);
+        shapePath.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p.x, p.y);
+        break;
+      }
+    }
+  }
+  const shapes = (shapePath as unknown as { toShapes: (isCCW: boolean) => THREE.Shape[] }).toShapes(true);
+  if (shapes.length === 0) return null;
+
+  const bevelThickness = 0.08;
+  const depth = Math.max(0.1, reliefHeight - bevelThickness * 2);
+  const raw = new THREE.ExtrudeGeometry(shapes, {
+    depth,
+    curveSegments: 20,
+    bevelEnabled: true,
+    bevelThickness,
+    bevelSize: 0.06,
+    bevelSegments: 2,
+  });
+  // Top stays at zTileTopRel + reliefHeight - 0.05; bottom stays embedded 0.05 mm
+  raw.translate(0, 0, zTileTopRel + bevelThickness - 0.05);
+  return toCreasedNormals(raw, Math.PI / 3);
 }
 
 function normalizeForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -292,7 +328,7 @@ function vProfile(H: number, D: number): Array<{ z: number; shift: number; end: 
 /** Gera o puzzle deslizante print-in-place: moldura, peças encaixadas em V e cores. */
 export function buildPuzzleGeometries(
   config: SlidingPuzzleConfig,
-  numberFont?: Font | null
+  numberFont?: DraftingTextFont | null
 ): GeneratedPuzzleData {
   const gridSize = config.gridSize;
   const showNumbers = !!numberFont && config.numberSizeMm > 0;
