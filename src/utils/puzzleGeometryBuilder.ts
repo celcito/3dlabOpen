@@ -152,18 +152,14 @@ function createNumberGeometry(
   const shapes = (shapePath as unknown as { toShapes: (isCCW: boolean) => THREE.Shape[] }).toShapes(true);
   if (shapes.length === 0) return null;
 
-  const bevelThickness = 0.08;
-  const depth = Math.max(0.1, reliefHeight - bevelThickness * 2);
+  // Sem chanfro: o bevel distorce os traços finos e mistura as normais do topo com as laterais
   const raw = new THREE.ExtrudeGeometry(shapes, {
-    depth,
+    depth: reliefHeight,
     curveSegments: 20,
-    bevelEnabled: true,
-    bevelThickness,
-    bevelSize: 0.06,
-    bevelSegments: 2,
+    bevelEnabled: false,
   });
   // Bottom stays embedded 0.05 mm in the white background; top rises reliefHeight above it
-  raw.translate(0, 0, zTileTopRel + reliefHeight + bevelThickness - 0.05);
+  raw.translate(0, 0, zTileTopRel + reliefHeight - 0.05);
   return toCreasedNormals(raw, Math.PI / 3);
 }
 
