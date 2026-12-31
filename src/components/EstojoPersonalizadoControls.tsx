@@ -816,7 +816,7 @@ export const EstojoPersonalizadoControls: React.FC<PencilCaseStudioProps> = ({
                             }));
                             if (t.id === 'slide') {
                               flashNotice(
-                                'Modo Slide usa canaletas laterais paralelas com folga de 0.20–0.30 mm.'
+                                'Modo Slide usa canaletas laterais paralelas com folga de 0.20–0.30 mm e trava de retenção ("click") para a tampa não cair.'
                               );
                             }
                           }}

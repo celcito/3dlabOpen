@@ -309,7 +309,7 @@ export async function exportPencilCaseTo3MF(project: PencilCaseProject): Promise
   <metadata name="CornerStyle">${exportProject.cornerStyle}</metadata>`;
   const slideMeta =
     built.lidType === 'slide'
-      ? `\n  <metadata name="SlideToleranceMM">${exportProject.dimensions.lidClearance.toFixed(2)}</metadata>\n  <metadata name="PrintOrientation">Sem suportes - base e tampa apoiadas em Z=0</metadata>`
+      ? `\n  <metadata name="SlideToleranceMM">${exportProject.dimensions.lidClearance.toFixed(2)}</metadata>\n  <metadata name="SlideLatch">detent-click</metadata>\n  <metadata name="PrintOrientation">Sem suportes - base e tampa apoiadas em Z=0</metadata>`
       : '';
   const ledMeta =
     exportProject.ledBay?.enabled

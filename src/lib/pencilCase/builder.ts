@@ -973,6 +973,45 @@ export function buildPencilCase3DModel(project: PencilCaseProject): PencilCaseBu
     baseGroup.add(backRailMesh);
     baseMeshes.push(backRailMesh);
 
+    // 4b. Built-in support-free lateral snap-detent latch bumps near the +X entry mouth
+    // Engages laterally with LidSlideLatch_* so both base and lid print 100% flat at Z=0 with zero supports!
+    const latchSpanX = slideRailEndX - slideRailStartX;
+    if (latchSpanX > 36) {
+      const latchX = slideRailEndX - 10.5;
+      const latchHalfL = 3.2; // 6.4mm long gentle double ramp
+      const latchHeightZ = 1.8;
+      const latchProtrudeY = 0.24; // gentle lateral click detent on the lower bevel wall
+      const latchBaseEmbedY = 1.1; // embeds cleanly into the rail cheek
+      const railInnerBaseAbsY = hh - slideOuterCheek; // matches bevel start at Z = slideLidBottomZ
+
+      const bumpShape = new THREE.Shape();
+      bumpShape.moveTo(-latchHalfL, -latchBaseEmbedY);
+      bumpShape.lineTo(latchHalfL, -latchBaseEmbedY);
+      bumpShape.lineTo(latchHalfL, 0);
+      bumpShape.lineTo(latchHalfL * 0.3, latchProtrudeY);
+      bumpShape.lineTo(-latchHalfL * 0.3, latchProtrudeY);
+      bumpShape.lineTo(-latchHalfL, 0);
+      bumpShape.closePath();
+
+      // Extrude along +Z (height) — natural XY shape, det = +1 (outward normals)
+      const bumpGeo = new THREE.ExtrudeGeometry(bumpShape, {
+        depth: latchHeightZ,
+        bevelEnabled: false,
+        curveSegments: 1,
+      });
+
+      // Back rail (+Y) inward is -Y -> rotateZ(Math.PI); Front rail (-Y) inward is +Y -> rotateZ(0)
+      for (const sideSign of [-1, 1] as const) {
+        const bumpMesh = new THREE.Mesh(bumpGeo, dividerMat);
+        bumpMesh.position.set(latchX, sideSign * railInnerBaseAbsY, slideLidBottomZ + 0.15);
+        if (sideSign > 0) bumpMesh.rotation.z = Math.PI;
+        bumpMesh.name = sideSign < 0 ? 'SlideLatchBump_Front' : 'SlideLatchBump_Back';
+        bumpMesh.castShadow = true;
+        baseGroup.add(bumpMesh);
+        baseMeshes.push(bumpMesh);
+      }
+    }
+
     // 5. Decorative outward-only scalloped outer rail cheeks (never touch inner dovetail bevel!)
     if (slideIsScallop) {
       for (const sideSign of [-1, 1] as const) {
@@ -1681,6 +1720,42 @@ export function buildPencilCase3DModel(project: PencilCaseProject): PencilCaseBu
       lidGroup.add(slideLidMesh);
       lidMeshes.push(slideLidMesh);
       lidTopLocalZ = lidThickEff;
+
+      // Matching flush-bottom (Z_local = 0) lateral snap nibs just inside (-X) the rail bumps so lid prints 100% flat!
+      const lidLatchSpanX = slideRailEndX - slideRailStartX;
+      if (lidLatchSpanX > 36) {
+        const catchX = slideRailEndX - 10.5 - 6.8;
+        const catchHalfL = 2.6;
+        const catchHeightZ = 1.6;
+        const catchProtrudeY = Math.min(0.32, effectiveClearance + 0.08);
+        const catchEmbedY = 1.1;
+
+        const catchShape = new THREE.Shape();
+        catchShape.moveTo(-catchHalfL, -catchEmbedY);
+        catchShape.lineTo(catchHalfL, -catchEmbedY);
+        catchShape.lineTo(catchHalfL, 0);
+        catchShape.lineTo(catchHalfL * 0.3, catchProtrudeY);
+        catchShape.lineTo(-catchHalfL * 0.3, catchProtrudeY);
+        catchShape.lineTo(-catchHalfL, 0);
+        catchShape.closePath();
+
+        // Extrude along +Z starting strictly at Z_local = 0.0mm (perfect flat bed adhesion!)
+        const catchGeo = new THREE.ExtrudeGeometry(catchShape, {
+          depth: catchHeightZ,
+          bevelEnabled: false,
+          curveSegments: 1,
+        });
+
+        // Back edge (+Y) outward is +Y -> rotateZ(0); Front edge (-Y) outward is -Y -> rotateZ(Math.PI)
+        for (const sideSign of [-1, 1] as const) {
+          const catchMesh = new THREE.Mesh(catchGeo, dividerMat);
+          catchMesh.position.set(catchX, sideSign * lidBotHalfY, 0);
+          if (sideSign < 0) catchMesh.rotation.z = Math.PI;
+          catchMesh.name = sideSign < 0 ? 'LidSlideLatch_Front' : 'LidSlideLatch_Back';
+          lidGroup.add(catchMesh);
+          lidMeshes.push(catchMesh);
+        }
+      }
 
       // Full-width rounded/chamfered right (+X) nose cap sitting flush on the rounded lower base rim when closed
       // Slides cleanly away from the dovetail rails (+X) with zero interference!
