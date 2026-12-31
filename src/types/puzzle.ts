@@ -53,6 +53,7 @@ export interface SlidingPuzzleConfig {
   colorLayerHeightMm: number; // Inlay / top relief color layer thickness (0.4 - 1.2)
   clearanceMm: number; // Sliding gap per side between tiles & rails (0.20 - 0.60)
   numberSizeMm: number; // Height of the number printed on each tile in mm (0 = no numbers)
+  tileLabelMode: 'numbers' | 'letters'; // Tile labels: numbers or letters A-Z
   numberColor: string; // Filament hex color for the tile numbers
   numberFontFamily: string; // Font family used for the tile numbers
   numberFontCustomName?: string;

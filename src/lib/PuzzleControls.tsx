@@ -797,7 +797,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                 <div className="p-2.5 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-viewport)] space-y-2">
                   <MeasurementSlider
                     id="puzzle-number-size"
-                    label="Números nas Peças (0 = desligado)"
+                    label="Números/Letras nas Peças (0 = desligado)"
                     valueMm={config.numberSizeMm}
                     minMm={0}
                     maxMm={maxNumberSizeMm}
@@ -808,8 +808,27 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                   />
                   {config.numberSizeMm > 0 && (
                     <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {([
+                          { id: 'numbers' as const, label: 'Números (1, 2, 3...)' },
+                          { id: 'letters' as const, label: 'Letras (A–Z)' },
+                        ]).map(opt => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onUpdateConfig({ tileLabelMode: opt.id })}
+                            className={`py-1.5 px-2 rounded-lg border text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                              config.tileLabelMode === opt.id
+                                ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5]'
+                                : 'bg-[var(--workbench-viewport)] border-[var(--surface-container-high)] text-zinc-500 hover:text-[var(--workbench-text)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
+                        <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números/Letras</span>
                         <input
                           type="color"
                           value={config.numberColor}

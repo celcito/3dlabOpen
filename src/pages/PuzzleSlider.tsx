@@ -39,6 +39,7 @@ const DEFAULT_PUZZLE_CONFIG: SlidingPuzzleConfig = {
   colorLayerHeightMm: 0.6,
   clearanceMm: 0.35,
   numberSizeMm: 0,
+  tileLabelMode: 'numbers',
   numberColor: '#000000',
   numberFontFamily: 'Poppins',
   emptyCorner: 'bottom_right',

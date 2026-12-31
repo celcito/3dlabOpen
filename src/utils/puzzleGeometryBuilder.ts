@@ -528,11 +528,15 @@ export function buildPuzzleGeometries(
         flushRun(samplesPerTile);
       }
 
-      // Número da peça na ordem de solução (sem contar o espaço vazio), em relevo sobre a arte
+      // Rótulo da peça na ordem de solução (sem contar o espaço vazio), em relevo sobre a arte
       if (showNumbers) {
-        const pieceNumber = solvedIndex - (solvedIndex > emptySolvedIndex ? 1 : 0) + 1;
+        const pieceIndex = solvedIndex - (solvedIndex > emptySolvedIndex ? 1 : 0);
+        const label =
+          config.tileLabelMode === 'letters'
+            ? String.fromCharCode(65 + pieceIndex)
+            : String(pieceIndex + 1);
         const numberGeom = createNumberGeometry(
-          String(pieceNumber),
+          label,
           numberFont!,
           config.numberSizeMm,
           faceSizeMm,
