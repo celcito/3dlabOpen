@@ -1,0 +1,138 @@
+import { PencilCaseProject, SavedPencilCaseEntry } from '../../types/pencilCase';
+import { DEFAULT_KEYCHAIN, DEFAULT_LED_BAY } from './presets';
+
+const STORAGE_KEY = 'studio3d_pencil_case_saved_v1';
+
+export function loadSavedPencilCases(): SavedPencilCaseEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is SavedPencilCaseEntry =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.name === 'string' &&
+          typeof item.updatedAt === 'number' &&
+          item.project &&
+          typeof item.project === 'object'
+      )
+      .map((item) => ({
+        ...item,
+        project: {
+          ...item.project,
+          ledBay: { ...DEFAULT_LED_BAY, ...(item.project.ledBay || {}) },
+          keychain: { ...DEFAULT_KEYCHAIN, ...(item.project.keychain || {}) },
+        },
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function savePencilCasesList(entries: SavedPencilCaseEntry[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+export function upsertSavedPencilCase(
+  label: string,
+  project: PencilCaseProject,
+  existingId?: string
+): SavedPencilCaseEntry[] {
+  const list = loadSavedPencilCases();
+  const cleanName = label.trim() || project.name.text.trim() || 'Estojo sem nome';
+  const clone: PencilCaseProject = JSON.parse(JSON.stringify(project));
+
+  if (existingId) {
+    const idx = list.findIndex((item) => item.id === existingId);
+    if (idx !== -1) {
+      list[idx] = {
+        ...list[idx],
+        name: cleanName,
+        updatedAt: Date.now(),
+        project: clone,
+      };
+      savePencilCasesList(list);
+      return [...list];
+    }
+  }
+
+  const newEntry: SavedPencilCaseEntry = {
+    id: `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: cleanName,
+    updatedAt: Date.now(),
+    project: clone,
+  };
+  const next = [newEntry, ...list].slice(0, 24);
+  savePencilCasesList(next);
+  return next;
+}
+
+export function deleteSavedPencilCase(id: string): SavedPencilCaseEntry[] {
+  const next = loadSavedPencilCases().filter((item) => item.id !== id);
+  savePencilCasesList(next);
+  return next;
+}
+
+const LAST_SESSION_KEY = 'studio3d_pencil_case_last_session_v1';
+
+export function loadLastPencilCaseSession(
+  fallback: PencilCaseProject
+): PencilCaseProject {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(LAST_SESSION_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    const merged: PencilCaseProject = {
+      ...fallback,
+      ...parsed,
+      dimensions: { ...fallback.dimensions, ...(parsed.dimensions || {}) },
+      name: { ...fallback.name, ...(parsed.name || {}) },
+      lidIcon: { ...fallback.lidIcon, ...(parsed.lidIcon || {}) },
+      colors: { ...fallback.colors, ...(parsed.colors || {}) },
+      svg: { ...fallback.svg, ...(parsed.svg || {}) },
+      ledBay: {
+        ...DEFAULT_LED_BAY,
+        ...(fallback.ledBay || {}),
+        ...(parsed.ledBay || {}),
+      },
+      keychain: {
+        ...DEFAULT_KEYCHAIN,
+        ...(fallback.keychain || {}),
+        ...(parsed.keychain || {}),
+      },
+    };
+    if (merged.shapeMode === 'name_contour' && merged.lidType === 'slide') {
+      merged.lidType = 'snap';
+    } else if (merged.lidType === 'slide') {
+      merged.shapeMode = 'rounded_rect';
+      const c = merged.dimensions.lidClearance;
+      merged.dimensions.lidClearance =
+        typeof c === 'number' && Number.isFinite(c)
+          ? Math.max(0.2, Math.min(0.3, c))
+          : 0.25;
+    }
+    return merged;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLastPencilCaseSession(project: PencilCaseProject): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(project));
+  } catch {
+    // Ignore quota errors
+  }
+}

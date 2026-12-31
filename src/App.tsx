@@ -48,6 +48,7 @@ const LuminariaCreator = lazy(() => import("./pages/LuminariaCreator"));
 const InterlockCreator = lazy(() => import("./pages/InterlockCreator"));
 const PenHolderCreator = lazy(() => import("./pages/PenHolderCreator"));
 const EstojoBorrachaCreator = lazy(() => import("./pages/EstojoBorrachaCreator"));
+const EstojoPersonalizadoCreator = lazy(() => import("./pages/EstojoPersonalizadoCreator"));
 const ThermoformCreator = lazy(() => import("./pages/ThermoformCreator"));
 const MoldCreator = lazy(() => import("./pages/MoldCreator"));
 const CutterStudio = lazy(() => import("./pages/CutterStudio"));
@@ -73,6 +74,7 @@ const NAV_ITEMS = [
   { to: "/letra-nome-intertravado", icon: Type, label: "Letra com Nome Intertravado", description: "Inicial 3D com nome encaixado, 2 cores" },
   { to: "/porta-canetas", icon: PenLine, label: "Porta Canetas", description: "Silhueta do nome extrudada + aro colorido" },
   { to: "/estojo-borracha", icon: NotebookPen, label: "Estojo Borracha", description: "Porta de enrolar print-in-place, 4 peças" },
+  { to: "/estojo-personalizado", icon: NotebookPen, label: "Estojo Personalizado", description: "Estojo infantil com nome, ícone e tampa" },
   { to: "/termoformados", icon: Shapes, label: "Kit Termoformado", description: "Molde + prensa + folha a partir de SVG" },
   { to: "/criador-de-moldes", icon: Box, label: "Criador de Moldes", description: "Cavidade STL/OBJ, bipartido com pinos" },
   { to: "/estudio-de-cortadores", icon: Scissors, label: "Estúdio de Cortadores", description: "Cortadores, carimbos e estúdio de bandeja" },
@@ -254,6 +256,7 @@ export default function App() {
           <Route path="/letra-nome-intertravado" element={<InterlockCreator />} />
           <Route path="/porta-canetas" element={<PenHolderCreator />} />
           <Route path="/estojo-borracha" element={<EstojoBorrachaCreator />} />
+          <Route path="/estojo-personalizado" element={<EstojoPersonalizadoCreator />} />
           <Route path="/termoformados" element={<ThermoformCreator />} />
           <Route path="/criador-de-moldes" element={<MoldCreator />} />
           <Route path="/estudio-de-cortadores" element={<CutterStudio />} />
