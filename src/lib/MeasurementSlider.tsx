@@ -65,7 +65,7 @@ export const MeasurementSlider: React.FC<MeasurementSliderProps> = ({
     if (isInch) {
       onChangeMm(displayToMm(val, 'in'));
     } else {
-      onChangeMm(Number(val.toFixed(1)));
+      onChangeMm(Number(val.toFixed(precisionMm)));
     }
   };
 
