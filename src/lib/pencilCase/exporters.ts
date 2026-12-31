@@ -244,7 +244,8 @@ export async function exportPencilCaseTo3MF(project: PencilCaseProject): Promise
 
   const objectsXml: string[] = [];
   const buildItemsXml: string[] = [];
-  let objectId = 1;
+  // Resource id 1 is used by <basematerials>; object ids must start after it.
+  let objectId = 2;
 
   const appendMeshes = (meshes: THREE.Mesh[], pindex: number, labelPrefix: string) => {
     meshes.forEach((mesh, idx) => {
