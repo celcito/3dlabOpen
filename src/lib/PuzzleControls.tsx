@@ -30,12 +30,15 @@ import {
   BAMBU_AMS_PALETTES,
   getUsedAmsColors,
   reduceMappingsToMaxColors,
+  resolveNumberColorHex,
+  PUZZLE_WHITE_HEX,
   getPresetPuzzleData,
   autoMatchColorMappings,
   vectorizeImageToPuzzleGrid,
   renderMappedPreviewDataUrl,
 } from '../utils/puzzleColorUtils';
 import { MeasurementSlider } from './MeasurementSlider';
+import { FontPicker } from '../components/FontPicker';
 import { PrintTipsCard, PrintTipsModal } from './PrintTipsModal';
 
 interface PuzzleControlsProps {
@@ -199,15 +202,30 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
 
   // Bambu AMS slot calculation (mapped inlay colors + baseColor + number color when enabled)
   const numbersEnabled = config.numberSizeMm > 0;
+  // Reuse the white background or base color when the number color is nearly the same
+  const resolvedNumberHex = useMemo(
+    () => resolveNumberColorHex(config.numberColor, config.baseColor),
+    [config.numberColor, config.baseColor]
+  );
   const usedAmsColors = useMemo(
     () =>
-      getUsedAmsColors(
-        config.imageColors,
-        config.filamentColors,
-        config.baseColor,
-        numbersEnabled ? config.numberColor : null
-      ),
-    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, config.numberColor]
+      numbersEnabled
+        ? // Com números, as peças imprimem só fundo branco + números (sem a imagem)
+          getUsedAmsColors(
+            [
+              {
+                id: 'white_bg',
+                sourceHex: PUZZLE_WHITE_HEX,
+                coveragePercent: 100,
+                mappedFilamentId: '',
+              },
+            ],
+            config.filamentColors,
+            config.baseColor,
+            resolvedNumberHex
+          )
+        : getUsedAmsColors(config.imageColors, config.filamentColors, config.baseColor, null),
+    [config.imageColors, config.filamentColors, config.baseColor, numbersEnabled, resolvedNumberHex]
   );
   const amsCount = usedAmsColors.length;
   const exceedsSingleAms = amsCount > 4;
@@ -225,10 +243,17 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
   };
 
   const handleReduceToFourColors = () => {
-    // When numbers use an extra color distinct from the base, leave one slot for them.
+    // When numbers use an extra color distinct from the base and the image, leave one slot for them.
+    const filMap = new Map(config.filamentColors.map(f => [f.id, f]));
+    const numberUsesImageColor = config.imageColors.some(layer => {
+      const fil = filMap.get(layer.mappedFilamentId);
+      const hex = (fil?.hex || layer.sourceHex).trim().toUpperCase();
+      return hex === resolvedNumberHex;
+    });
     const numberExtra =
       numbersEnabled &&
-      config.numberColor.trim().toUpperCase() !== config.baseColor.trim().toUpperCase();
+      resolvedNumberHex !== config.baseColor.trim().toUpperCase() &&
+      !numberUsesImageColor;
     const reduced = reduceMappingsToMaxColors(
       config.imageColors,
       config.filamentColors,
@@ -772,7 +797,7 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                 <div className="p-2.5 rounded-lg border border-[var(--surface-container-high)] bg-[var(--workbench-viewport)] space-y-2">
                   <MeasurementSlider
                     id="puzzle-number-size"
-                    label="Números nas Peças (0 = desligado)"
+                    label="Números/Letras nas Peças (0 = desligado)"
                     valueMm={config.numberSizeMm}
                     minMm={0}
                     maxMm={maxNumberSizeMm}
@@ -782,14 +807,46 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                     onChangeMm={val => onUpdateConfig({ numberSizeMm: val })}
                   />
                   {config.numberSizeMm > 0 && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números</span>
-                      <input
-                        type="color"
-                        value={config.numberColor}
-                        onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
-                        className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
-                        title="Cor do filamento dos números"
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {([
+                          { id: 'numbers' as const, label: 'Números (1, 2, 3...)' },
+                          { id: 'letters' as const, label: 'Letras (A–Z)' },
+                        ]).map(opt => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onUpdateConfig({ tileLabelMode: opt.id })}
+                            className={`py-1.5 px-2 rounded-lg border text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                              config.tileLabelMode === opt.id
+                                ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5]'
+                                : 'bg-[var(--workbench-viewport)] border-[var(--surface-container-high)] text-zinc-500 hover:text-[var(--workbench-text)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-zinc-500 font-semibold">Cor dos Números/Letras</span>
+                        <input
+                          type="color"
+                          value={config.numberColor}
+                          onChange={e => onUpdateConfig({ numberColor: e.target.value.toUpperCase() })}
+                          className="w-6 h-5 rounded border border-[var(--workbench-line)] bg-transparent cursor-pointer"
+                          title="Cor do filamento dos números"
+                        />
+                      </div>
+                      <FontPicker
+                        fontFamily={config.numberFontFamily}
+                        customFontName={config.numberFontCustomName}
+                        onChange={patch =>
+                          onUpdateConfig({
+                            numberFontFamily: patch.fontFamily,
+                            numberFontCustomName: patch.customFontName,
+                            numberFontCustomBase64: patch.customFontBase64,
+                          })
+                        }
                       />
                     </div>
                   )}

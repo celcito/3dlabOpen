@@ -6,8 +6,11 @@ import {
   VectorizedColorLayer,
 } from '../types/puzzle';
 
+/** Branco fixo do fundo das peças quando os números estão ligados. */
+export const PUZZLE_WHITE_HEX = '#F4F4F5';
+
 export const DEFAULT_FILAMENT_PALETTE: FilamentSwatch[] = [
-  { id: 'fil_white', name: 'PLA Branco', hex: '#F4F4F5' },
+  { id: 'fil_white', name: 'PLA Branco', hex: PUZZLE_WHITE_HEX },
   { id: 'fil_black', name: 'PLA Preto', hex: '#18181B' },
   { id: 'fil_red', name: 'PLA Vermelho', hex: '#EF4444' },
   { id: 'fil_amber', name: 'PLA Amarelo Ouro', hex: '#F59E0B' },
@@ -137,6 +140,27 @@ export function getUsedAmsColors(
   }
 
   return Array.from(seen.values());
+}
+
+/**
+ * Resolves the number color to the base color or the white tile background when
+ * the chosen color is nearly the same. Pure white numbers (#FFFFFF) then print
+ * with the same white as the tile background (#F4F4F5) instead of a new slot.
+ */
+export function resolveNumberColorHex(numberColor: string, baseColor: string): string {
+  const norm = numberColor.trim().toUpperCase();
+  if (!norm) return norm;
+  const used = [baseColor.trim().toUpperCase(), PUZZLE_WHITE_HEX];
+  let best = norm;
+  let bestDist = Infinity;
+  for (const hex of used) {
+    const d = colorDistance(norm, hex);
+    if (d < bestDist) {
+      bestDist = d;
+      best = hex;
+    }
+  }
+  return bestDist <= 40 ? best : norm;
 }
 
 /**
