@@ -112,6 +112,23 @@ export function loadLastPencilCaseSession(
         ...(parsed.keychain || {}),
       },
     };
+    // Older saves placed the name left of center to make room for the icon.
+    // Center the name and move the icon to the right edge, as the presets do now.
+    const legacyPairs: [number, number][] = [
+      [-14, 52], [-14, 54], [-24, 52], [-20, 54], [-12, 46], [-22, 46], [-18, 52],
+    ];
+    if (
+      legacyPairs.some(
+        ([nx, ix]) => parsed.name?.offsetX === nx && parsed.lidIcon?.offsetX === ix
+      )
+    ) {
+      merged.name = { ...merged.name, offsetX: 0 };
+      merged.lidIcon = {
+        ...merged.lidIcon,
+        offsetX: Math.min(64, Math.max(62, merged.lidIcon.offsetX + 10)),
+        scale: Math.min(merged.lidIcon.scale, 0.62),
+      };
+    }
     if (merged.shapeMode === 'name_contour' && merged.lidType === 'slide') {
       merged.lidType = 'snap';
     } else if (merged.lidType === 'slide') {

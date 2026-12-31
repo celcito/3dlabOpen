@@ -264,14 +264,14 @@ export const EstojoPersonalizadoControls: React.FC<PencilCaseStudioProps> = ({
         return {
           ...prev,
           name: { ...prev.name, offsetX: 0, offsetY: 0 },
-          lidIcon: { ...prev.lidIcon, offsetX: 0, offsetY: 0 },
+          lidIcon: { ...prev.lidIcon, enabled: true, offsetX: 62, offsetY: 0, scale: 0.62 },
         };
       }
       if (layout === 'side_by_side') {
         return {
           ...prev,
-          name: { ...prev.name, offsetX: -20, offsetY: 0 },
-          lidIcon: { ...prev.lidIcon, enabled: true, offsetX: 50, offsetY: 0 },
+          name: { ...prev.name, offsetX: 0, offsetY: 0 },
+          lidIcon: { ...prev.lidIcon, enabled: true, offsetX: 62, offsetY: 0, scale: 0.62 },
         };
       }
       return {
