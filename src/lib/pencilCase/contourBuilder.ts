@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import {
-  CaseFontStyle,
   CornerStyle,
   PencilCaseProject,
 } from '../../types/pencilCase';
 import { PENCIL_CASE_SVG_PRESETS } from './presets';
+import { ensureGoogleFont } from '../fonts/googleFonts';
+import {
+  buildThreeShapes,
+  extractContoursFromImageData,
+} from '../pencilTopper/contourExtractor';
+import { drawSymbol } from '../pencilTopper/symbols';
 
 export interface Point2D {
   x: number;
@@ -25,33 +30,52 @@ export interface CaseContourResult {
 
 const INF = 1e20;
 
-export function getFontFamily(style: CaseFontStyle): string {
-  switch (style) {
-    case 'rounded':
-      return '"Nunito", "Quicksand", "Varela Round", "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif';
-    case 'bold':
-      return '"Arial Black", "Impact", "Montserrat", "Segoe UI", system-ui, sans-serif';
-    case 'playful':
-      return '"Comic Sans MS", "Chalkboard SE", "Fredoka", "Marker Felt", cursive, sans-serif';
-    case 'script':
-      return '"Brush Script MT", "Segoe Script", "Apple Chancery", "Georgia", cursive, serif';
-    default:
-      return '"Trebuchet MS", system-ui, sans-serif';
-  }
+/** Fontes com um só peso: o negrito sintético fecharia os filetes internos. */
+const CURSIVE_OR_DISPLAY_FONTS = [
+  'Pacifico',
+  'Lobster',
+  'Dancing Script',
+  'Chewy',
+  'Bangers',
+  'SEGA LOGO FONT',
+  'Pricedown',
+];
+
+/** Mesma regra de peso do Chaveiro com Nome. */
+export function getFontWeight(family: string, fontWeightScale: number): string {
+  return CURSIVE_OR_DISPLAY_FONTS.includes(family) || fontWeightScale <= 1 ? 'normal' : 'bold';
 }
 
-export function getFontWeight(style: CaseFontStyle): string {
-  switch (style) {
-    case 'bold':
-      return '900';
-    case 'rounded':
-      return '800';
-    case 'playful':
-      return '700';
-    case 'script':
-      return '700';
-    default:
-      return '800';
+/** Pilha de fontes do canvas, igual à do Chaveiro com Nome. */
+export function getFontStack(family: string): string {
+  return `"${family || 'Fredoka'}", sans-serif`;
+}
+
+/** Carrega a fonte do nome (Google Fonts ou upload) antes de gerar a geometria. */
+export async function ensurePencilCaseFonts(name: {
+  fontFamily: string;
+  customFontName?: string;
+  customFontBase64?: string;
+}): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  try {
+    if (name.customFontName && name.customFontBase64) {
+      const family = name.customFontName;
+      if (!document.fonts.check(`16px "${family}"`)) {
+        const binary = window.atob(name.customFontBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const face = new FontFace(family, bytes.buffer);
+        await face.load();
+        document.fonts.add(face);
+      }
+    } else if (name.fontFamily) {
+      await ensureGoogleFont(name.fontFamily);
+    }
+    await document.fonts.load(`16px "${name.fontFamily}", sans-serif`);
+    await document.fonts.load(`bold 16px "${name.fontFamily}", sans-serif`);
+  } catch {
+    // fallback para a fonte do sistema
   }
 }
 
@@ -651,7 +675,8 @@ function clearBorder(binary: Uint8Array, w: number, h: number) {
 }
 
 /**
- * Draw child name text centered on a 2D canvas, optionally bolded via stroke.
+ * Draw child name text centered on a 2D canvas, usando a mesma fonte e peso
+ * do Chaveiro com Nome (sem contorno sintético que distorce as letras).
  */
 function drawNameOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -659,16 +684,16 @@ function drawNameOnCanvas(
   h: number,
   text: string,
   subtitle: string,
-  fontStyle: CaseFontStyle,
+  family: string,
+  fontWeightScale: number,
   maxDrawW: number,
   maxDrawH: number,
-  boldness: number,
   color = '#ffffff'
 ) {
   const main = (text || 'SOFIA').trim() || 'SOFIA';
   const sub = (subtitle || '').trim();
-  const fontFamily = getFontFamily(fontStyle);
-  const fontWeight = getFontWeight(fontStyle);
+  const fontFamily = getFontStack(family);
+  const fontWeight = getFontWeight(family, fontWeightScale);
 
   ctx.save();
   ctx.fillStyle = color;
@@ -702,23 +727,12 @@ function drawNameOnCanvas(
   const cx = w * 0.5;
   const cy = h * 0.5;
   const mainCenterY = sub ? cy - totalH * 0.5 + actualMainH * 0.5 : cy;
-  const strokePx = Math.max(0, boldness) * mainFontPx * 0.032;
-
   ctx.font = `${fontWeight} ${mainFontPx}px ${fontFamily}`;
-  if (strokePx > 0.2) {
-    ctx.lineWidth = strokePx;
-    ctx.strokeText(main, cx, mainCenterY);
-  }
   ctx.fillText(main, cx, mainCenterY);
 
   if (sub) {
     const subCenterY = cy + totalH * 0.5 - actualSubH * 0.5;
-    const subStrokePx = Math.max(0, boldness) * subFontPx * 0.025;
     ctx.font = `${fontWeight} ${subFontPx}px ${fontFamily}`;
-    if (subStrokePx > 0.2) {
-      ctx.lineWidth = subStrokePx;
-      ctx.strokeText(sub, cx, subCenterY);
-    }
     ctx.fillText(sub, cx, subCenterY);
   }
 
@@ -936,10 +950,10 @@ export function buildCaseContours(project: PencilCaseProject): CaseContourResult
             resH,
             name.text,
             name.subtitle,
-            name.fontStyle,
+            name.fontFamily,
+            name.fontWeightScale,
             drawW,
-            drawH,
-            name.boldness + 1.0
+            drawH
           );
           drawn = true;
           // Fuse letters into one sturdy silhouette while keeping each letter contour unmistakable
@@ -1052,18 +1066,20 @@ export function buildCaseContours(project: PencilCaseProject): CaseContourResult
 export function buildTextShapes(
   text: string,
   subtitle: string,
-  fontStyle: CaseFontStyle,
+  fontFamily: string,
   maxWidthMm: number,
   maxHeightMm: number,
-  boldness: number
+  fontWeightScale: number
 ): { shapes: THREE.Shape[]; widthMm: number; heightMm: number } {
   const cleanText = (text || '').trim();
   if (!cleanText || typeof document === 'undefined') {
     return { shapes: [], widthMm: 0, heightMm: 0 };
   }
 
-  const resW = 540;
-  const resH = 200;
+  // Mesma resolução do Chaveiro com Nome: 20 px por mm.
+  const pxPerMm = 20;
+  const resW = 1400;
+  const resH = 500;
   const canvas = createCanvas(resW, resH);
   if (!canvas) return { shapes: [], widthMm: 0, heightMm: 0 };
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -1076,102 +1092,120 @@ export function buildTextShapes(
     resH,
     cleanText,
     subtitle,
-    fontStyle,
-    resW * 0.9,
-    resH * 0.82,
-    boldness
+    fontFamily,
+    fontWeightScale,
+    resW * 0.94,
+    resH * 0.88
   );
 
-  const binary = binaryFromCanvas(canvas, 110);
-  clearBorder(binary, resW, resH);
-
-  // Use a smooth SDF threshold at 0.05px so anti-aliased edges turn into crisp smooth curves
-  const sdf = computeSignedDistanceField(binary, resW, resH);
-  const rawLoops = extractContoursFromField(sdf, resW, resH, 0.05);
-
-  if (rawLoops.length === 0) {
+  const imgData = ctx.getImageData(0, 0, resW, resH);
+  const found = extractContoursFromImageData(
+    imgData,
+    1 / pxPerMm,
+    resW / 2,
+    resH / 2,
+    0.07,
+    { resimplifyMm: 0.03, chaikinIterations: 3 }
+  );
+  if (found.outer.length === 0) {
     return { shapes: [], widthMm: 0, heightMm: 0 };
   }
 
-  // Convert loops to centered pixel space (Y flipped upward)
-  const cx = resW * 0.5;
-  const cy = resH * 0.5;
-  const validLoops: { pts: Point2D[]; absArea: number; bounds: ReturnType<typeof computeBounds> }[] = [];
-
-  for (const raw of rawLoops) {
-    const flipped = raw.map((p) => ({ x: p.x - cx, y: -(p.y - cy) }));
-    const simp = rdpClosed(flipped, 0.55);
-    if (simp.length < 4) continue;
-    const smooth = chaikinClosed(simp, 1);
-    const absArea = Math.abs(signedArea(smooth));
-    if (absArea < 8) continue;
-    validLoops.push({ pts: smooth, absArea, bounds: computeBounds(smooth) });
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const poly of found.outer) {
+    for (const p of poly) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
   }
 
-  if (validLoops.length === 0) {
-    return { shapes: [], widthMm: 0, heightMm: 0 };
-  }
-
-  // Compute global bounds across all glyphs
-  let gMinX = Infinity;
-  let gMaxX = -Infinity;
-  let gMinY = Infinity;
-  let gMaxY = -Infinity;
-  for (const l of validLoops) {
-    if (l.bounds.minX < gMinX) gMinX = l.bounds.minX;
-    if (l.bounds.maxX > gMaxX) gMaxX = l.bounds.maxX;
-    if (l.bounds.minY < gMinY) gMinY = l.bounds.minY;
-    if (l.bounds.maxY > gMaxY) gMaxY = l.bounds.maxY;
-  }
-
-  const gw = Math.max(1e-3, gMaxX - gMinX);
-  const gh = Math.max(1e-3, gMaxY - gMinY);
-  const midX = (gMinX + gMaxX) * 0.5;
-  const midY = (gMinY + gMaxY) * 0.5;
+  const gw = Math.max(1e-3, maxX - minX);
+  const gh = Math.max(1e-3, maxY - minY);
+  const midX = (minX + maxX) * 0.5;
+  const midY = (minY + maxY) * 0.5;
   const scale = Math.min(maxWidthMm / gw, maxHeightMm / gh);
+  const fit = (pts: Point2D[]) =>
+    pts.map((p) => ({ x: (p.x - midX) * scale, y: (p.y - midY) * scale }));
 
-  const scaledLoops = validLoops
-    .map((l) => ({
-      pts: l.pts.map((p) => ({ x: (p.x - midX) * scale, y: (p.y - midY) * scale })),
-      absArea: l.absArea * scale * scale,
-    }))
-    .sort((a, b) => b.absArea - a.absArea);
+  const shapes = buildThreeShapes(found.outer.map(fit), found.holes.map(fit));
+  return {
+    shapes,
+    widthMm: gw * scale,
+    heightMm: gh * scale,
+  };
+}
 
-  // Determine nesting depth for each loop (even depth = solid outer, odd depth = hole)
-  const depths = new Array<number>(scaledLoops.length).fill(0);
-  const parents = new Array<number>(scaledLoops.length).fill(-1);
+/**
+ * Ícone do Chaveiro com Nome desenhado no canvas e convertido em contornos,
+ * igual às letras. Preserva furos e proporção.
+ */
+export function buildSymbolIconShapes(
+  symbolId: string,
+  maxSizeMm: number,
+  rotationDeg = 0
+): { shapes: THREE.Shape[]; widthMm: number; heightMm: number } {
+  if (!symbolId || symbolId === 'none' || typeof document === 'undefined') {
+    return { shapes: [], widthMm: 0, heightMm: 0 };
+  }
+  const pxPerMm = 20;
+  const size = 640;
+  const canvas = createCanvas(size, size);
+  if (!canvas) return { shapes: [], widthMm: 0, heightMm: 0 };
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { shapes: [], widthMm: 0, heightMm: 0 };
 
-  for (let i = 0; i < scaledLoops.length; i++) {
-    const sample = scaledLoops[i].pts[0];
-    let depth = 0;
-    let immediateParent = -1;
-    for (let j = 0; j < i; j++) {
-      if (pointInPolygon(sample, scaledLoops[j].pts)) {
-        depth++;
-        immediateParent = j;
-      }
-    }
-    depths[i] = depth;
-    parents[i] = immediateParent;
+  ctx.clearRect(0, 0, size, size);
+  drawSymbol(ctx, symbolId, size / 2, size / 2, size * 0.86);
+
+  const found = extractContoursFromImageData(
+    ctx.getImageData(0, 0, size, size),
+    1 / pxPerMm,
+    size / 2,
+    size / 2,
+    0.07,
+    { resimplifyMm: 0.03, chaikinIterations: 3 }
+  );
+  if (found.outer.length === 0) {
+    return { shapes: [], widthMm: 0, heightMm: 0 };
   }
 
-  const shapeMap = new Map<number, THREE.Shape>();
-  const shapes: THREE.Shape[] = [];
+  const rad = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const rotate = (p: Point2D): Point2D => ({
+    x: p.x * cos - p.y * sin,
+    y: p.x * sin + p.y * cos,
+  });
+  const rotatedOuter = found.outer.map((poly) => poly.map(rotate));
+  const rotatedHoles = found.holes.map((poly) => poly.map(rotate));
 
-  for (let i = 0; i < scaledLoops.length; i++) {
-    if (depths[i] % 2 === 0) {
-      const shape = buildShapeFromPoints(scaledLoops[i].pts, true);
-      shapeMap.set(i, shape);
-      shapes.push(shape);
-    } else {
-      const pIdx = parents[i];
-      const parentShape = shapeMap.get(pIdx);
-      if (parentShape) {
-        parentShape.holes.push(buildPathFromPoints(scaledLoops[i].pts, true));
-      }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const poly of rotatedOuter) {
+    for (const p of poly) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
     }
   }
 
+  const gw = Math.max(1e-3, maxX - minX);
+  const gh = Math.max(1e-3, maxY - minY);
+  const midX = (minX + maxX) * 0.5;
+  const midY = (minY + maxY) * 0.5;
+  const scale = maxSizeMm / Math.max(gw, gh);
+  const fit = (pts: Point2D[]) =>
+    pts.map((p) => ({ x: (p.x - midX) * scale, y: (p.y - midY) * scale }));
+
+  const shapes = buildThreeShapes(rotatedOuter.map(fit), rotatedHoles.map(fit));
   return {
     shapes,
     widthMm: gw * scale,

@@ -3,6 +3,48 @@ import { DEFAULT_KEYCHAIN, DEFAULT_LED_BAY } from './presets';
 
 const STORAGE_KEY = 'studio3d_pencil_case_saved_v1';
 
+// Projetos antigos guardavam o estilo da fonte e os ícones SVG do estojo.
+const LEGACY_FONTS: Record<string, string> = {
+  rounded: 'Fredoka',
+  bold: 'Montserrat',
+  playful: 'Chewy',
+  script: 'Pacifico',
+};
+const LEGACY_SYMBOLS: Record<string, string> = {
+  cloud: 'butterfly',
+  dino: 'dino',
+  star: 'star',
+  heart: 'heart',
+  rocket: 'star',
+  bear: 'heart',
+};
+
+function migrateLegacyProject(project: PencilCaseProject): PencilCaseProject {
+  const rawName = project.name as PencilCaseProject['name'] & {
+    fontStyle?: string;
+    boldness?: number;
+  };
+  const rawIcon = project.lidIcon as PencilCaseProject['lidIcon'] & { presetId?: string };
+  const name = { ...rawName };
+  const lidIcon = { ...rawIcon };
+
+  if (!name.fontFamily && name.fontStyle) {
+    name.fontFamily = LEGACY_FONTS[name.fontStyle] || 'Fredoka';
+  }
+  if (typeof name.fontWeightScale !== 'number') {
+    name.fontWeightScale = 1.4;
+  }
+  delete name.fontStyle;
+  delete name.boldness;
+
+  if (!lidIcon.symbolId) {
+    lidIcon.symbolId = LEGACY_SYMBOLS[lidIcon.presetId || ''] || 'heart';
+  }
+  delete lidIcon.presetId;
+
+  return { ...project, name, lidIcon };
+}
+
 export function loadSavedPencilCases(): SavedPencilCaseEntry[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -22,11 +64,11 @@ export function loadSavedPencilCases(): SavedPencilCaseEntry[] {
       )
       .map((item) => ({
         ...item,
-        project: {
+        project: migrateLegacyProject({
           ...item.project,
           ledBay: { ...DEFAULT_LED_BAY, ...(item.project.ledBay || {}) },
           keychain: { ...DEFAULT_KEYCHAIN, ...(item.project.keychain || {}) },
-        },
+        }),
       }));
   } catch {
     return [];
@@ -112,6 +154,20 @@ export function loadLastPencilCaseSession(
         ...(parsed.keychain || {}),
       },
     };
+    // Projetos antigos: estilo de fonte e ícones SVG viram fonte e símbolos do Chaveiro.
+    if (parsed.name?.fontStyle && !parsed.name?.fontFamily) {
+      merged.name.fontFamily = LEGACY_FONTS[parsed.name.fontStyle] || fallback.name.fontFamily;
+    }
+    if (typeof parsed.name?.fontWeightScale !== 'number') {
+      merged.name.fontWeightScale = fallback.name.fontWeightScale;
+    }
+    if (!parsed.lidIcon?.symbolId) {
+      merged.lidIcon.symbolId = LEGACY_SYMBOLS[parsed.lidIcon?.presetId || ''] || fallback.lidIcon.symbolId;
+    }
+    delete (merged.name as unknown as Record<string, unknown>).fontStyle;
+    delete (merged.name as unknown as Record<string, unknown>).boldness;
+    delete (merged.lidIcon as unknown as Record<string, unknown>).presetId;
+
     // Older saves placed the name left of center to make room for the icon.
     // Center the name and move the icon to the right edge, as the presets do now.
     const legacyPairs: [number, number][] = [

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { PencilCaseProject } from '../../types/pencilCase';
-import { PENCIL_CASE_SVG_PRESETS, evenDividerPositions } from './presets';
+import { evenDividerPositions } from './presets';
 import {
   buildCaseContours,
   buildSvgIconShapes,
+  buildSymbolIconShapes,
   buildTextShapes,
 } from './contourBuilder';
 
@@ -1282,10 +1283,10 @@ export function buildPencilCase3DModel(project: PencilCaseProject): PencilCaseBu
     const baseTextResult = buildTextShapes(
       name.text,
       '',
-      name.fontStyle,
+      name.fontFamily,
       actualLength * 0.62,
       Math.max(10, ((isSlide ? slideLidBottomZ : baseH) - floorT) * 0.58),
-      name.boldness
+      name.fontWeightScale
     );
     if (baseTextResult.shapes.length > 0) {
       const depth =
@@ -1868,10 +1869,10 @@ export function buildPencilCase3DModel(project: PencilCaseProject): PencilCaseBu
       const lidTextResult = buildTextShapes(
         name.text,
         name.subtitle,
-        name.fontStyle,
+        name.fontFamily,
         textMaxW,
         textMaxH,
-        name.boldness
+        name.fontWeightScale
       );
 
       if (lidTextResult.shapes.length > 0) {
@@ -1918,11 +1919,10 @@ export function buildPencilCase3DModel(project: PencilCaseProject): PencilCaseBu
 
     // 10. Draggable 3D SVG Icon/Badge on Lid alongside the name
     if (lidIcon.enabled) {
-      const preset = PENCIL_CASE_SVG_PRESETS.find((p) => p.id === lidIcon.presetId);
-      const svgStr =
-        lidIcon.customSvg || preset?.svg || PENCIL_CASE_SVG_PRESETS[0].svg;
       const iconMaxMm = Math.min(actualWidth * 0.74, 34 * Math.max(0.4, Math.min(1.6, lidIcon.scale)));
-      const iconResult = buildSvgIconShapes(svgStr, iconMaxMm, lidIcon.rotationDeg);
+      const iconResult = lidIcon.customSvg
+        ? buildSvgIconShapes(lidIcon.customSvg, iconMaxMm, lidIcon.rotationDeg)
+        : buildSymbolIconShapes(lidIcon.symbolId, iconMaxMm, lidIcon.rotationDeg);
 
       if (iconResult.shapes.length > 0) {
         const iconDepth =

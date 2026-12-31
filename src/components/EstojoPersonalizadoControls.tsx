@@ -25,7 +25,6 @@ import {
   Link2,
 } from 'lucide-react';
 import {
-  CaseFontStyle,
   CaseShapeMode,
   CornerStyle,
   KeychainMountHeight,
@@ -58,6 +57,8 @@ import {
   upsertSavedPencilCase,
 } from '../lib/pencilCase/storage';
 import { EstojoPersonalizadoProjectsPanel } from './EstojoPersonalizadoProjectsPanel';
+import { FontPicker } from './FontPicker';
+import { SymbolPicker } from './SymbolPicker';
 import {
   CaseCameraView,
   EstojoPersonalizadoCanvas,
@@ -72,13 +73,6 @@ interface PencilCaseStudioProps {
 }
 
 type SectionKey = 'projects' | 'alerts' | 'name' | 'icon' | 'shape' | 'corners' | 'dims' | 'led' | 'keychain' | 'colors';
-
-const FONT_OPTIONS: { id: CaseFontStyle; label: string; sampleClass: string }[] = [
-  { id: 'rounded', label: 'Arredondada', sampleClass: 'font-extrabold tracking-wide' },
-  { id: 'bold', label: 'Bold', sampleClass: 'font-black uppercase' },
-  { id: 'playful', label: 'Divertida', sampleClass: 'font-bold italic' },
-  { id: 'script', label: 'Cursiva', sampleClass: 'font-serif italic font-semibold' },
-];
 
 const CORNER_OPTIONS: { id: CornerStyle; label: string; desc: string }[] = [
   { id: 'round', label: 'Arredondada', desc: 'Suave' },
@@ -543,21 +537,21 @@ export const EstojoPersonalizadoControls: React.FC<PencilCaseStudioProps> = ({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5">
-                  {FONT_OPTIONS.map((f) => (
-                    <button
-                      key={f.id}
-                      onClick={() => updateName('fontStyle', f.id)}
-                      className={`px-2 py-1.5 rounded-lg border text-[11px] transition-colors cursor-pointer ${
-                        project.name.fontStyle === f.id
-                          ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5]'
-                          : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--workbench-muted)] hover:text-[var(--workbench-text)]'
-                      } ${f.sampleClass}`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
+                <FontPicker
+                  fontFamily={project.name.fontFamily}
+                  customFontName={project.name.customFontName}
+                  onChange={(patch) =>
+                    setProject((prev) => ({
+                      ...prev,
+                      name: {
+                        ...prev.name,
+                        fontFamily: patch.fontFamily,
+                        customFontName: patch.customFontName,
+                        customFontBase64: patch.customFontBase64,
+                      },
+                    }))
+                  }
+                />
 
                 <div className="grid grid-cols-3 gap-1.5">
                   {FINISH_OPTIONS.map((opt) => (
@@ -585,13 +579,13 @@ export const EstojoPersonalizadoControls: React.FC<PencilCaseStudioProps> = ({
                   onChange={(v) => updateName('fontSize', v)}
                 />
                 <SliderRow
-                  label="Reforço / Negrito (3D)"
-                  value={project.name.boldness}
-                  min={0}
-                  max={4}
-                  step={0.2}
-                  display={`+${project.name.boldness.toFixed(1)}`}
-                  onChange={(v) => updateName('boldness', v)}
+                  label="Espessura da Fonte"
+                  value={project.name.fontWeightScale}
+                  min={0.5}
+                  max={2}
+                  step={0.05}
+                  display={`${Math.round(project.name.fontWeightScale * 100)}%`}
+                  onChange={(v) => updateName('fontWeightScale', v)}
                 />
                 <SliderRow
                   label="Altura do Relevo"
@@ -673,36 +667,30 @@ export const EstojoPersonalizadoControls: React.FC<PencilCaseStudioProps> = ({
 
                 {project.lidIcon.enabled && (
                   <>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {PENCIL_CASE_SVG_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          onClick={() =>
-                            setProject((prev) => ({
-                              ...prev,
-                              lidIcon: {
-                                ...prev.lidIcon,
-                                presetId: preset.id,
-                                customSvg: null,
-                                customSvgName: null,
-                              },
-                            }))
-                          }
-                          className={`p-1.5 rounded-lg border flex flex-col items-center gap-0.5 cursor-pointer ${
-                            !project.lidIcon.customSvg &&
-                            project.lidIcon.presetId === preset.id
-                              ? 'bg-[#632CE5]/10 border-[#632CE5] text-[#632CE5]'
-                              : 'bg-[var(--workbench-panel)] border-[var(--surface-container-high)] text-[var(--workbench-muted)] hover:text-[var(--workbench-text)]'
-                          }`}
-                        >
-                          <div
-                            className="w-full h-6 [&>svg]:w-full [&>svg]:h-full"
-                            dangerouslySetInnerHTML={{ __html: preset.svg }}
-                          />
-                          <span className="text-[9px] font-bold">{preset.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                    {project.lidIcon.customSvg ? (
+                      <div className="text-[10px] text-[var(--workbench-muted)] bg-[var(--workbench-panel)] border border-[var(--surface-container-high)] rounded-lg px-2.5 py-1.5">
+                        Em uso: ícone próprio ({project.lidIcon.customSvgName || 'SVG'}).
+                      </div>
+                    ) : null}
+                    <SymbolPicker
+                      symbolId={project.lidIcon.customSvg ? 'none' : project.lidIcon.symbolId}
+                      symbolPosition="right"
+                      showPosition={false}
+                      onChange={(patch) => {
+                        if ('symbolId' in patch) {
+                          setProject((prev) => ({
+                            ...prev,
+                            lidIcon: {
+                              ...prev.lidIcon,
+                              symbolId: patch.symbolId,
+                              enabled: patch.symbolId !== 'none',
+                              customSvg: null,
+                              customSvgName: null,
+                            },
+                          }));
+                        }
+                      }}
+                    />
 
                     <input
                       ref={iconInputRef}

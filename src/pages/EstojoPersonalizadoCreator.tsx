@@ -4,6 +4,7 @@ import type { PencilCaseProject } from '../types/pencilCase';
 import { DEFAULT_PENCIL_CASE_PROJECT } from '../lib/pencilCase/presets';
 import { loadLastPencilCaseSession, saveLastPencilCaseSession } from '../lib/pencilCase/storage';
 import { exportPencilCaseToSTL, exportPencilCaseTo3MF } from '../lib/pencilCase/exporters';
+import { ensurePencilCaseFonts } from '../lib/pencilCase/contourBuilder';
 import { downloadBlob } from '../utils/exportStl';
 import { EstojoPersonalizadoControls } from '../components/EstojoPersonalizadoControls';
 
@@ -24,8 +25,9 @@ export default function EstojoPersonalizadoCreator() {
   }, [project]);
 
   const handleExportSTL = useCallback(
-    (part: 'all' | 'base' | 'lid') => {
+    async (part: 'all' | 'base' | 'lid') => {
       try {
+        await ensurePencilCaseFonts(project.name);
         const blob = exportPencilCaseToSTL(project, part);
         const suffix = part === 'base' ? 'base' : part === 'lid' ? 'tampa' : 'completo';
         downloadBlob(blob, `Estojo_Infantil_${safeName(project)}_${suffix}.stl`);
@@ -44,6 +46,7 @@ export default function EstojoPersonalizadoCreator() {
       setTimeout(resolve, 250);
     });
     try {
+      await ensurePencilCaseFonts(project.name);
       const blob = await exportPencilCaseTo3MF(project);
       downloadBlob(blob, `Estojo_Infantil_${safeName(project)}_multicolor.3mf`);
     } catch (err) {

@@ -8,6 +8,7 @@ import {
   PENCIL_CASE_SVG_PRESETS,
   PENCIL_CASE_TEMPLATES,
 } from '../lib/pencilCase/presets';
+import { SymbolGlyph } from './SymbolGlyph';
 
 interface PencilCaseProjectsPanelProps {
   currentProject: PencilCaseProject;
@@ -89,7 +90,7 @@ export const EstojoPersonalizadoProjectsPanel: React.FC<PencilCaseProjectsPanelP
         <div className="grid grid-cols-2 gap-1.5">
           {PENCIL_CASE_TEMPLATES.map((tpl) => {
             const iconPreset = PENCIL_CASE_SVG_PRESETS.find(
-              (p) => p.id === (tpl.project.lidIcon.enabled ? tpl.project.lidIcon.presetId : tpl.project.svg.presetId)
+              (p) => p.id === tpl.project.svg.presetId
             );
             return (
               <button
@@ -110,11 +111,18 @@ export const EstojoPersonalizadoProjectsPanel: React.FC<PencilCaseProjectsPanelP
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {iconPreset && (
-                    <span
-                      className="w-4 h-4 shrink-0 [&>svg]:w-full [&>svg]:h-full opacity-90"
-                      dangerouslySetInnerHTML={{ __html: iconPreset.svg }}
+                  {tpl.project.lidIcon.enabled ? (
+                    <SymbolGlyph
+                      id={tpl.project.lidIcon.symbolId}
+                      className="w-4 h-4 shrink-0 opacity-90"
                     />
+                  ) : (
+                    iconPreset && (
+                      <span
+                        className="w-4 h-4 shrink-0 [&>svg]:w-full [&>svg]:h-full opacity-90"
+                        dangerouslySetInnerHTML={{ __html: iconPreset.svg }}
+                      />
+                    )
                   )}
                   <div className="min-w-0">
                     <div className="text-[11px] font-bold text-[var(--workbench-text)] truncate">

@@ -18,6 +18,7 @@ import {
   buildPencilCase3DModel,
   PencilCaseBuildResult,
 } from '../lib/pencilCase/builder';
+import { ensurePencilCaseFonts } from '../lib/pencilCase/contourBuilder';
 import {
   computePencilCasePrintMetrics,
   PencilCasePrintMetrics,
@@ -765,7 +766,10 @@ export const EstojoPersonalizadoCanvas: React.FC<PencilCaseViewer3DProps> = ({
     const scene = sceneRef.current;
     if (!scene) return;
 
-    const timer = window.setTimeout(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      await ensurePencilCaseFonts(project.name);
+      if (cancelled) return;
       const prev = buildRef.current;
       const next = buildPencilCase3DModel(project);
 
@@ -939,7 +943,10 @@ export const EstojoPersonalizadoCanvas: React.FC<PencilCaseViewer3DProps> = ({
       onDimensionsComputed?.({ length: dims.length, width: dims.width });
     }, 35);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [project]);
 
   const shapeLabelMap: Record<PencilCaseProject['shapeMode'], string> = {

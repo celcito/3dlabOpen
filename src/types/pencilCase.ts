@@ -13,8 +13,6 @@ export type LidType = 'snap' | 'slide' | 'hinge';
 
 export type NameFinish = 'emboss' | 'deboss' | 'flush';
 
-export type CaseFontStyle = 'rounded' | 'bold' | 'playful' | 'script';
-
 export type SvgPresetId = 'cloud' | 'dino' | 'star' | 'heart' | 'rocket' | 'bear';
 
 export interface PencilCaseDimensions {
@@ -36,20 +34,22 @@ export interface PencilCaseDimensions {
 export interface PencilCaseNameSettings {
   text: string;          // e.g. 'SOFIA'
   subtitle: string;      // optional e.g. '1º ANO'
-  fontStyle: CaseFontStyle;
+  fontFamily: string;    // fonte do catálogo do Chaveiro com Nome
+  customFontName?: string;
+  customFontBase64?: string;
+  fontWeightScale: number; // 0.5 a 2.0, igual ao Chaveiro com Nome
   fontSize: number;      // scale factor (0.55 to 1.25)
   reliefHeight: number;  // mm (default 1.8mm)
   finish: NameFinish;
   showOnLid: boolean;
   showOnBase: boolean;
-  boldness: number;      // stroke thickness boost for 3D printing (0 to 4)
   offsetX: number;       // mm relative to lid center
   offsetY: number;       // mm relative to lid center
 }
 
 export interface PencilCaseLidIconSettings {
   enabled: boolean;
-  presetId: SvgPresetId;
+  symbolId: string;      // ícone do Chaveiro com Nome
   customSvg: string | null;
   customSvgName: string | null;
   offsetX: number;       // mm relative to lid center
