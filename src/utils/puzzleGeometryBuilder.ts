@@ -445,12 +445,12 @@ export function buildPuzzleGeometries(
         });
         const worldBg = bgBox.clone();
         worldBg.translate(worldCenterX, worldCenterY, 0);
-        globalColorGeoms.set(PUZZLE_WHITE_HEX, {
-          filamentId: 'white_bg',
-          name: 'PLA Branco',
-          colorHex: PUZZLE_WHITE_HEX,
-          geoms: [worldBg],
-        });
+        let globalBg = globalColorGeoms.get(PUZZLE_WHITE_HEX);
+        if (!globalBg) {
+          globalBg = { filamentId: 'white_bg', name: 'PLA Branco', colorHex: PUZZLE_WHITE_HEX, geoms: [] };
+          globalColorGeoms.set(PUZZLE_WHITE_HEX, globalBg);
+        }
+        globalBg.geoms.push(worldBg);
       }
 
       for (let sy = 0; !showNumbers && sy < samplesPerTile; sy++) {
