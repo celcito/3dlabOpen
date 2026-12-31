@@ -247,9 +247,24 @@ export async function exportPencilCaseTo3MF(project: PencilCaseProject): Promise
   // Resource id 1 is used by <basematerials>; object ids must start after it.
   let objectId = 2;
 
-  const appendMeshes = (meshes: THREE.Mesh[], pindex: number, labelPrefix: string) => {
+  // Match each mesh to its base-material index by its material color, so details
+  // stored in base/lid arrays (rails, grips, keychain lug, pull bar) keep their color.
+  const colorToIndex = new Map<string, number>();
+  materials.forEach((m, i) => {
+    if (!colorToIndex.has(m.color)) colorToIndex.set(m.color, i);
+  });
+  const resolvePindex = (mesh: THREE.Mesh, fallback: number) => {
+    const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as
+      | THREE.MeshStandardMaterial
+      | undefined;
+    if (!mat || !mat.color) return fallback;
+    return colorToIndex.get(normalizeHex(`#${mat.color.getHexString()}`)) ?? fallback;
+  };
+
+  const appendMeshes = (meshes: THREE.Mesh[], defaultPindex: number, labelPrefix: string) => {
     meshes.forEach((mesh, idx) => {
       if (!mesh.visible || mesh.userData?.isHelper) return;
+      const pindex = resolvePindex(mesh, defaultPindex);
       const data = extractMeshData(mesh);
       if (data.vertices.length === 0 || data.triangles.length === 0) return;
 
