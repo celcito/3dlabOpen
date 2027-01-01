@@ -207,6 +207,14 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
 
   const selectedStencil = config.stencils.find(s => s.id === selectedStencilId) || null;
 
+  // O raio pode fechar a ponta da régua (meia-lua = metade da largura) e arredondar as pontas do esquadro
+  const cornerRadiusMax =
+    config.toolType === 'ruler'
+      ? Math.max(8, config.rulerWidth / 2)
+      : config.toolType === 'set_square'
+        ? Math.max(8, Math.min(40, config.setSquareSize * 0.2))
+        : 8;
+
   return (
     <aside className="order-2 w-full md:w-[400px] h-full bg-[var(--workbench-panel)] border-t md:border-t-0 md:border-l border-[var(--surface-container-high)] flex flex-col shrink-0 overflow-hidden select-none">
       {/* Scrollable Body */}
@@ -545,10 +553,10 @@ export const DraftingControls: React.FC<DraftingControlsProps> = ({
             />
             <MeasurementSlider
               id="drafting-corner-radius"
-              label="Arredondamento dos Cantos"
-              valueMm={config.cornerRadius}
+              label="Arredondar Cantos / Pontas"
+              valueMm={Math.min(config.cornerRadius, cornerRadiusMax)}
               minMm={0}
-              maxMm={8.0}
+              maxMm={cornerRadiusMax}
               stepMm={0.5}
               unit={config.unit}
               onChangeMm={val => onUpdateConfig({ cornerRadius: val })}
