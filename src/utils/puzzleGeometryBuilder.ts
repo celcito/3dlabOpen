@@ -100,7 +100,8 @@ function createNumberGeometry(
   sizeMm: number,
   faceSizeMm: number,
   reliefHeight: number,
-  zTileTopRel: number
+  zTileTopRel: number,
+  uniformScale?: number | null
 ): THREE.BufferGeometry | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
@@ -113,7 +114,10 @@ function createNumberGeometry(
   if (w <= 0 || h <= 0) return null;
 
   const targetH = Math.min(sizeMm, faceSizeMm * 0.7);
-  const scale = Math.min(targetH / h, (faceSizeMm * 0.72) / w);
+  const maxW = faceSizeMm * 0.72;
+  // Escala comum a todos os rótulos para números e letras terem o mesmo tamanho
+  const baseScale = uniformScale && uniformScale > 0 ? uniformScale : Math.min(targetH / h, maxW / w);
+  const scale = Math.min(baseScale, maxW / w);
   const bx = (box.x1 + box.x2) / 2;
   const by = (box.y1 + box.y2) / 2;
   const mapPt = (px: number, py: number) => ({
@@ -321,6 +325,37 @@ function vProfile(H: number, D: number): Array<{ z: number; shift: number; end: 
   ];
 }
 
+/** Rótulo da peça: número sequencial ou letras A–Z (depois AA, AB...). */
+function tileLabelText(pieceIndex: number, mode: SlidingPuzzleConfig['tileLabelMode']): string {
+  if (mode === 'numbers') return String(pieceIndex + 1);
+  let n = pieceIndex;
+  let label = '';
+  while (n >= 0) {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+}
+
+/** Escala de fonte única calculada pela maior altura entre todos os rótulos. */
+function computeUniformLabelScale(
+  labels: string[],
+  font: DraftingTextFont,
+  sizeMm: number,
+  faceSizeMm: number
+): number | null {
+  let maxH = 0;
+  for (const label of labels) {
+    const path = font.getPath(label, 0, 0, 100);
+    if (!path || !path.commands || path.commands.length === 0) continue;
+    const box = path.getBoundingBox();
+    maxH = Math.max(maxH, box.y2 - box.y1);
+  }
+  if (maxH <= 0) return null;
+  const targetH = Math.min(sizeMm, faceSizeMm * 0.7);
+  return targetH / maxH;
+}
+
 /** Gera o puzzle deslizante print-in-place: moldura, peças encaixadas em V e cores. */
 export function buildPuzzleGeometries(
   config: SlidingPuzzleConfig,
@@ -404,6 +439,14 @@ export function buildPuzzleGeometries(
   const pxW = usableFaceSize / samplesPerTile;
   const pxH = usableFaceSize / samplesPerTile;
   const inlayEmbed = 0.08; // Embed slightly into tile top face for airtight multicolor slicing
+  const labelScale = showNumbers
+    ? computeUniformLabelScale(
+        Array.from({ length: gridSize * gridSize - 1 }, (_, i) => tileLabelText(i, config.tileLabelMode)),
+        numberFont!,
+        config.numberSizeMm,
+        faceSizeMm
+      )
+    : null;
 
   const tiles: PuzzleTileVisual[] = [];
   const mergedTileBaseGeoms: THREE.BufferGeometry[] = [];
@@ -531,17 +574,15 @@ export function buildPuzzleGeometries(
       // Rótulo da peça na ordem de solução (sem contar o espaço vazio), em relevo sobre a arte
       if (showNumbers) {
         const pieceIndex = solvedIndex - (solvedIndex > emptySolvedIndex ? 1 : 0);
-        const label =
-          config.tileLabelMode === 'letters'
-            ? String.fromCharCode(65 + pieceIndex)
-            : String(pieceIndex + 1);
+        const label = tileLabelText(pieceIndex, config.tileLabelMode);
         const numberGeom = createNumberGeometry(
           label,
           numberFont!,
           config.numberSizeMm,
           faceSizeMm,
           colorHeight,
-          zRelTileTop
+          zRelTileTop,
+          labelScale
         );
         if (numberGeom) {
           const numberHex = resolveNumberColorHex(config.numberColor, config.baseColor);

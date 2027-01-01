@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export type PuzzleViewMode = '3d' | 'front' | 'play';
-export type PuzzleGridSize = 2 | 3 | 4 | 5;
+export type PuzzleGridSize = 2 | 3 | 4 | 5 | 6;
 export type PuzzleEmptyCorner = 'bottom_right' | 'bottom_left' | 'top_right' | 'top_left';
 
 export interface FilamentSwatch {
@@ -45,7 +45,7 @@ export interface SlidingPuzzleConfig {
   baseColor: string; // Tray frame + tile body backing color
 
   // Physical 3D print dimensions (mm)
-  gridSize: PuzzleGridSize; // 2x2 test, 3x3 classic, 4x4, 5x5
+  gridSize: PuzzleGridSize; // 2x2 test, 3x3 classic, 4x4, 5x5, 6x6
   puzzleSizeMm: number; // Overall outer square width/height in mm (80 - 200)
   frameBorderMm: number; // Outer wall border width in mm (5 - 14)
   tileThicknessMm: number; // Height of each sliding tile body (3.5 - 8)
