@@ -857,8 +857,8 @@ export const PuzzleControls: React.FC<PuzzleControlsProps> = ({
                   <span className="text-[11px] font-semibold text-zinc-500 block">
                     Layout da Grade (comece por 2×2 para teste!)
                   </span>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {([2, 3, 4, 5] as PuzzleGridSize[]).map(size => (
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {([2, 3, 4, 5, 6] as PuzzleGridSize[]).map(size => (
                       <button
                         key={size}
                         type="button"
