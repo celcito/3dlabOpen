@@ -108,6 +108,7 @@ const TOOL_CATEGORIES = [
       { to: "/chaveiro", label: "Chaveiro com Nome", desc: "Name silhouette keychains with raised text & loop", icon: KeyRound, featured: false },
       { to: "/porta-canetas", label: "Porta Canetas com Nome", desc: "Name silhouette extruded into a hollow pen holder with colored rim, 2-color", icon: PenLine, featured: false },
       { to: "/estojo-borracha", label: "Estojo Borracha com Nome", desc: "Roll-top pencil case, print-in-place door, 4 parts, personalized sliding cover", icon: NotebookPen, featured: false },
+      { to: "/estojo-personalizado", label: "Estojo Personalizado", desc: "Estojo infantil com nome, ícone SVG, tampa, divisórias, LED e chaveiro", icon: NotebookPen, featured: false },
       { to: "/personalizar-lapis", label: "Personalizar Lápis", desc: "Name engraved on the hexagonal face, inlay letters, new plate", icon: Pencil, featured: false },
       { to: "/keycap-customizer", label: "Keycap Designer", desc: "MX-compatible keycaps with legends, profiles & textures", icon: Keyboard, featured: false },
       { to: "/cookie-cutter-maker", label: "Cookie Cutter Maker", desc: "Food-safe cutters from SVG with bevel & handle options", icon: Scissors, featured: false },

@@ -222,7 +222,7 @@ export function computePuzzleRailMetrics(config: SlidingPuzzleConfig): PuzzleRai
   const outerSize = Math.max(60, config.puzzleSizeMm);
   const frameBorder = Math.max(4, Math.min(outerSize * 0.16, config.frameBorderMm));
   const S = (outerSize - frameBorder * 2) / config.gridSize;
-  const clearance = Math.max(0.25, Math.min(0.6, config.clearanceMm));
+  const clearance = Math.max(0.1, Math.min(0.6, config.clearanceMm));
   const heightMm = Math.max(7, config.tileThicknessMm + 2);
   const vDepthMm = Math.min(2.4, (heightMm / 2 - 0.8) / 1.2, S * 0.17, frameBorder - 2.7);
   return {
@@ -488,12 +488,12 @@ export function buildPuzzleGeometries(
         });
         const worldBg = bgBox.clone();
         worldBg.translate(worldCenterX, worldCenterY, 0);
-        globalColorGeoms.set(PUZZLE_WHITE_HEX, {
-          filamentId: 'white_bg',
-          name: 'PLA Branco',
-          colorHex: PUZZLE_WHITE_HEX,
-          geoms: [worldBg],
-        });
+        let globalBg = globalColorGeoms.get(PUZZLE_WHITE_HEX);
+        if (!globalBg) {
+          globalBg = { filamentId: 'white_bg', name: 'PLA Branco', colorHex: PUZZLE_WHITE_HEX, geoms: [] };
+          globalColorGeoms.set(PUZZLE_WHITE_HEX, globalBg);
+        }
+        globalBg.geoms.push(worldBg);
       }
 
       for (let sy = 0; !showNumbers && sy < samplesPerTile; sy++) {
