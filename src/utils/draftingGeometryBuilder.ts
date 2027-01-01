@@ -314,7 +314,39 @@ function buildEngravedBodyGeometry(
 }
 
 /**
+ * Computes the circular fillet of a convex polygon corner: tangent offset along each
+ * adjacent edge and the resulting radius. Capped at half the shorter edge so the tip
+ * can close fully (semicircle end when radius >= half the edge).
+ */
+function convexCornerFillet(
+  prev: THREE.Vector2,
+  curr: THREE.Vector2,
+  next: THREE.Vector2,
+  radius: number
+): { offset: number; radius: number; angle: number; bisector: THREE.Vector2 } {
+  const v1 = new THREE.Vector2().subVectors(prev, curr);
+  const v2 = new THREE.Vector2().subVectors(next, curr);
+  const len1 = v1.length();
+  const len2 = v2.length();
+  const fallback = { offset: 0, radius: 0, angle: 0, bisector: new THREE.Vector2(0, 0) };
+  if (len1 < 0.001 || len2 < 0.001) return fallback;
+  v1.normalize();
+  v2.normalize();
+  const angle = Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1));
+  const tanHalf = Math.tan(angle / 2);
+  if (tanHalf < 0.001 || angle < 0.001) return fallback;
+  const offset = Math.min(radius / tanHalf, Math.min(len1, len2) * 0.5);
+  return {
+    offset,
+    radius: offset * tanHalf,
+    angle,
+    bisector: new THREE.Vector2().addVectors(v1, v2).normalize(),
+  };
+}
+
+/**
  * Builds a counter-clockwise rounded polygon THREE.Shape from convex vertices.
+ * Corners are true circular arcs, so a large radius closes the tip in a semicircle.
  */
 function buildRoundedPolygonShape(vertices: THREE.Vector2[], radius: number): THREE.Shape {
   const shape = new THREE.Shape();
@@ -334,33 +366,61 @@ function buildRoundedPolygonShape(vertices: THREE.Vector2[], radius: number): TH
     const prev = vertices[(i - 1 + n) % n];
     const curr = vertices[i];
     const next = vertices[(i + 1) % n];
+    const fillet = convexCornerFillet(prev, curr, next, radius);
 
-    const v1 = new THREE.Vector2().subVectors(prev, curr);
-    const v2 = new THREE.Vector2().subVectors(next, curr);
-    const len1 = v1.length();
-    const len2 = v2.length();
+    if (fillet.radius <= 0.02) {
+      if (i === 0) {
+        shape.moveTo(curr.x, curr.y);
+      } else {
+        shape.lineTo(curr.x, curr.y);
+      }
+      continue;
+    }
 
-    if (len1 < 0.001 || len2 < 0.001) continue;
-    v1.normalize();
-    v2.normalize();
-
-    const angle = Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1));
-    const maxOffset = Math.min(len1, len2) * 0.4;
-    const tanHalf = Math.tan(angle / 2);
-    const offset = tanHalf > 0.001 ? Math.min(radius / tanHalf, maxOffset) : 0;
-
-    const pStart = new THREE.Vector2().copy(curr).addScaledVector(v1, offset);
-    const pEnd = new THREE.Vector2().copy(curr).addScaledVector(v2, offset);
+    const v1 = new THREE.Vector2().subVectors(prev, curr).normalize();
+    const start = new THREE.Vector2().copy(curr).addScaledVector(v1, fillet.offset);
+    const center = new THREE.Vector2()
+      .copy(curr)
+      .addScaledVector(fillet.bisector, fillet.radius / Math.sin(fillet.angle / 2));
+    const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
 
     if (i === 0) {
-      shape.moveTo(pStart.x, pStart.y);
+      shape.moveTo(start.x, start.y);
     } else {
-      shape.lineTo(pStart.x, pStart.y);
+      shape.lineTo(start.x, start.y);
     }
-    shape.quadraticCurveTo(curr.x, curr.y, pEnd.x, pEnd.y);
+    shape.absarc(center.x, center.y, fillet.radius, startAngle, startAngle + Math.PI - fillet.angle, false);
   }
   shape.closePath();
   return shape;
+}
+
+/**
+ * Clamps a point so a square of half-size `half` centered on it stays inside a rounded rectangle.
+ */
+function clampPointToRoundedRect(
+  x: number,
+  y: number,
+  half: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  radius: number
+): { x: number; y: number } {
+  const px = THREE.MathUtils.clamp(x, minX + half, maxX - half);
+  const py = THREE.MathUtils.clamp(y, minY + half, maxY - half);
+  const limit = radius - half;
+  if (limit <= 0) return { x: px, y: py };
+  const qx = THREE.MathUtils.clamp(px, minX + radius, maxX - radius);
+  const qy = THREE.MathUtils.clamp(py, minY + radius, maxY - radius);
+  const dx = px - qx;
+  const dy = py - qy;
+  const d = Math.hypot(dx, dy);
+  if (d > limit && d > 0.001) {
+    return { x: qx + (dx / d) * limit, y: qy + (dy / d) * limit };
+  }
+  return { x: px, y: py };
 }
 
 /**
@@ -687,6 +747,11 @@ export function buildDraftingGeometries(
       ],
       cornerR
     );
+    const rulerCornerR = Math.min(
+      cornerR,
+      (maxBodyX - minBodyX) * 0.5,
+      (maxBodyY - minBodyY) * 0.5
+    );
 
     const placedHoles: PlacedCircle[] = [];
 
@@ -703,9 +768,14 @@ export function buildDraftingGeometries(
       const hy = minBodyY + holeMargin;
       const xStart = Math.max(
         minBodyX + (hasLeftHoles ? holeMargin + holeR + 3.5 : holeMargin + 2.5),
+        minBodyX + rulerCornerR + 0.5,
         -scaleL / 2 + 2
       );
-      const xEnd = Math.min(maxBodyX - holeMargin - 2.5, scaleL / 2 - 2);
+      const xEnd = Math.min(
+        maxBodyX - holeMargin - 2.5,
+        maxBodyX - rulerCornerR - 0.5,
+        scaleL / 2 - 2
+      );
       if (xEnd > xStart + holeD) {
         const count = Math.max(2, Math.floor((xEnd - xStart) / holePitch) + 1);
         const span = (count - 1) * holePitch;
@@ -720,8 +790,11 @@ export function buildDraftingGeometries(
 
     if (hasLeftHoles) {
       const hx = minBodyX + holeMargin;
-      const yStart = minBodyY + (hasBottomHoles ? holeMargin + holeR + 3.5 : holeMargin + 2.0);
-      const yEnd = maxBodyY - holeMargin - 2.0;
+      const yStart = Math.max(
+        minBodyY + (hasBottomHoles ? holeMargin + holeR + 3.5 : holeMargin + 2.0),
+        minBodyY + rulerCornerR + 0.5
+      );
+      const yEnd = Math.min(maxBodyY - holeMargin - 2.0, maxBodyY - rulerCornerR - 0.5);
       if (yEnd > yStart + holeD) {
         const count = Math.max(2, Math.floor((yEnd - yStart) / holePitch) + 1);
         const span = (count - 1) * holePitch;
@@ -750,7 +823,19 @@ export function buildDraftingGeometries(
           item.y,
           half,
           placedHoles,
-          (x, y) => clampPointToBox(x, y, half, safeLeft, safeRight, safeBot, safeTop)
+          (x, y) => {
+            const boxed = clampPointToBox(x, y, half, safeLeft, safeRight, safeBot, safeTop);
+            return clampPointToRoundedRect(
+              boxed.x,
+              boxed.y,
+              half,
+              minBodyX,
+              maxBodyX,
+              minBodyY,
+              maxBodyY,
+              rulerCornerR
+            );
+          }
         );
         if (resolved) {
           placedHoles.push({ x: resolved.x, y: resolved.y, r: half });
@@ -826,16 +911,24 @@ export function buildDraftingGeometries(
 
     if (config.protractorSpan === '180') {
       const baseBarH = config.protractorHasBaseRuler ? 13 : 12;
-      const rBot = Math.min(cornerR, baseBarH * 0.45);
+      const rBot = Math.min(cornerR, baseBarH * 0.5);
 
-      // Build 180° protractor body (semicircle + lower baseline bar)
+      // Build 180° protractor body (semicircle + lower baseline bar, rounded bottom tips)
       bodyShape.moveTo(-R + rBot, -baseBarH);
       bodyShape.lineTo(R - rBot, -baseBarH);
-      bodyShape.quadraticCurveTo(R, -baseBarH, R, -baseBarH + rBot);
+      if (rBot > 0.05) {
+        bodyShape.absarc(R - rBot, -baseBarH + rBot, rBot, -Math.PI * 0.5, 0, false);
+      } else {
+        bodyShape.lineTo(R, -baseBarH);
+      }
       bodyShape.lineTo(R, 0);
       bodyShape.absarc(0, 0, R, 0, Math.PI, false);
       bodyShape.lineTo(-R, -baseBarH + rBot);
-      bodyShape.quadraticCurveTo(-R, -baseBarH, -R + rBot, -baseBarH);
+      if (rBot > 0.05) {
+        bodyShape.absarc(-R + rBot, -baseBarH + rBot, rBot, Math.PI, Math.PI * 1.5, false);
+      } else {
+        bodyShape.lineTo(-R, -baseBarH);
+      }
       bodyShape.closePath();
 
       const placedHoles: PlacedCircle[] = [];
@@ -1165,6 +1258,9 @@ export function buildDraftingGeometries(
     const C = new THREE.Vector2(x0, y0 + legV);
 
     bodyShape = buildRoundedPolygonShape([A, B, C], cornerR);
+    const offA = convexCornerFillet(C, A, B, cornerR).offset;
+    const offB = convexCornerFillet(A, B, C, cornerR).offset;
+    const offC = convexCornerFillet(B, C, A, cornerR).offset;
 
     const placedHoles: PlacedCircle[] = [];
 
@@ -1226,11 +1322,12 @@ export function buildDraftingGeometries(
     // Sewing / Binding Edge Holes on Vertical Leg
     if (hasVertHoles) {
       const hx = x0 + holeMargin;
-      const yStart = y0 + (config.hangingHole ? 21 : 12);
+      const yStart = Math.max(y0 + (config.hangingHole ? 21 : 12), y0 + offA);
       const maxYHyp =
         y0 + (legH * legV - (holeMargin + holeR + 3.0) * hyp - legV * holeMargin) / legH;
       const yEnd = Math.min(
         y0 + legV - (config.marksEnabled && config.showNumbers ? 42 : 24),
+        y0 + legV - offC,
         maxYHyp
       );
 
@@ -1254,9 +1351,9 @@ export function buildDraftingGeometries(
       const ny = -legH / hyp;
 
       const botFloor = (config.marksEnabled ? 12.5 : 5.5) + holeR;
-      const sMin = Math.max(12, (botFloor - holeMargin * ny) / ty);
+      const sMin = Math.max(12, offB, (botFloor - holeMargin * ny) / ty);
       const leftPad = hasVertHoles ? holeMargin + holeR + 5.0 : holeMargin + 4.0;
-      const sMax = Math.min(hyp - 16, (legH + holeMargin * nx - leftPad) / -tx);
+      const sMax = Math.min(hyp - 16, hyp - offC, (legH + holeMargin * nx - leftPad) / -tx);
 
       if (sMax > sMin + holeD) {
         const count = Math.max(2, Math.floor((sMax - sMin) / holePitch) + 1);
@@ -1274,9 +1371,13 @@ export function buildDraftingGeometries(
 
     // Stencils inside Set Square
     if (hasStencils) {
-      const bottomClear = config.marksEnabled ? (hasCustomText ? 22.0 : 13.0) : hasCustomText ? 14.0 : 5.0;
-      const leftMarginExtra = hasVertHoles ? Math.max(4.5, holeMargin + holeR + 2.2) : 4.5;
-      const hypMarginExtra = hasHypHoles ? Math.max(4.5, holeMargin + holeR + 2.2) : 4.5;
+      const bottomClear =
+        (config.marksEnabled ? (hasCustomText ? 22.0 : 13.0) : hasCustomText ? 14.0 : 5.0) +
+        Math.max(offA, offB);
+      const leftMarginExtra =
+        (hasVertHoles ? Math.max(4.5, holeMargin + holeR + 2.2) : 4.5) + Math.max(offA, offC);
+      const hypMarginExtra =
+        (hasHypHoles ? Math.max(4.5, holeMargin + holeR + 2.2) : 4.5) + Math.max(offB, offC);
 
       const clampTri = (x: number, y: number, half: number) => {
         const marginLeft = leftMarginExtra + half;
