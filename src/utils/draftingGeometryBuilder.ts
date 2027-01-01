@@ -713,7 +713,14 @@ export function buildDraftingGeometries(
   font: Font | null
 ): GeneratedDraftingData {
   const thickness = Math.max(1.2, config.thickness);
-  const cornerR = Math.max(0, config.cornerRadius);
+  // Mesmo limite mostrado no painel, conforme o instrumento e o tamanho
+  const cornerRadiusMax =
+    config.toolType === 'ruler'
+      ? Math.max(8, config.rulerWidth / 2)
+      : config.toolType === 'set_square'
+        ? Math.max(8, Math.min(40, config.setSquareSize * 0.2))
+        : 8;
+  const cornerR = Math.max(0, Math.min(config.cornerRadius, cornerRadiusMax));
   const marksDepth = Math.max(0.3, Math.min(1.5, config.marksDepth || 0.6));
 
   let bodyShape = new THREE.Shape();
