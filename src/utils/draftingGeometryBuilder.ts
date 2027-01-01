@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DraftingTextFont as Font } from './fontLoader';
-import { DraftingToolConfig, GeneratedDraftingData } from '../types/drafting';
-import { createStencilHolePath } from './stencilShapes';
+import { DraftingToolConfig, GeneratedDraftingData, StencilItem } from '../types/drafting';
+import { createStencilHolePath, getStencilLocalPoints } from './stencilShapes';
 
 /**
  * Safely merges indexed and non-indexed BufferGeometries into a clean non-indexed BufferGeometry
@@ -396,31 +396,54 @@ function buildRoundedPolygonShape(vertices: THREE.Vector2[], radius: number): TH
 }
 
 /**
- * Clamps a point so a square of half-size `half` centered on it stays inside a rounded rectangle.
+ * Clamps a stencil center so every vertex of the rotated stencil stays inside a rounded rectangle.
  */
-function clampPointToRoundedRect(
+function clampStencilToRoundedRect(
   x: number,
   y: number,
-  half: number,
+  item: { shape: StencilItem['shape']; rotation: number },
+  size: number,
   minX: number,
   maxX: number,
   minY: number,
   maxY: number,
   radius: number
 ): { x: number; y: number } {
-  const px = THREE.MathUtils.clamp(x, minX + half, maxX - half);
-  const py = THREE.MathUtils.clamp(y, minY + half, maxY - half);
-  const limit = radius - half;
-  if (limit <= 0) return { x: px, y: py };
-  const qx = THREE.MathUtils.clamp(px, minX + radius, maxX - radius);
-  const qy = THREE.MathUtils.clamp(py, minY + radius, maxY - radius);
-  const dx = px - qx;
-  const dy = py - qy;
-  const d = Math.hypot(dx, dy);
-  if (d > limit && d > 0.001) {
-    return { x: qx + (dx / d) * limit, y: qy + (dy / d) * limit };
+  const localPts = getStencilLocalPoints(item.shape, size);
+  const rad = ((item.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const pts = localPts.map(
+    p => new THREE.Vector2(p.x * cos - p.y * sin, p.x * sin + p.y * cos)
+  );
+  let hx = 0;
+  let hy = 0;
+  for (const p of pts) {
+    hx = Math.max(hx, Math.abs(p.x));
+    hy = Math.max(hy, Math.abs(p.y));
   }
-  return { x: px, y: py };
+  let cx = THREE.MathUtils.clamp(x, minX + hx, maxX - hx);
+  let cy = THREE.MathUtils.clamp(y, minY + hy, maxY - hy);
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (const p of pts) {
+      const vx = cx + p.x;
+      const vy = cy + p.y;
+      const qx = THREE.MathUtils.clamp(vx, minX + radius, maxX - radius);
+      const qy = THREE.MathUtils.clamp(vy, minY + radius, maxY - radius);
+      const dx = vx - qx;
+      const dy = vy - qy;
+      const d = Math.hypot(dx, dy);
+      if (d > radius && d > 0.001) {
+        const push = d - radius;
+        cx -= (dx / d) * push;
+        cy -= (dy / d) * push;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return { x: cx, y: cy };
 }
 
 /**
@@ -825,10 +848,11 @@ export function buildDraftingGeometries(
           placedHoles,
           (x, y) => {
             const boxed = clampPointToBox(x, y, half, safeLeft, safeRight, safeBot, safeTop);
-            return clampPointToRoundedRect(
+            return clampStencilToRoundedRect(
               boxed.x,
               boxed.y,
-              half,
+              item,
+              clampedSize,
               minBodyX,
               maxBodyX,
               minBodyY,
